@@ -1,8 +1,9 @@
 import { MapPin, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { parseCoordinates, SYSTEM_LABEL } from '@/features/coords/parse';
 import { formatDecimal } from '@/features/coords/projections';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
+import { isCompactLayout } from '@/app/useCompactLayout';
 import { useMapStore } from '@/features/map/mapStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import type { LngLat } from '@/lib/geo';
@@ -46,16 +47,22 @@ interface Props {
   // Boutons ajoutés à droite du champ.
   actions?: ReactNode;
   ariaLabel: string;
+  preserveDraftOnBlur?: boolean;
 }
 
 // Champ de recherche d'adresse autonome : propose les lieux au fil de la frappe.
-export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ariaLabel }: Props) {
+export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ariaLabel, preserveDraftOnBlur = false }: Props) {
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const online = useOnlineStatus();
   const consent = useSettingsStore((s) => s.geocodingConsent);
   const [draft, setDraft] = useState<string | null>(null);
   const [lookup, setLookup] = useState<{ query: string; places: Place[]; error: string | null } | null>(null);
   const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    setDraft(null);
+  }, [value]);
 
   const query = (draft ?? '').trim();
   const edited = draft !== null && draft !== (value ?? '');
@@ -93,6 +100,7 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
   const choose = (place: Place) => {
     onChoose({ lngLat: place.lngLat, label: place.detail ? `${place.label}, ${place.detail}` : place.label });
     setDraft(null);
+    if (isCompactLayout()) inputRef.current?.blur();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -123,6 +131,7 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
     <div>
       <div className="flex items-center gap-1.5 rounded-2xl bg-surface-2 pl-4 focus-within:ring-2 focus-within:ring-accent">
         <input
+          ref={inputRef}
           type="text"
           role="combobox"
           aria-label={ariaLabel}
@@ -137,11 +146,15 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
           placeholder={placeholder}
           value={draft ?? value ?? ''}
           onFocus={(e) => {
-            setDraft(value ?? '');
-            e.currentTarget.select();
+            if (draft === null) {
+              setDraft(value ?? '');
+              e.currentTarget.select();
+            }
           }}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => setDraft(null)}
+          onBlur={() => {
+            if (!preserveDraftOnBlur) setDraft(null);
+          }}
           onKeyDown={onKeyDown}
           className="min-h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
         />

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { cardinal } from '@/lib/geo';
@@ -30,7 +30,7 @@ function Metric({ label, value, unit, large }: { label: string; value: string; u
   );
 }
 
-function GpsPanelBody({ status }: { status: keyof typeof STATUS }) {
+function GpsPanelBody({ status, compactOnMobile }: { status: keyof typeof STATUS; compactOnMobile: boolean }) {
   const fix = useGpsStore((s) => s.fix);
   const speed = useGpsStore((s) => s.speed);
   const heading = useGpsStore((s) => s.heading);
@@ -39,6 +39,7 @@ function GpsPanelBody({ status }: { status: keyof typeof STATUS }) {
   const trailM = useBreadcrumbStore((s) => s.lengthM);
 
   const [now, setNow] = useState(() => Date.now());
+  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -50,14 +51,21 @@ function GpsPanelBody({ status }: { status: keyof typeof STATUS }) {
   return (
     <section
       aria-label="Données GPS"
-      className="pointer-events-auto w-full rounded-3xl bg-surface/92 px-3 pt-2 pb-2.5 shadow-lg ring-1 ring-line backdrop-blur"
+      className={`pointer-events-auto rounded-3xl bg-surface/92 px-3 shadow-lg ring-1 ring-line backdrop-blur ${compactOnMobile && !expanded ? 'w-auto py-0' : 'w-full pt-2 pb-2.5'}`}
     >
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2 text-xs text-muted">
+      <div className={`${compactOnMobile && !expanded ? '' : 'mb-1'} flex items-center justify-between gap-2`}>
+        {compactOnMobile && (
+          <button type="button" aria-label={expanded ? 'Réduire les données GPS' : 'Afficher les données GPS'} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="flex min-h-11 items-center gap-2 text-xs text-muted focus-visible:outline-2 focus-visible:outline-accent">
+            <span className={`size-2 shrink-0 rounded-full ${STATUS[status].dot}`} aria-hidden="true" />
+            <span>{STATUS[status].label}</span>
+            <ChevronDown className={`size-4 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+        )}
+        <span className={`${compactOnMobile ? 'hidden' : 'flex'} min-w-0 items-center gap-2 text-xs text-muted`}>
           <span className={`size-2 shrink-0 rounded-full ${STATUS[status].dot}`} aria-hidden="true" />
           <span className="truncate">{STATUS[status].label}</span>
         </span>
-        <span className="-mt-1 -mr-1 flex shrink-0 items-center">
+        <span className={`${compactOnMobile && !expanded ? 'hidden' : 'flex'} -mt-1 -mr-1 shrink-0 items-center`}>
           <ShareButton />
           <button
             type="button"
@@ -70,7 +78,7 @@ function GpsPanelBody({ status }: { status: keyof typeof STATUS }) {
           </button>
         </span>
       </div>
-      <div className={`grid grid-cols-3 gap-x-2 gap-y-1.5 ${stale ? 'opacity-60' : ''}`}>
+      <div className={`${compactOnMobile && !expanded ? 'hidden' : 'grid'} grid-cols-3 gap-x-2 gap-y-1.5 ${stale ? 'opacity-60' : ''}`}>
         <Metric large label="Vitesse" value={speed === null ? dash : formatSpeedKmh(speed)} unit="km/h" />
         <Metric label="Altitude" value={fix?.altitude == null ? dash : formatElevation(fix.altitude)} />
         <Metric label="Distance" value={formatTripKm(tripDistance)} unit="km" />
@@ -82,7 +90,7 @@ function GpsPanelBody({ status }: { status: keyof typeof STATUS }) {
         <button
           type="button"
           onClick={() => void startReturnToStart()}
-          className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent"
+          className={`${compactOnMobile && !expanded ? 'hidden' : 'flex'} mt-2 min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent`}
         >
           <Undo2 className="size-4" aria-hidden="true" />
           Retour au départ ({formatDistance(trailM)})
@@ -92,7 +100,7 @@ function GpsPanelBody({ status }: { status: keyof typeof STATUS }) {
   );
 }
 
-export function GpsPanel() {
+export function GpsPanel({ compactOnMobile = false }: { compactOnMobile?: boolean }) {
   const status = useGpsStore((s) => s.status);
-  return isRunning(status) ? <GpsPanelBody status={status} /> : null;
+  return isRunning(status) ? <GpsPanelBody status={status} compactOnMobile={compactOnMobile} /> : null;
 }

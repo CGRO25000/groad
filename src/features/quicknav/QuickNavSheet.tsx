@@ -1,6 +1,8 @@
-import { MapPin, Play, RefreshCw, Save, X, History } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { MapPin, Play, RefreshCw, Save, X, History, Keyboard } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useSheetHeight } from '@/app/useSheetHeight';
+import { isCompactLayout, useCompactLayout } from '@/app/useCompactLayout';
+import { SheetHandle } from '@/components/SheetHandle';
 import { RatingBadge } from '@/features/analysis/EventList';
 import { PlaceSearch } from '@/features/geocoding/PlaceSearch';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
@@ -32,7 +34,12 @@ function RoutingConsent() {
 // Naviguer vers une destination depuis ma position, comme dans une application de cartes.
 export default function QuickNavSheet() {
   const ref = useRef<HTMLElement>(null);
-  useSheetHeight(ref);
+  const compact = useCompactLayout();
+  useSheetHeight(ref, compact);
+  const [editing, setEditing] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [viewport, setViewport] = useState<{ bottom: number; height: number } | null>(null);
+  const wasPicking = useRef(false);
 
   const destination = useQuickNavStore((s) => s.destination);
   const activity = useQuickNavStore((s) => s.activity);
@@ -44,6 +51,36 @@ export default function QuickNavSheet() {
   const recents = useQuickNavStore((s) => s.recents);
   const consent = useSettingsStore((s) => s.routingConsent);
   const store = useQuickNavStore.getState;
+
+  useEffect(() => {
+    if (!editing || !compact || !window.visualViewport) {
+      setViewport(null);
+      return;
+    }
+    const visualViewport = window.visualViewport;
+    const update = () => {
+      setViewport({
+        bottom: Math.max(0, Math.max(window.innerHeight, document.documentElement.clientHeight) - visualViewport.height - visualViewport.offsetTop),
+        height: visualViewport.height,
+      });
+    };
+    update();
+    visualViewport.addEventListener('resize', update);
+    visualViewport.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      visualViewport.removeEventListener('resize', update);
+      visualViewport.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [editing, compact]);
+
+  useEffect(() => {
+    if (wasPicking.current && !picking) setCollapsed(false);
+    wasPicking.current = picking;
+  }, [picking]);
+
+  const dismissKeyboard = () => ref.current?.querySelector<HTMLInputElement>('input[aria-label="Destination"]')?.blur();
 
   // L'itinéraire se recalcule dès que la destination, le véhicule ou le terrain changent.
   useEffect(() => {
@@ -58,10 +95,26 @@ export default function QuickNavSheet() {
     <section
       ref={ref}
       aria-label="Naviguer"
-      className="animate-sheet fixed inset-x-0 bottom-0 z-30 flex max-h-[62dvh] flex-col rounded-t-3xl bg-surface text-fg shadow-2xl ring-1 ring-line md:inset-x-auto md:top-[calc(var(--safe-top)+var(--btn)+1.5rem)] md:bottom-auto md:left-4 md:max-h-[calc(100dvh-var(--safe-top)-var(--btn)-6rem)] md:w-96 md:rounded-3xl"
+      onFocusCapture={(event) => {
+        if (event.target instanceof HTMLInputElement && event.target.getAttribute('aria-label') === 'Destination') setEditing(true);
+      }}
+      onBlurCapture={(event) => {
+        if (event.target instanceof HTMLInputElement && event.target.getAttribute('aria-label') === 'Destination') setEditing(false);
+      }}
+      style={viewport ? { bottom: viewport.bottom, maxHeight: Math.max(96, viewport.height * 0.68) } : undefined}
+      className={`animate-sheet fixed z-30 flex flex-col bg-surface text-fg shadow-2xl ring-1 ring-line ${compact ? 'inset-x-0 bottom-0 max-h-[62dvh] rounded-t-3xl' : 'top-[calc(var(--safe-top)+var(--btn)+1.5rem)] left-4 max-h-[calc(100dvh-var(--safe-top)-var(--btn)-6rem)] w-96 rounded-3xl'}`}
     >
-      <header className="flex items-center gap-2 px-4 pt-3 pb-2">
+      <div className={compact && editing ? 'hidden' : ''}>
+        <SheetHandle collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} what="la recherche" showOnWide={compact} />
+      </div>
+      <header className={`${compact && editing ? 'hidden' : ''} flex items-center gap-2 px-4 pb-2 ${compact ? '' : 'pt-3'}`}>
         <h2 className="min-w-0 flex-1 text-lg font-semibold">Naviguer</h2>
+        {compact && collapsed && <span className="min-w-0 flex-1 truncate text-sm text-muted">{picking ? 'Touchez la carte' : (destination?.label ?? 'Choisir une destination')}</span>}
+        {compact && collapsed && picking && (
+          <button type="button" aria-label="Annuler la sélection sur la carte" title="Annuler la sélection sur la carte" onClick={() => store().setPicking(false)} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent">
+            <MapPin className="size-5" aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           aria-label="Fermer"
@@ -72,33 +125,45 @@ export default function QuickNavSheet() {
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-2">
+      <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-2 ${compact && editing ? 'pt-3' : ''} ${compact && collapsed ? 'hidden' : ''}`}>
         <PlaceSearch
           ariaLabel="Destination"
           placeholder="Où allez-vous ?"
           value={destination?.label ?? null}
+          preserveDraftOnBlur
           onChoose={(place) => store().setDestination(place)}
           onClear={() => store().setDestination(null)}
           actions={
+            <>
+            {compact && editing && (
+              <button type="button" aria-label="Masquer le clavier" title="Masquer le clavier" onMouseDown={(event) => event.preventDefault()} onClick={dismissKeyboard} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+                <Keyboard className="size-5" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               aria-label="Choisir sur la carte"
               title="Choisir sur la carte"
               aria-pressed={picking}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => store().setPicking(!picking)}
+              onClick={() => {
+                dismissKeyboard();
+                store().setPicking(!picking);
+                if (!picking && isCompactLayout()) setCollapsed(true);
+              }}
               className={`mr-1 grid size-11 shrink-0 place-items-center rounded-full ring-1 ring-line focus-visible:outline-2 focus-visible:outline-accent ${
                 picking ? 'bg-accent text-accent-fg' : 'bg-surface'
               }`}
             >
               <MapPin className="size-4" aria-hidden="true" />
             </button>
+            </>
           }
         />
         {picking && <p className="px-2 text-sm text-muted">Touchez la carte.</p>}
 
         {!destination && recents.length > 0 && (
-          <ul className="space-y-1" aria-label="Destinations récentes">
+          <ul className={`${compact && editing ? 'hidden' : ''} space-y-1`} aria-label="Destinations récentes">
             {recents.map((recent) => (
               <li key={`${recent.lngLat[0]},${recent.lngLat[1]}`}>
                 <button
@@ -114,7 +179,7 @@ export default function QuickNavSheet() {
           </ul>
         )}
 
-        <div role="radiogroup" aria-label="Véhicule" className="no-scrollbar flex gap-2 overflow-x-auto">
+        <div role="radiogroup" aria-label="Véhicule" className={`${compact && editing ? 'hidden' : ''} no-scrollbar flex gap-2 overflow-x-auto`}>
           {ACTIVITIES.map((id) => (
             <button
               key={id}
@@ -130,7 +195,7 @@ export default function QuickNavSheet() {
         </div>
 
         {supportsTerrain(activity) && (
-          <div role="radiogroup" aria-label="Type de trajet" className="grid grid-cols-3 gap-2">
+          <div role="radiogroup" aria-label="Type de trajet" className={`${compact && editing ? 'hidden' : ''} grid grid-cols-3 gap-2`}>
             {QUICK_TERRAINS.map(({ label, terrain: value }) => (
               <button
                 key={label}
@@ -170,7 +235,7 @@ export default function QuickNavSheet() {
         )}
       </div>
 
-      <footer className="flex shrink-0 gap-2 px-4 pt-1 pb-[calc(var(--safe-bottom)+0.75rem)]">
+      <footer className={`${compact && (editing || collapsed) ? 'hidden' : ''} flex shrink-0 gap-2 px-4 pt-1 pb-[calc(var(--safe-bottom)+0.75rem)]`}>
         <button
           type="button"
           aria-label="Enregistrer le parcours"

@@ -5,6 +5,7 @@ interface Props {
   onToggle: () => void;
   // Ce que la feuille cache une fois réduite, pour le libellé d'accessibilité.
   what?: string;
+  showOnWide?: boolean;
   // Glisser la poignée : renvoie true si la feuille a géré le geste elle-même (changement de hauteur).
   onDrag?: (direction: 'up' | 'down') => boolean;
 }
@@ -12,7 +13,7 @@ interface Props {
 const DRAG_PX = 28;
 
 // Poignée en haut d'une feuille du bas (mobile) : toucher ou glisser vers le bas la réduit pour voir la carte, vers le haut la rouvre.
-export function SheetHandle({ collapsed, onToggle, what = 'le panneau', onDrag }: Props) {
+export function SheetHandle({ collapsed, onToggle, what = 'le panneau', onDrag, showOnWide = false }: Props) {
   const startY = useRef<number | null>(null);
   const dragged = useRef(false);
 
@@ -39,7 +40,7 @@ export function SheetHandle({ collapsed, onToggle, what = 'le panneau', onDrag }
         if (dragged.current) dragged.current = false;
         else onToggle();
       }}
-      className="grid h-11 w-full shrink-0 touch-none place-items-center rounded-t-3xl focus-visible:outline-2 focus-visible:outline-accent md:hidden"
+      className={`grid h-11 w-full shrink-0 touch-none place-items-center rounded-t-3xl focus-visible:outline-2 focus-visible:outline-accent ${showOnWide ? '' : 'md:hidden'}`}
     >
       <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-line" />
     </button>

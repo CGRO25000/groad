@@ -56,6 +56,114 @@ test('un ancien assistant ne réautorise pas le nouveau service dans la créatio
   expect(fallbackRequests).toBe(1);
 });
 
+test.describe('recherche et carte sur téléphone', () => {
+  test.skip(({ isMobile }) => !isMobile, 'Feuille mobile seulement.');
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 47.23, longitude: 6.02 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Naviguer vers une destination' }).click();
+  });
+
+  test('garde la carte et les résultats visibles au-dessus du clavier', async ({ page }) => {
+    const height = 380;
+    await page.evaluate((visibleHeight) => {
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, value: visibleHeight });
+      Object.defineProperty(window.visualViewport!, 'offsetTop', { configurable: true, value: 0 });
+    }, height);
+    const input = page.getByRole('combobox', { name: 'Destination' });
+    await input.fill('47.1368, 7.2476');
+    await expect(page.getByRole('option').first()).toBeVisible();
+    const sheet = page.getByRole('region', { name: 'Naviguer' });
+    await expect.poll(async () => (await sheet.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(100);
+    const box = (await sheet.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(height + 1);
+    await expect(page.getByRole('radiogroup', { name: 'Véhicule' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Démarrer la navigation' })).toBeHidden();
+    await page.getByRole('button', { name: 'Masquer le clavier' }).click();
+    await expect(input).toHaveValue('47.1368, 7.2476');
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await page.getByRole('option').first().click();
+    await expect(input).not.toBeFocused();
+    await expect(page.getByRole('radiogroup', { name: 'Véhicule' })).toBeVisible();
+  });
+
+  test('reste utilisable lorsque le clavier réduit la fenêtre', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    const input = page.getByRole('combobox', { name: 'Destination' });
+    await input.fill('47.1368, 7.2476');
+    const option = page.getByRole('option').first();
+    await expect(option).toBeVisible();
+    const sheet = page.getByRole('region', { name: 'Naviguer' });
+    const box = (await sheet.boundingBox())!;
+    const optionBox = (await option.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(100);
+    expect(optionBox.y + optionBox.height).toBeLessThanOrEqual(480);
+    await option.click();
+    await expect(input).not.toBeFocused();
+    await expect(page.getByRole('button', { name: 'Démarrer la navigation' })).toBeVisible();
+  });
+
+  test('adapte la recherche à un téléphone en paysage', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    const sheet = page.getByRole('region', { name: 'Naviguer' });
+    await expect(page.getByRole('button', { name: 'Réduire la recherche pour voir la carte' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Afficher les données GPS' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-h')))).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, value: 200 });
+      Object.defineProperty(window.visualViewport!, 'offsetTop', { configurable: true, value: 0 });
+    });
+    const input = page.getByRole('combobox', { name: 'Destination' });
+    await input.fill('47.1368, 7.2476');
+    await expect(page.getByRole('option').first()).toBeVisible();
+    const box = (await sheet.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(50);
+    expect(box.y + box.height).toBeLessThanOrEqual(201);
+    await page.getByRole('option').first().click();
+    await expect(input).not.toBeFocused();
+    await expect(page.getByRole('radiogroup', { name: 'Véhicule' })).toBeVisible();
+  });
+
+  test('le panneau se réduit et la sélection sur la carte le rouvre', async ({ page }) => {
+    const sheet = page.getByRole('region', { name: 'Naviguer' });
+    await page.getByRole('button', { name: 'Réduire la recherche pour voir la carte' }).click();
+    await expect(page.getByRole('combobox', { name: 'Destination' })).toBeHidden();
+    expect((await sheet.boundingBox())!.height).toBeLessThan(140);
+    await page.getByRole('button', { name: 'Agrandir la recherche' }).click();
+    await page.getByRole('button', { name: 'Choisir sur la carte' }).click();
+    await expect(sheet.getByText('Touchez la carte', { exact: true })).toBeVisible();
+    expect((await sheet.boundingBox())!.height).toBeLessThan(140);
+    const canvas = page.locator('canvas.maplibregl-canvas');
+    await expect.poll(() => canvas.evaluate((element) => element.style.cursor)).toBe('crosshair');
+    await canvas.click({ position: { x: 100, y: 200 } });
+    await expect(page.getByRole('combobox', { name: 'Destination' })).toHaveValue('Point sur la carte');
+    await expect(page.getByRole('radiogroup', { name: 'Véhicule' })).toBeVisible();
+  });
+
+  test('les données GPS restent accessibles sans masquer la carte', async ({ page }) => {
+    const gps = page.getByRole('region', { name: 'Données GPS' });
+    const expand = gps.getByRole('button', { name: 'Afficher les données GPS' });
+    await expect(expand).toBeVisible();
+    await expect(gps.getByText('Précision', { exact: true })).toBeHidden();
+    expect((await gps.boundingBox())!.height).toBeLessThan(56);
+    await expand.click();
+    await expect(gps.getByText('Précision', { exact: true })).toBeVisible();
+    await gps.getByRole('button', { name: 'Réduire les données GPS' }).click();
+    await expect(gps.getByText('Précision', { exact: true })).toBeHidden();
+  });
+});
+
+test('la recherche conserve les commandes sur grand écran', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Panneau latéral seulement.');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Naviguer vers une destination' }).click();
+  await page.getByRole('combobox', { name: 'Destination' }).focus();
+  await expect(page.getByRole('heading', { name: 'Naviguer' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Véhicule' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Démarrer la navigation' })).toBeVisible();
+});
+
 test.describe('bienvenue et listes vides', () => {
   test('propose de centrer la carte une seule fois', async ({ page }) => {
     await page.goto('/');

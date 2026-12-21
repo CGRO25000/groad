@@ -37,6 +37,7 @@ import { startNewRoute } from '@/features/routes/routeActions';
 import { useTripImportStore } from '@/features/trips/tripImportStore';
 import { useTripRunStore } from '@/features/trips/tripRunStore';
 import { useFullscreen } from './useFullscreen';
+import { useCompactLayout } from './useCompactLayout';
 import { useOnlineStatus } from './useOnlineStatus';
 import { useThemeEffect } from './useThemeEffect';
 import { useUiStore } from './uiStore';
@@ -109,6 +110,7 @@ export default function App() {
   const tripImporting = useTripImportStore((s) => s.pending !== null);
   const tripRunning = useTripRunStore((s) => s.tripId !== null);
   const online = useOnlineStatus();
+  const compact = useCompactLayout();
   const offlineMode = useOfflineModeStore((s) => s.on);
   const fullscreen = useFullscreen();
   const panel = useUiStore((s) => s.panel);
@@ -210,7 +212,7 @@ export default function App() {
         <Suspense fallback={null}>{placingPoi && <PoiPlacementBanner />}</Suspense>
         <Suspense fallback={null}>{poiFocused && <PoiCard />}</Suspense>
         <Suspense fallback={null}>{poiResults && <PoiResultsBar />}</Suspense>
-        {!recording && !navigating && <GpsPanel />}
+        {!recording && !navigating && <GpsPanel compactOnMobile={quick && compact} />}
         <Suspense fallback={null}>{markOpen && <MarkCard />}</Suspense>
         <Suspense fallback={null}>{measuring && <MeasureCard />}</Suspense>
         <Suspense fallback={null}>{tiltOpen && <TiltCard />}</Suspense>
