@@ -1,0 +1,114 @@
+# Groad
+
+Navigation GPS off-road, hors ligne : voiture, moto, vélo, randonnée. Application web installable (PWA), sans serveur : tout reste sur l'appareil.
+
+## Développer
+
+```
+npm ci
+npm run dev        # serveur de développement
+npm test           # tests unitaires
+npm run build      # types + build de production (dist/)
+npm run e2e        # tests de bout en bout sur le build (PW_CHANNEL=msedge pour utiliser un navigateur installé)
+npm run icons      # régénère les icônes PWA depuis public/icon.svg
+```
+
+## Outils de terrain
+
+Panneau « Outils » (carte, colonne de gauche) ; « Marquer ici » est aussi sur la carte, à droite.
+
+- **Marquer ici** : pose un repère à la position GPS en un toucher (danger, passage difficile, barrière, source, point de vue, bivouac), avec note et photos. Il apparaît sur la carte, dans la sauvegarde, et dans le road book des parcours passant à moins de 75 m.
+- **Coordonnées** : position en WGS84 (décimal et DMS), Suisse MN95 (LV95), France Lambert-93 et plus code, copie et message de secours prêt à envoyer. Recherche par coordonnées (tous ces formats, plus code court complété par la zone affichée).
+- **Retour au départ** : guidage par la trace déjà parcourue (enregistrement en cours, ou fil d'Ariane du GPS d'au moins 150 m).
+- **Mesurer** : distance cumulée, cap, altitudes et dénivelé entre des points posés sur la carte (relief du modèle de terrain).
+- **Inclinomètre et boussole** : pente, dévers et cap d'après les capteurs du téléphone fixé sur le véhicule, avec mise à zéro. Les capteurs ne sont testables que sur un vrai téléphone ; seuils de prudence indicatifs.
+- **Statistiques et entretien** : kilomètres, heures et dénivelé par année et par véhicule ; rappels d'entretien (vidange, chaîne, pneus…) calculés d'après les traces enregistrées avec ce véhicule.
+- **Suivi en direct** : un lien que l'on envoie à un proche, qui voit votre position sur une carte, en direct, dans son navigateur (voir « Suivi en direct » ci-dessous).
+
+Les conversions suisses utilisent des formules approchées (environ 1 m) : à ne pas employer pour du cadastre.
+
+## Suivi en direct
+
+Outils › « Suivi en direct » : l'application envoie la position au service de suivi toutes les 10 secondes en roulant (30 secondes à l'arrêt) et donne un **lien** (`/live.html#identifiant`) à transmettre par message, WhatsApp, SMS ou QR code. La personne qui l'ouvre voit la position, la vitesse, le cap, la trace déjà parcourue et, si on le souhaite, le tracé de la navigation en cours, dans un navigateur, sans compte ni installation. Un rappel « Position partagée » reste en haut de la carte tant que le partage est actif, avec un bouton Arrêter. Le partage reprend après un rechargement, s'arrête de lui-même au bout de 24 h, et l'arrêt est renvoyé au retour du réseau s'il n'a pas pu l'être.
+
+- Le lien est un secret : 16 octets aléatoires, placés dans le fragment de l'adresse (jamais envoyé aux journaux de l'hébergeur). La clé d'écriture reste sur l'appareil et n'est pas dans le lien.
+- Un site web ne peut envoyer la position que **application ouverte, écran allumé** (l'écran est maintenu allumé pendant le partage). Un suivi écran verrouillé demanderait une application native.
+- Aucune donnée n'est envoyée tant que l'utilisateur n'a pas touché « Démarrer le partage en direct ».
+
+Service attendu (même site, `/api/live` ; `VITE_LIVE_API_URL` en désigne un autre qui autorise l'origine de l'application). Il n'est **pas inclus** dans ce dépôt : sans lui, le panneau répond que le suivi n'est pas disponible.
+
+| Requête | Rôle |
+| --- | --- |
+| `POST /api/live` avec `{ name, route }` | crée le partage ; répond `201 { id, key }` (`id` : 22 caractères base64url, `key` : clé d'écriture secrète) |
+| `PUT /api/live/{id}` avec `Authorization: Bearer <key>` et `{ position: { lng, lat, accuracy, speed, heading, at }, route? }` | met à jour la position (et le tracé s'il change) ; `204` ; `401`, `403` ou `404` si le partage est fini ou la clé fausse |
+| `DELETE /api/live/{id}` avec `Authorization: Bearer <key>` | arrête et efface la position ; `204` |
+| `GET /api/live/{id}` | lecture publique : `{ name, route, position, ended, startedAt, updatedAt, now }` (`now` : heure du serveur) ; `404` si inconnu ou expiré |
+
+Le serveur doit valider chaque champ (bornes, tailles), comparer la clé par empreinte, refuser plus d'une mise à jour toutes les 2 s par partage, effacer la position à l'arrêt et au plus tard 12 h après la dernière mise à jour, et répondre `Cache-Control: no-store`.
+
+## Voyages
+
+Panneau « Voyages » du dock : plusieurs parcours enchaînés, une étape par jour. Un voyage ouvert a cinq onglets ; dès qu'il a des étapes, toute sa carte s'affiche (un trait coloré par jour, flèches de sens, pastille numérotée au départ de chaque jour, drapeau à l'arrivée) et la vue est cadrée sur l'ensemble ; « Masquer » / « Carte » la retire ou la remet, « Tout voir » recadre.
+
+- **Étapes** : chaque jour est une carte à son en-tête coloré (pastille du jour, date, nom du parcours) avec distance, durée, dénivelé et difficulté en gros chiffres, horaires, actions et résumé ; ajout depuis « Mes parcours », ordre, jour et heure d'arrivée prévus, jours de repos, hébergement (adresse, téléphone, référence, coût), notes, étape faite, traces associées.
+- **Points d'intérêt de chaque journée** (détail d'une étape) : liste des repères du parcours (belvédère, point d'eau, ravitaillement, pauses et nuit proposées par le calcul automatique). On en ajoute par recherche de lieu ou coordonnées, « Ma position », « Centre de la carte » ou un toucher sur la carte, ou on les cherche le long du trajet (tuiles de la carte, hors ligne si la zone est téléchargée). Chacun se modifie (type, nom, note), se supprime, se localise (kilomètre et heure estimée). Ils s'affichent sur la carte du voyage, dans l'onglet Préparer, les statistiques, le résumé texte et l'agenda `.ics`. Un nouveau calcul automatique remplace les repères qu'il avait proposés et garde les vôtres. Sur la carte, chaque repère est une épingle colorée avec son pictogramme, son nom et sa catégorie (« Point de vue », « Point d'eau »…) ; dans les listes, une grande tuile colorée porte le pictogramme et la catégorie est écrite au-dessus du nom ; toucher un repère affiche aussi sa note. Dans la création d'un parcours, une section « Points d'intérêt » toujours visible liste ceux du parcours (à localiser ou retirer) et propose « Chercher des lieux » (le long du tracé ou autour de soi) pour en ajouter ; on peut aussi en ajouter depuis le détail du parcours enregistré ou d'une journée de voyage.
+- **Itinéraire automatique** (haut de l'onglet Étapes, encadré en couleur d'accent avec le champ d'adresse mis en avant) : on saisit les lieux dans l'ordre (adresse, coordonnées, ma position, centre de la carte), avec une nuit imposée si on le veut. L'application calcule le trajet entre chaque paire de lieux (BRouter, après consentement), découpe des journées équilibrées selon la conduite maximale (en terminant de préférence à un lieu saisi proche de la coupure), propose des pauses (repas vers 12 h 30, pauses courtes, ravitaillement si l'autonomie du véhicule l'exige) et un hébergement près de chaque fin de journée, puis un départ plus tôt quand le coucher du soleil l'impose. La proposition se relit avant « Créer les étapes » : chaque journée devient un parcours (avec types de voie, passages notables, profil d'altitude, pauses et nuit comme repères). Un nouveau calcul remplace ces parcours en gardant notes et cases cochées. Pauses et hébergements viennent des tuiles de la carte (hors ligne si la zone est téléchargée) ; sans elles, les repères sont posés sur le trajet, sans nom.
+- **Réglages** : nom, description, premier jour, heure de départ, conduite maximale par jour, pauses, véhicule du garage, participants, prix du carburant, devise ; duplication, remise à zéro, suppression avec annulation.
+- **Stats** : prévues (distance, dénivelé, durée, jour par jour, profil d'altitude surmonté de la difficulté jour par jour (bande colorée par jour selon sa note, position des passages difficiles à signaler, d'attention ou sérieux, liste jour par jour), terrain et difficulté, services, carburant et budget par personne) et réalisées d'après les traces associées, avec l'avancement.
+- **Préparer** : liste de préparatifs (suggestions selon le véhicule) et récapitulatif des hébergements.
+- **Partager** : résumé texte, lien (`#t1=…`, tracés simplifiés au besoin pour tenir dans le lien), agenda `.ics`, fichier `.groad.json` avec les parcours. À la réception, un écran d'import demande confirmation.
+
+« Lancer le voyage » démarre la navigation de la première étape restante ; à l'arrivée l'étape est cochée et la suivante est proposée en un toucher. Les étapes peuvent s'afficher sur la carte, une couleur par jour. Les tracés d'un lien sont simplifiés : pour un voyage exact, partager le fichier.
+
+## Mes parcours
+
+Trois onglets : **Créés** (parcours tracés ou importés à la main), **Voyages** (visible dès qu'un voyage a des étapes : chaque voyage est un groupe repliable avec ses étapes dans l'ordre, et un bouton pour l'ouvrir) et **Enregistrés** (traces). Les parcours produits par l'itinéraire automatique d'un voyage n'apparaissent que dans leur voyage ; un parcours créé à la main qui sert d'étape porte l'étiquette « Voyage : … · jour n » et reste dans Créés.
+
+Chaque liste a une recherche (nom, notes, lieux, repères, nom du voyage) et un panneau de filtres : véhicule, période et dates, distance min/max, dénivelé minimal, terrain (surtout route, mixte, surtout terrain), difficulté, téléchargé hors ligne, dans un voyage ou non. Les critères actifs s'affichent en pastilles retirables, avec le nombre de résultats et la distance totale. Tri (récent, ancien, long, court, dénivelé, nom A-Z ou Z-A, difficulté) et regroupement (véhicule, mois, difficulté) sont mémorisés ; les filtres survivent à la fermeture du panneau.
+
+## Profils et connexion
+
+- Au premier lancement, l'écran de connexion propose de créer un profil (assistant en 3 étapes : nom, véhicule, services en ligne et position GPS) ou de se connecter avec Google.
+- Un profil est **local à l'appareil** : parcours, traces, photos, garage et réglages vivent dans un espace de stockage (localStorage + IndexedDB) propre au profil. Plusieurs profils peuvent coexister sur un même appareil.
+- Le mot de passe facultatif d'un profil (PBKDF2-SHA-256, salé) en verrouille l'ouverture ; les données ne sont pas chiffrées pour autant. Il n'existe aucun moyen de le récupérer.
+- Réglages › Compte : modifier le nom, verrouiller, changer de profil, supprimer le profil et ses données.
+- Les données d'une version antérieure (« OffRoad Nav ») sont reprises par le premier profil créé sur l'appareil. Les anciens fichiers `.offroad.json` et sauvegardes restent lisibles.
+- Aucune synchronisation entre appareils : utiliser Réglages › Sauvegarde, ou les fichiers et liens de partage de parcours.
+
+### Connexion Google
+
+1. Console Google Cloud › API et services › Identifiants › Créer des identifiants › ID client OAuth, type **Application Web**.
+2. « Origines JavaScript autorisées » : l'adresse de production (`https://…`) et `http://localhost:5173` pour le développement. Aucune URI de redirection n'est nécessaire.
+3. Copier `.env.example` en `.env` et renseigner `VITE_GOOGLE_CLIENT_ID`, puis relancer le build (la variable est lue à la compilation ; la politique de sécurité de la page ajoute alors uniquement le script et la fenêtre du bouton Google).
+
+Sans serveur, la signature du jeton Google n'est pas vérifiée : Google sert à ouvrir un profil local (nom, e-mail, photo), pas à protéger des données distantes. Le jeton est contrôlé (émetteur, destinataire, validité, nonce).
+
+## Déployer
+
+- Servir en **HTTPS** (GPS, service worker et installation l'exigent) à la racine d'un domaine, avec repli sur `index.html` pour toutes les adresses.
+- `public/_headers` (Netlify, Cloudflare Pages) et `public/staticwebapp.config.json` (Azure Static Web Apps) donnent les en-têtes de sécurité, la mise en cache (`sw.js` et `index.html` jamais en cache) et le repli. Pour un autre hébergeur, reprendre les mêmes valeurs.
+- La page `public/phone.html` (aperçu téléphone pour les essais) n'est pas incluse dans le build, sauf avec `GROAD_PHONE=1`.
+- `live.html` est la page de suivi ouverte par les personnes qui n'ont pas l'application : construite avec elle, elle n'est ni mise hors ligne ni remplacée par elle. Le suivi en direct a besoin du service décrit dans la section « Suivi en direct ».
+
+## Services tiers
+
+Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Réglages), sauf les fonds de carte :
+
+| Usage | Service |
+| --- | --- |
+| Fond de carte, relief, recherche de lieux (tuiles) | OpenFreeMap, tuiles d'altitude AWS (Terrarium) |
+| Couches de carte facultatives (quand elles sont choisies) | tile.openstreetmap.org, OpenTopoMap, EOX Sentinel-2 cloudless, Waymarked Trails |
+| Itinéraire automatique | brouter.de (adresse modifiable) |
+| Recherche d'adresse | photon.komoot.io |
+| Analyse des traces | overpass-api.de |
+| Météo | api.open-meteo.com |
+| Connexion Google (facultative) | accounts.google.com |
+| Suivi en direct (si démarré) | service de suivi du site (`/api/live`) |
+
+## Avant une diffusion large
+
+Les services publics ci-dessus sont gratuits mais à usage raisonnable : pour beaucoup d'utilisateurs, héberger son propre BRouter, Photon, Overpass et ses tuiles, ou souscrire un plan chez un fournisseur. La couche satellite EOX Sentinel-2 est sous licence **CC BY-NC-SA 4.0 (usage non commercial)** ; les tuiles `tile.openstreetmap.org` sont soumises à la [politique d'usage des tuiles OSM](https://operations.osmfoundation.org/policies/tiles/). Une page de politique de confidentialité au nom de l'éditeur reste à rédiger.
+
+## Pistes hors périmètre actuel
+
+Ces fonctions demandent un serveur (comptes réels, base partagée) : partage de parcours entre utilisateurs de l'application, notifications d'arrivée et de départ, synchronisation entre appareils, récupération de mot de passe.

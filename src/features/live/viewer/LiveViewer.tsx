@@ -1,0 +1,222 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { AttributionControl, Map as MapLibreMap, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
+import type { FeatureCollection } from 'geojson';
+import { Crosshair, ExternalLink } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { formatSpeedKmh } from '@/lib/format';
+import { cardinal, type LngLat } from '@/lib/geo';
+import { ageText, idFromHash, type LivePosition, type LiveSnapshot } from '../liveCore';
+import { useLiveSnapshot } from './useLiveSnapshot';
+
+setWorkerUrl(workerUrl);
+
+const ROUTE_COLOR = '#ea580c';
+const TRAIL_COLOR = '#2563eb';
+// Au-delà de cet âge, la position n'est plus « en direct » : signal perdu, téléphone éteint ou en veille.
+const STALE_MS = 2 * 60_000;
+const MAX_TRAIL = 2000;
+
+const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
+const line = (coords: LngLat[]): FeatureCollection => ({ type: 'FeatureCollection', features: coords.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }] : [] });
+const dot = (p: LivePosition | null): FeatureCollection => ({ type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } }] : [] });
+
+function useMap(container: React.RefObject<HTMLDivElement | null>, onUserMove: () => void) {
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  const moved = useRef(onUserMove);
+  moved.current = onUserMove;
+
+  useEffect(() => {
+    if (!container.current) return;
+    const instance = new MapLibreMap({
+      container: container.current,
+      attributionControl: false,
+      center: [8.2, 46.8],
+      zoom: 5,
+      style: {
+        version: 8,
+        sources: {
+          osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors' },
+          route: { type: 'geojson', data: empty },
+          trail: { type: 'geojson', data: empty },
+          pos: { type: 'geojson', data: empty },
+        },
+        layers: [
+          { id: 'osm', type: 'raster', source: 'osm' },
+          { id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.9 } },
+          { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE_COLOR, 'line-width': 4.5 } },
+          { id: 'trail', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': TRAIL_COLOR, 'line-width': 4, 'line-opacity': 0.85 } },
+          { id: 'pos-halo', type: 'circle', source: 'pos', paint: { 'circle-radius': 18, 'circle-color': TRAIL_COLOR, 'circle-opacity': 0.25 } },
+          { id: 'pos', type: 'circle', source: 'pos', paint: { 'circle-radius': 9, 'circle-color': TRAIL_COLOR, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } },
+        ],
+      },
+    });
+    instance.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+    // Seul un geste de l'utilisateur interrompt le suivi : les déplacements de caméra faits par la page n'ont pas d'événement d'origine.
+    instance.on('dragstart', (e) => {
+      if (e.originalEvent) moved.current();
+    });
+    instance.on('zoomstart', (e) => {
+      if (e.originalEvent) moved.current();
+    });
+    instance.once('load', () => setMap(instance));
+    return () => {
+      setMap(null);
+      instance.remove();
+    };
+  }, [container]);
+
+  return map;
+}
+
+function Message({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="fixed inset-0 z-20 grid place-items-center bg-surface p-6 text-center text-fg">
+      <div className="max-w-sm space-y-3">
+        <h1 className="text-xl font-semibold">{title}</h1>
+        <p className="text-sm text-muted">{text}</p>
+        <a href="/" className="inline-flex min-h-11 items-center rounded-2xl bg-surface-2 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent">
+          Découvrir Groad
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function Card({ snapshot, ageMs, problem, following, onRecenter }: { snapshot: LiveSnapshot; ageMs: number | null; problem: 'gone' | 'offline' | null; following: boolean; onRecenter: () => void }) {
+  const p = snapshot.position;
+  const stale = ageMs !== null && ageMs > STALE_MS && !snapshot.ended;
+  return (
+    <section aria-label="Suivi en direct" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 space-y-2 rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className={`mt-1.5 size-3 shrink-0 rounded-full ${snapshot.ended || stale ? 'bg-muted' : 'animate-pulse bg-emerald-400'}`} />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg leading-6 font-semibold break-words">{snapshot.name || 'Suivi en direct'}</h1>
+          <p className="text-sm text-muted">
+            {snapshot.ended ? 'Le partage est terminé.' : p && ageMs !== null ? `Position mise à jour ${ageText(ageMs)}` : 'En attente de la première position…'}
+          </p>
+        </div>
+      </div>
+      {p && !snapshot.ended && (
+        <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-surface-2 p-3 text-sm">
+          <div>
+            <dt className="text-[10px] tracking-wide text-muted uppercase">Vitesse</dt>
+            <dd className="font-semibold tabular-nums">{p.speed === null ? '—' : `${formatSpeedKmh(p.speed)} km/h`}</dd>
+          </div>
+          <div>
+            <dt className="text-[10px] tracking-wide text-muted uppercase">Cap</dt>
+            <dd className="font-semibold tabular-nums">{p.heading === null ? '—' : `${Math.round(p.heading)}° ${cardinal(p.heading)}`}</dd>
+          </div>
+          <div>
+            <dt className="text-[10px] tracking-wide text-muted uppercase">Précision</dt>
+            <dd className="font-semibold tabular-nums">±{Math.round(p.accuracy)} m</dd>
+          </div>
+        </dl>
+      )}
+      {stale && (
+        <p role="note" className="rounded-xl bg-surface-2 px-3 py-2 text-xs">
+          Pas de nouvelle position depuis {ageText(ageMs!).replace('il y a ', '')} : signal perdu, ou téléphone en veille ou éteint.
+        </p>
+      )}
+      {problem === 'offline' && (
+        <p role="alert" className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-danger">
+          Connexion perdue : nouvel essai en cours.
+        </p>
+      )}
+      {problem === 'gone' && (
+        <p role="alert" className="rounded-xl bg-surface-2 px-3 py-2 text-xs">
+          Ce partage a pris fin.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {p && !following && !snapshot.ended && (
+          <button type="button" onClick={onRecenter} className="flex min-h-11 items-center gap-2 rounded-2xl bg-accent px-4 text-sm font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <Crosshair className="size-4" aria-hidden="true" />
+            Recentrer
+          </button>
+        )}
+        {p && (
+          <a
+            href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=16/${p.lat}/${p.lng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <ExternalLink className="size-4" aria-hidden="true" />
+            Ouvrir dans OpenStreetMap
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// Page de suivi : la position d'une personne sur une carte, rafraîchie toutes les 5 secondes. Aucune connexion ni installation.
+export default function LiveViewer() {
+  const id = useMemo(() => idFromHash(location.hash), []);
+  const { snapshot, fetchedAt, problem, loaded } = useLiveSnapshot(id);
+  const container = useRef<HTMLDivElement>(null);
+  const [following, setFollowing] = useState(true);
+  const map = useMap(container, () => setFollowing(false));
+  const trail = useRef<LngLat[]>([]);
+  const framed = useRef(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const position = snapshot?.position ?? null;
+  const route = snapshot?.route ?? null;
+  const ended = snapshot?.ended === true;
+
+  useEffect(() => {
+    if (!map) return;
+    (map.getSource('route') as GeoJSONSource).setData(line(route ?? []));
+    if (route && !framed.current && !position) {
+      framed.current = true;
+      const lngs = route.map((c) => c[0]);
+      const lats = route.map((c) => c[1]);
+      map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 60, duration: 0 });
+    }
+  }, [map, route, position]);
+
+  useEffect(() => {
+    if (!map) return;
+    const shown = ended ? null : position;
+    if (shown) {
+      const last = trail.current[trail.current.length - 1];
+      if (!last || last[0] !== shown.lng || last[1] !== shown.lat) trail.current = [...trail.current, [shown.lng, shown.lat] as LngLat].slice(-MAX_TRAIL);
+    }
+    (map.getSource('trail') as GeoJSONSource).setData(line(trail.current));
+    (map.getSource('pos') as GeoJSONSource).setData(dot(shown));
+    if (shown && following) {
+      if (!framed.current || map.getZoom() < 12) {
+        framed.current = true;
+        map.jumpTo({ center: [shown.lng, shown.lat], zoom: 15 });
+      } else map.easeTo({ center: [shown.lng, shown.lat], duration: 800 });
+    }
+  }, [map, position, ended, following]);
+
+  if (!id) return <Message title="Lien de suivi invalide" text="Ce lien est incomplet. Demandez-en un nouveau à la personne que vous suivez." />;
+
+  const ageMs = snapshot && snapshot.updatedAt !== null ? snapshot.now - snapshot.updatedAt + (now - fetchedAt) : null;
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-surface text-fg">
+      <div ref={container} role="application" aria-label="Carte de la position suivie" className="absolute inset-0" />
+      {loaded && !snapshot ? (
+        <Message
+          title={problem === 'gone' ? 'Ce partage n’existe plus' : 'Service injoignable'}
+          text={problem === 'gone' ? 'Le lien est faux, le partage est terminé ou il a expiré. Demandez-en un nouveau à la personne que vous suivez.' : 'Le service de suivi ne répond pas pour le moment. Réessayez dans un instant.'}
+        />
+      ) : snapshot ? (
+        <Card snapshot={snapshot} ageMs={ageMs} problem={problem} following={following} onRecenter={() => setFollowing(true)} />
+      ) : (
+        <p role="status" className="fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 rounded-3xl bg-surface/95 p-4 text-sm shadow-xl ring-1 ring-line md:inset-x-auto md:left-4 md:w-96">
+          Chargement du suivi…
+        </p>
+      )}
+    </div>
+  );
+}

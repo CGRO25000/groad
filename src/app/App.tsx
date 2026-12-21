@@ -1,0 +1,293 @@
+import { CircleDot, Crosshair, FolderOpen, Layers, Luggage, MapPinPlus, Maximize, Minimize, Navigation, Settings, Waypoints, WifiOff, Wrench, type LucideIcon } from 'lucide-react';
+import { lazy, Suspense, useEffect } from 'react';
+import { IconButton } from '@/components/IconButton';
+import { Splash } from '@/components/Splash';
+import { ToastHost } from '@/components/ToastHost';
+import { GpsPanel } from '@/features/gps/GpsPanel';
+import { useImportStore } from '@/features/exchange/importStore';
+import { useBackupStore } from '@/features/backup/backupStore';
+import { useScanStore } from '@/features/share/scanStore';
+import { WelcomeCard } from '@/features/welcome/WelcomeCard';
+import { useGpsHelpStore } from '@/features/gps/gpsHelpStore';
+import { bootBreadcrumb } from '@/features/breadcrumb/breadcrumbStore';
+import { useMarksStore } from '@/features/marks/marksStore';
+import { markHere } from '@/features/marks/quickMark';
+import { useMeasureStore } from '@/features/measure/measureStore';
+import { useTiltStore } from '@/features/tilt/tiltStore';
+import { startBackupReminder } from '@/features/backup/reminder';
+import { useShareLinkIntake } from '@/features/share/shareFlow';
+import { useFileDrop } from '@/features/exchange/importFlow';
+import { LocateButton } from '@/features/gps/LocateButton';
+import { CompassButton, ZoomButtons } from '@/features/map/MapButtons';
+import { useMapStore } from '@/features/map/mapStore';
+import { useView3dStore } from '@/features/map/view3dStore';
+import { LiveBanner } from '@/features/live/LiveBanner';
+import { bootLive } from '@/features/live/liveController';
+import { NavBanner } from '@/features/navigation/NavBanner';
+import { useNavStore } from '@/features/navigation/navStore';
+import { bootOfflineMode, useOfflineModeStore } from '@/features/offline/offlineMode';
+import { usePoiMapStore } from '@/features/poi/poiMapStore';
+import { usePoiStore } from '@/features/poi/poiStore';
+import { openQuickNav } from '@/features/quicknav/quickNav';
+import { useQuickNavStore } from '@/features/quicknav/quickNavStore';
+import { bootRecorder, openRecorder } from '@/features/recording/recorder';
+import { useRecorderStore } from '@/features/recording/recorderStore';
+import { useEditorStore } from '@/features/routes/editorStore';
+import { startNewRoute } from '@/features/routes/routeActions';
+import { useTripImportStore } from '@/features/trips/tripImportStore';
+import { useTripRunStore } from '@/features/trips/tripRunStore';
+import { useFullscreen } from './useFullscreen';
+import { useOnlineStatus } from './useOnlineStatus';
+import { useThemeEffect } from './useThemeEffect';
+import { useUiStore } from './uiStore';
+
+const MapScreen = lazy(() => import('@/features/map/MapScreen'));
+const LayersPanel = lazy(() => import('@/features/map/LayersPanel'));
+const SettingsPanel = lazy(() => import('@/features/settings/SettingsPanel'));
+const RoutesPanel = lazy(() => import('@/features/routes/RoutesPanel'));
+const GaragePanel = lazy(() => import('@/features/garage/GaragePanel'));
+const QuickNavSheet = lazy(() => import('@/features/quicknav/QuickNavSheet'));
+const PoiEditor = lazy(() => import('@/features/poi/PoiPanels').then((m) => ({ default: m.PoiEditor })));
+const PoiPlacementBanner = lazy(() => import('@/features/poi/PoiPanels').then((m) => ({ default: m.PoiPlacementBanner })));
+const PoiCard = lazy(() => import('@/features/poi/PoiPanels').then((m) => ({ default: m.PoiCard })));
+const PoiResultsBar = lazy(() => import('@/features/poi/PoiPanels').then((m) => ({ default: m.PoiResultsBar })));
+const RouteEditorPanel = lazy(() => import('@/features/routes/RouteEditorPanel'));
+const RecordingPanel = lazy(() => import('@/features/recording/RecordingPanel'));
+const NavigationPanel = lazy(() => import('@/features/navigation/NavigationPanel'));
+const ImportReview = lazy(() => import('@/features/exchange/ImportReview'));
+const BackupReview = lazy(() => import('@/features/backup/BackupReview'));
+const QrScanner = lazy(() => import('@/features/share/QrScanner'));
+const GpsHelp = lazy(() => import('@/features/gps/GpsHelp'));
+const CoordsPanel = lazy(() => import('@/features/coords/CoordsPanel'));
+const ToolsPanel = lazy(() => import('@/features/tools/ToolsPanel'));
+const StatsPanel = lazy(() => import('@/features/stats/StatsPanel'));
+const LivePanel = lazy(() => import('@/features/live/LivePanel'));
+const MarkCard = lazy(() => import('@/features/marks/MarkCard').then((m) => ({ default: m.MarkCard })));
+const MeasureCard = lazy(() => import('@/features/measure/MeasureCard').then((m) => ({ default: m.MeasureCard })));
+const TiltCard = lazy(() => import('@/features/tilt/TiltCard').then((m) => ({ default: m.TiltCard })));
+const TripsPanel = lazy(() => import('@/features/trips/TripsPanel'));
+const TripImportReview = lazy(() => import('@/features/trips/TripImportReview'));
+const TripRunCard = lazy(() => import('@/features/trips/TripRunCard').then((m) => ({ default: m.TripRunCard })));
+
+interface DockButtonProps {
+  label: string;
+  text: string;
+  icon: LucideIcon;
+  active?: boolean;
+  onClick: () => void;
+}
+
+function DockButton({ label, text, icon: Icon, active, onClick }: DockButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex min-h-(--btn) min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+        active ? 'bg-accent text-accent-fg' : 'text-fg hover:bg-surface-2'
+      }`}
+    >
+      <Icon className="size-[calc(var(--btn)*0.4)]" aria-hidden="true" />
+      {text}
+    </button>
+  );
+}
+
+export default function App() {
+  useThemeEffect();
+  useFileDrop();
+  useShareLinkIntake();
+  const importing = useImportStore((s) => s.pending !== null);
+  const restoring = useBackupStore((s) => s.pending !== null);
+  const scanning = useScanStore((s) => s.open);
+  const gpsHelp = useGpsHelpStore((s) => s.open);
+  const markOpen = useMarksStore((s) => s.focusId !== null);
+  const measuring = useMeasureStore((s) => s.active);
+  const tiltOpen = useTiltStore((s) => s.open);
+  const tripImporting = useTripImportStore((s) => s.pending !== null);
+  const tripRunning = useTripRunStore((s) => s.tripId !== null);
+  const online = useOnlineStatus();
+  const offlineMode = useOfflineModeStore((s) => s.on);
+  const fullscreen = useFullscreen();
+  const panel = useUiStore((s) => s.panel);
+  const panelCollapsed = useUiStore((s) => s.panelCollapsed);
+  const togglePanel = useUiStore((s) => s.togglePanel);
+  const editing = useEditorStore((s) => s.active);
+  const recording = useRecorderStore((s) => s.status !== 'idle');
+  const navigating = useNavStore((s) => s.status !== 'idle');
+  const bookOpen = useNavStore((s) => s.bookOpen && s.status === 'running');
+  const quick = useQuickNavStore((s) => s.active);
+  const placingPoi = usePoiStore((s) => s.placingFor !== null);
+  const poiDraft = usePoiStore((s) => s.draft !== null);
+  const poiFocused = usePoiMapStore((s) => s.focus !== null);
+  // Lieux trouvés encore sur la carte alors que le panneau de recherche est fermé.
+  const poiResults = usePoiMapStore((s) => s.results.length > 0 && !s.finderOpen);
+  const sheetOpen = editing || recording || navigating || quick;
+  const map = useMapStore((s) => s.map);
+  const view3d = useView3dStore((s) => s.on);
+  const toggle3d = useView3dStore((s) => s.toggle);
+
+  useEffect(() => {
+    void import('@/features/routes/boot').then((m) => m.bootRoutes());
+    void bootRecorder();
+    bootOfflineMode();
+    void useMarksStore.getState().load();
+    bootBreadcrumb();
+    void import('@/features/stats/reminder').then((m) => m.bootMaintenanceReminder());
+    const stopReminder = startBackupReminder();
+    const stopLive = bootLive();
+    let stopTrips: (() => void) | null = null;
+    let unmounted = false;
+    void import('@/features/trips/tripRun').then((m) => {
+      if (unmounted) return;
+      stopTrips = m.bootTripRun();
+    });
+    // Les panneaux sont chargés en tâche de fond une fois la carte affichée : leur ouverture est alors immédiate.
+    const prefetch = () => {
+      void import('@/features/routes/RoutesPanel');
+      void import('@/features/routes/RouteEditorPanel');
+      void import('@/features/navigation/NavigationPanel');
+      void import('@/features/settings/SettingsPanel');
+    };
+    const idle = typeof window.requestIdleCallback === 'function';
+    const handle = idle ? window.requestIdleCallback(prefetch, { timeout: 4000 }) : window.setTimeout(prefetch, 2500);
+    return () => {
+      stopReminder();
+      stopLive();
+      unmounted = true;
+      stopTrips?.();
+      if (idle) window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+    };
+  }, []);
+
+  // Sur grand écran le panneau occupe la droite : les contrôles se décalent. Sur mobile, la feuille couvre le bas.
+  const rightOffset = panel ? 'md:right-[26rem]' : '';
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-surface text-fg">
+      <Suspense fallback={<Splash />}>
+        <MapScreen />
+      </Suspense>
+
+      <div className="edge-t edge-l absolute z-20 flex flex-col gap-3">
+        <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}>
+          <Settings />
+        </IconButton>
+        <IconButton label="Coordonnées GPS" active={panel === 'coords'} onClick={() => togglePanel('coords')}>
+          <Crosshair />
+        </IconButton>
+        <IconButton label="Outils" active={panel === 'tools'} onClick={() => togglePanel('tools')}>
+          <Wrench />
+        </IconButton>
+      </div>
+
+      <div className="edge-t pointer-events-none absolute left-1/2 z-20 flex w-[min(24rem,calc(100vw-2*(var(--btn)+1.25rem)))] -translate-x-1/2 flex-col items-center gap-2">
+        {!online && (
+          <div
+            role="status"
+            className="pointer-events-auto flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-medium shadow-lg ring-1 ring-line"
+          >
+            <WifiOff className="size-4 text-accent" aria-hidden="true" />
+            {offlineMode ? 'Mode hors ligne' : 'Hors connexion'}
+            {offlineMode && (
+              <button
+                type="button"
+                onClick={() => useOfflineModeStore.getState().setOn(false)}
+                className="ml-1 min-h-11 rounded-full bg-surface-2 px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                Quitter
+              </button>
+            )}
+          </div>
+        )}
+        <NavBanner />
+        <LiveBanner />
+        <Suspense fallback={null}>{tripRunning && <TripRunCard />}</Suspense>
+        {!sheetOpen && !panel && <WelcomeCard />}
+        <Suspense fallback={null}>{placingPoi && <PoiPlacementBanner />}</Suspense>
+        <Suspense fallback={null}>{poiFocused && <PoiCard />}</Suspense>
+        <Suspense fallback={null}>{poiResults && <PoiResultsBar />}</Suspense>
+        {!recording && !navigating && <GpsPanel />}
+        <Suspense fallback={null}>{markOpen && <MarkCard />}</Suspense>
+        <Suspense fallback={null}>{measuring && <MeasureCard />}</Suspense>
+        <Suspense fallback={null}>{tiltOpen && <TiltCard />}</Suspense>
+      </div>
+
+      <div className={`edge-t edge-r absolute z-20 flex flex-col gap-3 transition-[right] ${rightOffset}`}>
+        <CompassButton />
+        {fullscreen.supported && (
+          <IconButton
+            label={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'}
+            active={fullscreen.active}
+            onClick={fullscreen.toggle}
+            className={sheetOpen ? 'max-md:hidden' : ''}
+          >
+            {fullscreen.active ? <Minimize /> : <Maximize />}
+          </IconButton>
+        )}
+      </div>
+
+      <div
+        className={`bottom-clear edge-r absolute z-20 flex max-h-[calc(100dvh-var(--safe-bottom)-max(var(--dock-top),var(--sheet-h))-var(--safe-top)-var(--btn)-1.5rem)] flex-col flex-wrap-reverse justify-end gap-3 transition-[right] ${rightOffset} ${panel && !panelCollapsed ? 'max-md:hidden' : ''}`}
+      >
+        <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')} className={bookOpen ? 'max-md:hidden' : ''}>
+          <Layers />
+        </IconButton>
+        <IconButton label="Vue 3D" disabled={!map} active={view3d} onClick={toggle3d} className={bookOpen ? 'max-md:hidden' : ''}>
+          <span className="text-[calc(var(--btn)*0.3)] leading-none font-bold">3D</span>
+        </IconButton>
+        <IconButton label="Marquer ici" onClick={markHere}>
+          <MapPinPlus />
+        </IconButton>
+        <LocateButton />
+        <ZoomButtons />
+      </div>
+
+      {!sheetOpen && (
+        <nav
+          aria-label="Parcours"
+          className={`edge-l edge-r absolute bottom-[calc(var(--safe-bottom)+0.75rem)] z-20 mx-auto flex w-fit gap-1 rounded-3xl bg-surface/92 p-2 shadow-lg ring-1 ring-line backdrop-blur ${panel ? 'max-md:hidden' : ''}`}
+        >
+          <DockButton label="Naviguer vers une destination" text="Naviguer" icon={Navigation} onClick={openQuickNav} />
+          <DockButton label="Créer un parcours" text="Créer" icon={Waypoints} onClick={startNewRoute} />
+          <DockButton label="Enregistrer un parcours" text="Enregistrer" icon={CircleDot} onClick={openRecorder} />
+          <DockButton
+            label="Mes parcours"
+            text="Parcours"
+            icon={FolderOpen}
+            active={panel === 'routes'}
+            onClick={() => togglePanel('routes')}
+          />
+          <DockButton label="Voyages" text="Voyages" icon={Luggage} active={panel === 'trips'} onClick={() => togglePanel('trips')} />
+        </nav>
+      )}
+
+      <Suspense fallback={null}>
+        {editing && <RouteEditorPanel />}
+        {recording && <RecordingPanel />}
+        {navigating && <NavigationPanel />}
+        {quick && <QuickNavSheet />}
+        {panel === 'layers' && <LayersPanel />}
+        {panel === 'settings' && <SettingsPanel />}
+        {panel === 'routes' && <RoutesPanel />}
+        {panel === 'garage' && <GaragePanel />}
+        {panel === 'coords' && <CoordsPanel />}
+        {panel === 'tools' && <ToolsPanel />}
+        {panel === 'stats' && <StatsPanel />}
+        {panel === 'live' && <LivePanel />}
+        {panel === 'trips' && <TripsPanel />}
+        {tripImporting && <TripImportReview />}
+        {poiDraft && <PoiEditor />}
+        {importing && <ImportReview />}
+        {restoring && <BackupReview />}
+        {scanning && <QrScanner />}
+        {gpsHelp && <GpsHelp />}
+      </Suspense>
+
+      <ToastHost />
+    </div>
+  );
+}

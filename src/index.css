@@ -1,0 +1,273 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-accent: var(--c-accent);
+  --color-accent-fg: var(--c-accent-fg);
+  --color-danger: var(--c-danger);
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --animate-sheet: sheet-in 180ms ease-out;
+  --animate-step: step-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-rise: step-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes step-in {
+    from {
+      opacity: 0;
+      transform: translateY(1rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+:root {
+  --btn: 3.25rem;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* Hauteur occupée en bas par la barre d'actions, ou par la feuille d'édition quand elle est ouverte. */
+  --dock-top: calc(var(--btn) + 1.75rem);
+  --sheet-h: 0px;
+}
+
+:root[data-glove='true'] {
+  --btn: 4.5rem;
+}
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --c-surface: #1e2126;
+  --c-surface-2: #2a2e35;
+  --c-fg: #eceef1;
+  --c-muted: #9aa1ab;
+  --c-line: #3b4048;
+  --c-accent: #ff8a1f;
+  --c-accent-fg: #1a1100;
+  --c-danger: #ff6b6b;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --c-surface: #ffffff;
+  --c-surface-2: #eceff2;
+  --c-fg: #1c1f23;
+  --c-muted: #565e69;
+  --c-line: #d3d8de;
+  --c-accent: #c2410c;
+  --c-accent-fg: #ffffff;
+  --c-danger: #c92a2a;
+}
+
+:root[data-theme='night'] {
+  color-scheme: dark;
+  --c-surface: #121315;
+  --c-surface-2: #1c1d20;
+  --c-fg: #c9b49f;
+  --c-muted: #9c8a77;
+  --c-line: #2b2c2f;
+  --c-accent: #c4631a;
+  --c-accent-fg: #0e0f11;
+  --c-danger: #d06565;
+}
+
+@utility edge-t {
+  top: calc(var(--safe-top) + 0.75rem);
+}
+@utility edge-b {
+  bottom: calc(var(--safe-bottom) + 1.25rem);
+}
+@utility edge-l {
+  left: calc(var(--safe-left) + 0.75rem);
+}
+@utility edge-r {
+  right: calc(var(--safe-right) + 0.75rem);
+}
+@utility bottom-clear {
+  bottom: calc(var(--safe-bottom) + max(var(--dock-top), var(--sheet-h)) + 0.75rem);
+}
+@utility bottom-toast {
+  bottom: calc(var(--safe-bottom) + max(var(--dock-top), var(--sheet-h)) + 3.5rem);
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--c-surface);
+  color: var(--c-fg);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+button {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+/* Contrôles MapLibre (échelle, attribution) alignés sur le thème et la zone sûre. */
+.maplibregl-ctrl-bottom-left {
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  margin-bottom: max(var(--dock-top), var(--sheet-h));
+}
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-scale {
+  background-color: color-mix(in srgb, var(--c-surface) 82%, transparent) !important;
+  color: var(--c-muted) !important;
+}
+.maplibregl-ctrl-scale {
+  border-color: var(--c-muted) !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--c-fg) !important;
+}
+:root[data-theme='dark'] .maplibregl-ctrl-attrib-button,
+:root[data-theme='night'] .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Logo animé : la route se trace, la ligne centrale apparaît, puis le point de position surgit. */
+.logo-ping {
+  display: none;
+}
+.logo-pulse .logo-ping {
+  display: block;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-ping 2.2s ease-out 1.8s infinite;
+}
+.logo-anim .logo-road {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  animation: logo-draw 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.15s forwards;
+}
+.logo-anim .logo-dash {
+  opacity: 0;
+  animation: logo-fade 0.45s ease-out 1.05s forwards;
+}
+.logo-anim .logo-puck {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 1.15s both;
+}
+.logo-anim .logo-peaks {
+  animation: logo-rise 0.9s ease-out both;
+}
+@keyframes logo-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes logo-fade {
+  to {
+    opacity: 0.85;
+  }
+}
+@keyframes logo-pop {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes logo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes logo-ping {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -64;
+  }
+}
+@keyframes contour-drift {
+  from {
+    transform: rotate(-2deg) scale(1);
+  }
+  to {
+    transform: rotate(2deg) scale(1.06);
+  }
+}
+.route-flow {
+  animation: route-flow 3s linear infinite;
+}
+.contour-drift {
+  transform-origin: 70% 55%;
+  animation: contour-drift 24s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-anim .logo-road,
+  .logo-anim .logo-puck,
+  .logo-anim .logo-peaks {
+    animation: none !important;
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transform: none;
+  }
+  .logo-anim .logo-dash {
+    animation: none !important;
+    opacity: 0.85;
+  }
+  .logo-pulse .logo-ping {
+    display: none;
+  }
+}

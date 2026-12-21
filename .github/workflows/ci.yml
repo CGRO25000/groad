@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types (application, scripts de build et tests E2E)
+        run: npx tsc -b
+      - name: Tests unitaires
+        run: npm test
+      - name: Build de production
+        run: npx vite build
+      - name: Dépendances de production (vulnérabilités connues)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Navigateur pour les tests E2E
+        run: npx playwright install --with-deps chromium
+      - name: Tests E2E (build de production, CSP comprise)
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
