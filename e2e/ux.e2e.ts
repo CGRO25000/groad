@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { importSampleTrack, openRoutes } from './support';
+import { importRoutes, importSampleTrack, openRoutes, TRIP_STAGES } from './support';
 
 const seedSettings = (state: object) => localStorage.setItem('offroad:settings', JSON.stringify({ state, version: 2 }));
 
@@ -141,6 +141,29 @@ test.describe('recherche et carte sur téléphone', () => {
     await expect(page.getByRole('radiogroup', { name: 'Véhicule' })).toBeVisible();
   });
 
+  test('la poignée répond aux touchers et aux glissements tactiles', async ({ page }) => {
+    const reduce = page.getByRole('button', { name: 'Réduire la recherche pour voir la carte' });
+    await reduce.tap();
+    const expand = page.getByRole('button', { name: 'Agrandir la recherche' });
+    await expect(expand).toBeVisible();
+    await expand.tap();
+    await expect(reduce).toBeVisible();
+
+    const bounds = (await reduce.boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x, y: point.y + 60 }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(expand).toBeVisible();
+    await expand.tap();
+    await expect(reduce).toBeVisible();
+    await reduce.focus();
+    await page.keyboard.press('Enter');
+    await expect(expand).toBeVisible();
+    await session.detach();
+  });
+
   test('les données GPS restent accessibles sans masquer la carte', async ({ page }) => {
     const gps = page.getByRole('region', { name: 'Données GPS' });
     const expand = gps.getByRole('button', { name: 'Afficher les données GPS' });
@@ -162,6 +185,113 @@ test('la recherche conserve les commandes sur grand écran', async ({ page, isMo
   await expect(page.getByRole('heading', { name: 'Naviguer' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Véhicule' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Démarrer la navigation' })).toBeVisible();
+});
+
+test.describe('carte épurée sur téléphone', () => {
+  test.skip(({ isMobile }) => !isMobile, 'Interface mobile seulement.');
+  test.describe.configure({ timeout: 120_000 });
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 47.23, longitude: 6.02 } });
+
+  test('masque le tableau GPS pendant la visualisation sans arrêter la position', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Ma position', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Données GPS' })).toBeVisible();
+    await importSampleTrack(page);
+    await page.getByText('Sortie E2E').first().click();
+    await expect(page.getByRole('region', { name: 'Données GPS' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Retour à la liste' }).click();
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click();
+    const tools = page.getByRole('button', { name: 'Outils de la carte' });
+    await expect(tools).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Couches cartographiques' })).toHaveCount(0);
+    await tools.click();
+    const menu = page.getByRole('group', { name: 'Outils de la carte' });
+    await expect(menu.getByRole('button', { name: 'Couches cartographiques' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: /position|sens du déplacement|nord/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await openRoutes(page);
+    await page.getByRole('button', { name: 'Masquer de la carte' }).click();
+    await expect(page.getByRole('region', { name: 'Données GPS' })).toBeVisible();
+  });
+
+  test('regroupe les actions de navigation et conserve le tableau de bord', async ({ page }) => {
+    await page.goto('/');
+    await importSampleTrack(page);
+    await page.getByText('Sortie E2E').first().click();
+    await page.getByRole('button', { name: 'Démarrer la navigation' }).click();
+    await page.getByRole('button', { name: 'Agrandir le panneau de navigation' }).click();
+    const actions = page.getByRole('button', { name: 'Actions de navigation' });
+    await expect(actions).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tableau de bord' })).toHaveCount(0);
+    await actions.click();
+    const menu = page.getByRole('group', { name: 'Actions de navigation' });
+    await expect(menu.getByRole('button', { name: 'Rechercher un lieu' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Prendre une photo' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Partager ma position' })).toBeVisible();
+    for (const button of await menu.getByRole('button').all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await menu.getByRole('button', { name: 'Rechercher un lieu' }).click();
+    await expect(page.getByRole('radiogroup', { name: 'Catégorie' })).toBeVisible();
+    await actions.click();
+    await menu.getByRole('button', { name: 'Rechercher un lieu' }).click();
+    await actions.click();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(actions).toBeFocused();
+    await actions.click();
+    await menu.getByRole('button', { name: 'Tableau de bord' }).click();
+    await expect(page.getByRole('group', { name: 'Tableau de bord' })).toBeVisible();
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Arrêter la navigation' })).toBeVisible();
+    await page.getByRole('button', { name: 'Outils de la carte' }).click();
+    const mapMenu = page.getByRole('group', { name: 'Outils de la carte' });
+    await mapMenu.getByRole('button', { name: 'Couches cartographiques' }).click();
+    await expect(page.getByRole('dialog', { name: 'Couches cartographiques' })).toBeVisible();
+  });
+
+  test('la poignée de navigation reste utilisable en paysage', async ({ page }) => {
+    await page.goto('/');
+    await importSampleTrack(page);
+    await page.getByText('Sortie E2E').first().click();
+    await page.getByRole('button', { name: 'Démarrer la navigation' }).click();
+    await page.setViewportSize({ width: 844, height: 390 });
+    const expand = page.getByRole('button', { name: 'Agrandir le panneau de navigation' });
+    await expect(expand).toBeVisible();
+    await expand.tap();
+    await expect(page.getByRole('button', { name: 'Actions de navigation' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-h')))).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Réduire le panneau de navigation pour voir la carte' }).tap();
+    await expect(expand).toBeVisible();
+  });
+
+  test('le road book reste accessible dans les actions de navigation', async ({ page }) => {
+    await page.goto('/');
+    await importRoutes(page, [TRIP_STAGES[0]]);
+    await openRoutes(page);
+    await page.getByText('Jura nord').first().click();
+    await page.getByRole('button', { name: 'Démarrer la navigation' }).click();
+    await page.getByRole('button', { name: 'Agrandir le panneau de navigation' }).click();
+    const actions = page.getByRole('button', { name: 'Actions de navigation' });
+    await actions.click();
+    await page.getByRole('button', { name: 'Afficher le road book' }).click();
+    await expect(page.getByTitle('Road book — Jura nord')).toBeVisible();
+    await actions.click();
+    await page.getByRole('button', { name: 'Masquer le road book' }).click();
+    await expect(page.getByTitle('Road book — Jura nord')).toHaveCount(0);
+  });
+});
+
+test('la poignée des réglages fonctionne au toucher', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Feuille mobile seulement.');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Paramètres' }).tap();
+  const panel = page.getByRole('dialog', { name: 'Paramètres' });
+  const content = panel.getByRole('heading', { name: 'Hors ligne', exact: true });
+  await expect(content).toBeVisible();
+  await panel.getByRole('button', { name: 'Réduire le panneau pour voir la carte' }).tap();
+  await expect(content).toBeHidden();
+  await panel.getByRole('button', { name: 'Agrandir le panneau' }).tap();
+  await expect(content).toBeVisible();
 });
 
 test.describe('bienvenue et listes vides', () => {
@@ -196,8 +326,24 @@ test.describe('bienvenue et listes vides', () => {
 
   test('la boussole reste cachée tant que la carte est au nord', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Zoom avant' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Couches cartographiques' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Zoom avant' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Zoom arrière' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Orienter la carte vers le nord' })).toHaveCount(0);
+  });
+
+  test('la carte reste zoomable au pincement', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Geste tactile seulement.');
+    await page.goto('/');
+    await page.getByRole('region', { name: 'Bienvenue' }).getByRole('button', { name: 'Fermer la bienvenue' }).click();
+    await expect(page.getByRole('button', { name: 'Couches cartographiques' })).toBeEnabled();
+    const zoomBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('offroad:view') ?? '{"state":{"zoom":7}}').state.zoom as number);
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 350, id: 1 }, { x: 220, y: 350, id: 2 }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 70, y: 350, id: 1 }, { x: 270, y: 350, id: 2 }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('offroad:view') ?? '{"state":{"zoom":7}}').state.zoom as number)).toBeGreaterThan(zoomBefore);
+    await session.detach();
   });
 });
 
@@ -294,7 +440,7 @@ test.describe('thème automatique', () => {
 });
 
 test.describe('tableau de bord de navigation', () => {
-  test('affiche vitesse, cap, altitude et arrivée en grand, avec des boutons de 56 px', async ({ page }) => {
+  test('affiche vitesse, cap, altitude et arrivée en grand, avec des boutons de 56 px', async ({ page, isMobile }) => {
     await page.goto('/');
     await importSampleTrack(page);
     await page.getByText('Sortie E2E').first().click();
@@ -303,11 +449,13 @@ test.describe('tableau de bord de navigation', () => {
     // Sur téléphone, le panneau démarre réduit pour laisser voir la carte.
     const expand = page.getByRole('button', { name: 'Agrandir le panneau de navigation' });
     if (await expand.isVisible()) await expand.click();
+    if (isMobile) await page.getByRole('button', { name: 'Actions de navigation' }).click();
     await page.getByRole('button', { name: 'Tableau de bord' }).click();
     const board = page.getByRole('group', { name: 'Tableau de bord' });
     for (const label of ['Vitesse', 'Cap', 'Altitude', 'Restant', 'Arrivée ≈']) await expect(board.getByText(label, { exact: true })).toBeVisible();
     const stop = await page.getByRole('button', { name: 'Arrêter la navigation' }).boundingBox();
     expect(stop!.height).toBeGreaterThanOrEqual(55);
+    if (isMobile) await page.getByRole('button', { name: 'Actions de navigation' }).click();
     const toggle = await page.getByRole('button', { name: 'Tableau de bord' }).boundingBox();
     expect(toggle!.width).toBeGreaterThanOrEqual(55);
   });

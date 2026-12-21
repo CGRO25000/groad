@@ -1,23 +1,7 @@
-import { Minus, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { IconButton } from '@/components/IconButton';
-import { nudgeZoom } from '@/features/gps/followController';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { useMapStore } from './mapStore';
-
-export function ZoomButtons() {
-  const map = useMapStore((s) => s.map);
-  return (
-    <>
-      <IconButton label="Zoom avant" disabled={!map} onClick={() => nudgeZoom(1) || map?.zoomIn({ duration: 200 })}>
-        <Plus />
-      </IconButton>
-      <IconButton label="Zoom arrière" disabled={!map} onClick={() => nudgeZoom(-1) || map?.zoomOut({ duration: 200 })}>
-        <Minus />
-      </IconButton>
-    </>
-  );
-}
 
 export function CompassButton() {
   const map = useMapStore((s) => s.map);

@@ -1,7 +1,8 @@
-import { BookOpen, Camera, ChevronDown, ChevronUp, Gauge, Locate, RefreshCw, Search, Square, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { BookOpen, Camera, ChevronDown, ChevronUp, Ellipsis, Gauge, Locate, RefreshCw, Search, Square, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNow } from '@/app/useNow';
 import { useSheetHeight } from '@/app/useSheetHeight';
+import { useCompactLayout } from '@/app/useCompactLayout';
 import { SheetHandle } from '@/components/SheetHandle';
 import { useEventsStore } from '@/features/analysis/eventsStore';
 import { RatingBadge } from '@/features/analysis/EventList';
@@ -152,14 +153,14 @@ function StopButton({ arrived, compact = false }: { arrived: boolean; compact?: 
 }
 
 // Bouton bien visible pour revenir sur le véhicule quand la carte a été déplacée à la main.
-function RecenterButton() {
+function RecenterButton({ compact }: { compact: boolean }) {
   const follow = useGpsStore((s) => s.follow);
   if (follow === 'heading') return null;
   return (
     <button
       type="button"
       onClick={() => useGpsStore.getState().setFollow('heading')}
-      className="fixed left-1/2 z-30 flex min-h-14 -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-6 text-lg font-bold text-accent-fg shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:left-[calc(50%+12rem)]"
+      className={`fixed left-1/2 z-30 flex min-h-14 -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-6 text-lg font-bold text-accent-fg shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${compact ? '' : 'md:left-[calc(50%+12rem)]'}`}
       style={{ bottom: 'calc(var(--sheet-h, 0px) + var(--safe-bottom) + 1rem)' }}
     >
       <Locate className="size-6" aria-hidden="true" />
@@ -170,7 +171,8 @@ function RecenterButton() {
 
 export default function NavigationPanel() {
   const ref = useRef<HTMLElement>(null);
-  useSheetHeight(ref);
+  const compact = useCompactLayout();
+  useSheetHeight(ref, compact);
 
   const status = useNavStore((s) => s.status);
   const name = useNavStore((s) => s.name);
@@ -203,6 +205,10 @@ export default function NavigationPanel() {
   const showBook = useNavStore((s) => s.bookOpen);
   const sheetCollapsed = useNavStore((s) => s.sheetCollapsed);
   const [expanded, setExpanded] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsId = useId();
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const actionsButton = useRef<HTMLButtonElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const addPhotos = useAddPhotos(photoTarget);
 
@@ -211,6 +217,26 @@ export default function NavigationPanel() {
     useEventsStore.getState().setEvents(attention.map((a) => a.event));
     return () => useEventsStore.getState().setEvents([]);
   }, [attention]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!actionsRef.current?.contains(event.target as Node)) setActionsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setActionsOpen(false);
+        actionsButton.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [actionsOpen]);
 
   if (!path) return null;
 
@@ -223,21 +249,85 @@ export default function NavigationPanel() {
   const surfaceNow = progress ? [...path.surface].reverse().find(([start]) => start <= progress.distanceM)?.[1] : undefined;
   const elapsedS = startedAt === null ? 0 : (now - startedAt) / 1000;
   const dash = '—';
+  const actionClass = compact
+    ? `flex ${navDashboard ? 'min-h-14' : 'min-h-11'} w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent`
+    : `${ICON_BUTTON} bg-surface-2`;
+  const actions = (
+    <>
+      {!arrived && (
+        <button
+          type="button"
+          aria-label="Rechercher un lieu"
+          title="Rechercher un lieu"
+          aria-pressed={searching}
+          onClick={() => { setSearching((value) => !value); setActionsOpen(false); }}
+          className={`${actionClass} ${searching && !compact ? 'bg-accent! text-accent-fg!' : ''}`}
+        >
+          <Search className="size-5" aria-hidden="true" />
+          {compact && <span>Rechercher un lieu</span>}
+        </button>
+      )}
+      {photoTarget && !arrived && (
+        <button
+          type="button"
+          aria-label="Prendre une photo"
+          title="Prendre une photo"
+          onClick={() => { camera.current?.click(); setActionsOpen(false); }}
+          className={actionClass}
+        >
+          <Camera className="size-5" aria-hidden="true" />
+          {compact && <span>Prendre une photo</span>}
+        </button>
+      )}
+      {hasRoute && !arrived && (
+        <button
+          type="button"
+          aria-label={showBook ? 'Masquer le road book' : 'Afficher le road book'}
+          title={showBook ? 'Masquer le road book' : 'Afficher le road book'}
+          aria-pressed={showBook}
+          onClick={() => { useNavStore.getState().setBookOpen(!showBook); setSearching(false); setActionsOpen(false); }}
+          className={`${actionClass} ${showBook && !compact ? 'bg-accent! text-accent-fg!' : ''}`}
+        >
+          <BookOpen className="size-5" aria-hidden="true" />
+          {compact && <span>{showBook ? 'Masquer le road book' : 'Afficher le road book'}</span>}
+        </button>
+      )}
+      <ShareButton large={!compact} menu={compact} onAction={() => setActionsOpen(false)} />
+      {!arrived && (
+        <button
+          type="button"
+          aria-label="Tableau de bord"
+          title="Tableau de bord"
+          aria-pressed={navDashboard}
+          onClick={() => { useSettingsStore.getState().setNavDashboard(!navDashboard); setActionsOpen(false); }}
+          className={`${actionClass} ${navDashboard && !compact ? 'bg-accent! text-accent-fg!' : ''}`}
+        >
+          <Gauge className="size-5" aria-hidden="true" />
+          {compact && <span>Tableau de bord</span>}
+        </button>
+      )}
+    </>
+  );
 
   return (
     <>
       <section
         ref={ref}
         aria-label="Navigation"
-        className={`animate-sheet fixed inset-x-0 bottom-0 z-30 flex flex-col rounded-t-3xl bg-surface text-fg shadow-2xl ring-1 ring-line md:inset-x-auto md:left-4 md:w-96 md:rounded-3xl ${
-          book
-            ? 'h-[52dvh] md:top-[calc(var(--safe-top)+var(--btn)+1.5rem)] md:bottom-4 md:h-auto'
-            : 'max-h-[56dvh] md:top-[calc(var(--safe-top)+var(--btn)+1.5rem)] md:bottom-auto'
-        }`}
+        className={`animate-sheet fixed ${actionsOpen ? 'z-50' : 'z-30'} flex flex-col bg-surface text-fg shadow-2xl ring-1 ring-line ${compact
+          ? `inset-x-0 bottom-0 rounded-t-3xl ${book ? 'h-[52dvh]' : 'max-h-[56dvh]'}`
+          : `left-4 w-96 rounded-3xl ${book ? 'top-[calc(var(--safe-top)+var(--btn)+1.5rem)] bottom-4' : 'top-[calc(var(--safe-top)+var(--btn)+1.5rem)] max-h-[56dvh]'}`}`}
       >
-        {!arrived && <SheetHandle collapsed={collapsed} onToggle={() => useNavStore.getState().setSheetCollapsed(!collapsed)} what="le panneau de navigation" />}
-        {collapsed && (
-          <div className="flex items-center gap-3 px-4 pb-[calc(var(--safe-bottom)+0.75rem)] md:hidden">
+        {!arrived && (
+          <SheetHandle
+            collapsed={collapsed}
+            onToggle={() => { setActionsOpen(false); useNavStore.getState().setSheetCollapsed(!collapsed); }}
+            what="le panneau de navigation"
+            showOnWide={compact}
+          />
+        )}
+        {collapsed && compact && (
+          <div className="flex items-center gap-3 px-4 pb-[calc(var(--safe-bottom)+0.75rem)]">
             <div className="min-w-0 flex-1">
               <div className="truncate text-xl leading-6 font-semibold tabular-nums">
                 {formatDistance(remainingM)}
@@ -250,65 +340,43 @@ export default function NavigationPanel() {
             <StopButton arrived={false} compact />
           </div>
         )}
-        <div className={collapsed ? 'hidden md:contents' : 'contents'}>
-        <header className="flex items-center gap-2 px-4 pb-2 max-md:pt-0 md:pt-3">
-          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold max-[420px]:sr-only">{name}</h2>
-          <span aria-hidden="true" className="hidden max-[420px]:block max-[420px]:flex-1" />
-          {!arrived && (
-            <button
-              type="button"
-              aria-label="Rechercher un lieu"
-              aria-pressed={searching}
-              onClick={() => setSearching((v) => !v)}
-              className={`${ICON_BUTTON} ${searching ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
-            >
-              <Search className="size-5" />
-            </button>
-          )}
+        <div className={collapsed && compact ? 'hidden' : 'contents'}>
+        <header className={`flex items-center gap-2 px-4 pb-2 ${compact ? '' : 'pt-3'}`}>
+          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{name}</h2>
           {photoTarget && !arrived && (
-            <>
-              <button type="button" aria-label="Prendre une photo" onClick={() => camera.current?.click()} className={`${ICON_BUTTON} bg-surface-2`}>
-                <Camera className="size-5" />
-              </button>
-              <input
-                ref={camera}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                hidden
-                onChange={(e) => {
-                  const input = e.currentTarget;
-                  void addPhotos(input.files, true).then(() => (input.value = ''));
-                }}
-              />
-            </>
-          )}
-          {hasRoute && !arrived && (
-            <button
-              type="button"
-              aria-label={showBook ? 'Masquer le road book' : 'Afficher le road book'}
-              aria-pressed={showBook}
-              onClick={() => {
-                useNavStore.getState().setBookOpen(!showBook);
-                setSearching(false);
+            <input
+              ref={camera}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              onChange={(event) => {
+                const input = event.currentTarget;
+                void addPhotos(input.files, true).then(() => (input.value = ''));
               }}
-              className={`${ICON_BUTTON} ${showBook ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
-            >
-              <BookOpen className="size-5" />
-            </button>
+            />
           )}
-          <ShareButton large />
-          {!arrived && (
-            <button
-              type="button"
-              aria-label="Tableau de bord"
-              aria-pressed={navDashboard}
-              onClick={() => useSettingsStore.getState().setNavDashboard(!navDashboard)}
-              className={`${ICON_BUTTON} ${navDashboard ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
-            >
-              <Gauge className="size-5" />
-            </button>
-          )}
+          {compact ? (
+            <div ref={actionsRef} className="relative shrink-0">
+              <button
+                ref={actionsButton}
+                type="button"
+                aria-label="Actions de navigation"
+                title="Actions de navigation"
+                aria-expanded={actionsOpen}
+                aria-controls={actionsOpen ? actionsId : undefined}
+                onClick={() => setActionsOpen((value) => !value)}
+                className={`${ICON_BUTTON} ${actionsOpen ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
+              >
+                <Ellipsis className="size-5" aria-hidden="true" />
+              </button>
+              {actionsOpen && (
+                <div id={actionsId} role="group" aria-label="Actions de navigation" className="absolute right-0 bottom-[calc(100%+0.5rem)] z-40 max-h-[45dvh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-surface p-1 shadow-xl ring-1 ring-line">
+                  {actions}
+                </div>
+              )}
+            </div>
+          ) : <div className="flex items-center gap-2">{actions}</div>}
           {!arrived && !book && (
             <button
               type="button"
@@ -429,7 +497,7 @@ export default function NavigationPanel() {
         </footer>
         </div>
       </section>
-      {!arrived && <RecenterButton />}
+      {!arrived && <RecenterButton compact={compact} />}
     </>
   );
 }

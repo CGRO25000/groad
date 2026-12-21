@@ -135,6 +135,10 @@ button {
   cursor: pointer;
 }
 
+button.touch-none {
+  touch-action: none;
+}
+
 /* Contrôles MapLibre (échelle, attribution) alignés sur le thème et la zone sûre. */
 .maplibregl-ctrl-bottom-left {
   padding-bottom: var(--safe-bottom);

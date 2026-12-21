@@ -1,5 +1,5 @@
-import { CircleDot, Crosshair, FolderOpen, Layers, Luggage, MapPinPlus, Maximize, Minimize, Navigation, Settings, Waypoints, WifiOff, Wrench, type LucideIcon } from 'lucide-react';
-import { lazy, Suspense, useEffect } from 'react';
+import { CircleDot, Crosshair, Ellipsis, FolderOpen, Layers, Luggage, MapPinPlus, Maximize, Minimize, Navigation, Settings, Waypoints, WifiOff, Wrench, type LucideIcon } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { IconButton } from '@/components/IconButton';
 import { Splash } from '@/components/Splash';
 import { ToastHost } from '@/components/ToastHost';
@@ -18,7 +18,8 @@ import { startBackupReminder } from '@/features/backup/reminder';
 import { useShareLinkIntake } from '@/features/share/shareFlow';
 import { useFileDrop } from '@/features/exchange/importFlow';
 import { LocateButton } from '@/features/gps/LocateButton';
-import { CompassButton, ZoomButtons } from '@/features/map/MapButtons';
+import { CompassButton } from '@/features/map/MapButtons';
+import { useDisplayStore } from '@/features/display/displayStore';
 import { useMapStore } from '@/features/map/mapStore';
 import { useView3dStore } from '@/features/map/view3dStore';
 import { LiveBanner } from '@/features/live/LiveBanner';
@@ -36,6 +37,7 @@ import { useEditorStore } from '@/features/routes/editorStore';
 import { startNewRoute } from '@/features/routes/routeActions';
 import { useTripImportStore } from '@/features/trips/tripImportStore';
 import { useTripRunStore } from '@/features/trips/tripRunStore';
+import { useTripMapStore } from '@/features/trips/tripMapStore';
 import { useFullscreen } from './useFullscreen';
 import { useCompactLayout } from './useCompactLayout';
 import { useOnlineStatus } from './useOnlineStatus';
@@ -121,15 +123,45 @@ export default function App() {
   const navigating = useNavStore((s) => s.status !== 'idle');
   const bookOpen = useNavStore((s) => s.bookOpen && s.status === 'running');
   const quick = useQuickNavStore((s) => s.active);
+  const displayedRoute = useDisplayStore((s) => s.shown !== null);
+  const displayedTrip = useTripMapStore((s) => s.tripId !== null);
   const placingPoi = usePoiStore((s) => s.placingFor !== null);
   const poiDraft = usePoiStore((s) => s.draft !== null);
   const poiFocused = usePoiMapStore((s) => s.focus !== null);
   // Lieux trouvés encore sur la carte alors que le panneau de recherche est fermé.
   const poiResults = usePoiMapStore((s) => s.results.length > 0 && !s.finderOpen);
   const sheetOpen = editing || recording || navigating || quick;
+  const viewingRoute = !sheetOpen && (displayedRoute || displayedTrip);
+  const simplifiedMap = compact && (navigating || viewingRoute);
+  const [mapToolsOpen, setMapToolsOpen] = useState(false);
+  const mapToolsRef = useRef<HTMLDivElement>(null);
   const map = useMapStore((s) => s.map);
   const view3d = useView3dStore((s) => s.on);
   const toggle3d = useView3dStore((s) => s.toggle);
+
+  useEffect(() => {
+    if (!simplifiedMap) setMapToolsOpen(false);
+  }, [simplifiedMap]);
+
+  useEffect(() => {
+    if (!mapToolsOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!mapToolsRef.current?.contains(event.target as Node)) setMapToolsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setMapToolsOpen(false);
+        mapToolsRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Outils de la carte"]')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [mapToolsOpen]);
 
   useEffect(() => {
     void import('@/features/routes/boot').then((m) => m.bootRoutes());
@@ -174,7 +206,7 @@ export default function App() {
         <MapScreen />
       </Suspense>
 
-      <div className="edge-t edge-l absolute z-20 flex flex-col gap-3">
+      {!simplifiedMap && <div className="edge-t edge-l absolute z-20 flex flex-col gap-3">
         <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}>
           <Settings />
         </IconButton>
@@ -184,7 +216,7 @@ export default function App() {
         <IconButton label="Outils" active={panel === 'tools'} onClick={() => togglePanel('tools')}>
           <Wrench />
         </IconButton>
-      </div>
+      </div>}
 
       <div className="edge-t pointer-events-none absolute left-1/2 z-20 flex w-[min(24rem,calc(100vw-2*(var(--btn)+1.25rem)))] -translate-x-1/2 flex-col items-center gap-2">
         {!online && (
@@ -212,7 +244,7 @@ export default function App() {
         <Suspense fallback={null}>{placingPoi && <PoiPlacementBanner />}</Suspense>
         <Suspense fallback={null}>{poiFocused && <PoiCard />}</Suspense>
         <Suspense fallback={null}>{poiResults && <PoiResultsBar />}</Suspense>
-        {!recording && !navigating && <GpsPanel compactOnMobile={quick && compact} />}
+        {!recording && !navigating && !viewingRoute && <GpsPanel compactOnMobile={quick && compact} />}
         <Suspense fallback={null}>{markOpen && <MarkCard />}</Suspense>
         <Suspense fallback={null}>{measuring && <MeasureCard />}</Suspense>
         <Suspense fallback={null}>{tiltOpen && <TiltCard />}</Suspense>
@@ -220,7 +252,7 @@ export default function App() {
 
       <div className={`edge-t edge-r absolute z-20 flex flex-col gap-3 transition-[right] ${rightOffset}`}>
         <CompassButton />
-        {fullscreen.supported && (
+        {fullscreen.supported && !simplifiedMap && (
           <IconButton
             label={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'}
             active={fullscreen.active}
@@ -232,7 +264,7 @@ export default function App() {
         )}
       </div>
 
-      <div
+      {!simplifiedMap && <div
         className={`bottom-clear edge-r absolute z-20 flex max-h-[calc(100dvh-var(--safe-bottom)-max(var(--dock-top),var(--sheet-h))-var(--safe-top)-var(--btn)-1.5rem)] flex-col flex-wrap-reverse justify-end gap-3 transition-[right] ${rightOffset} ${panel && !panelCollapsed ? 'max-md:hidden' : ''}`}
       >
         <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')} className={bookOpen ? 'max-md:hidden' : ''}>
@@ -245,8 +277,29 @@ export default function App() {
           <MapPinPlus />
         </IconButton>
         <LocateButton />
-        <ZoomButtons />
-      </div>
+      </div>}
+
+      {simplifiedMap && (
+        <div ref={mapToolsRef} className={`bottom-clear edge-r absolute ${mapToolsOpen ? 'z-50' : 'z-20'} flex flex-col items-end gap-2`}>
+          {mapToolsOpen && (
+            <div role="group" aria-label="Outils de la carte" className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto rounded-lg bg-surface p-2 shadow-xl ring-1 ring-line" onClick={() => setMapToolsOpen(false)}>
+              <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}><Settings /></IconButton>
+              <IconButton label="Coordonnées GPS" active={panel === 'coords'} onClick={() => togglePanel('coords')}><Crosshair /></IconButton>
+              <IconButton label="Outils" active={panel === 'tools'} onClick={() => togglePanel('tools')}><Wrench /></IconButton>
+              <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')}><Layers /></IconButton>
+              <IconButton label="Vue 3D" disabled={!map} active={view3d} onClick={toggle3d}><span className="text-[calc(var(--btn)*0.3)] leading-none font-bold">3D</span></IconButton>
+              <IconButton label="Marquer ici" onClick={markHere}><MapPinPlus /></IconButton>
+              <LocateButton />
+              {fullscreen.supported && (
+                <IconButton label={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'} active={fullscreen.active} onClick={fullscreen.toggle}>
+                  {fullscreen.active ? <Minimize /> : <Maximize />}
+                </IconButton>
+              )}
+            </div>
+          )}
+          <IconButton label="Outils de la carte" active={mapToolsOpen} aria-expanded={mapToolsOpen} onClick={() => setMapToolsOpen((value) => !value)}><Ellipsis /></IconButton>
+        </div>
+      )}
 
       {!sheetOpen && (
         <nav
