@@ -157,6 +157,17 @@ describe('registre des profils', () => {
     expect(only.setup?.tankL).toBeUndefined();
   });
 
+  it('conserve la version du consentement de recherche uniquement si elle est reconnue', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(ACCOUNTS_KEY, JSON.stringify([
+      { id: 'old', ns: 'groad-old', name: 'Ancien', setup: { geocodingConsent: true } },
+      { id: 'new', ns: 'groad-new', name: 'Nouveau', setup: { geocodingConsent: true, geocodingConsentVersion: 1 } },
+    ]));
+    const [oldProfile, newProfile] = loadProfiles(storage);
+    expect(oldProfile.setup?.geocodingConsentVersion).toBeUndefined();
+    expect(newProfile.setup?.geocodingConsentVersion).toBe(1);
+  });
+
   it("lève une erreur claire quand le stockage refuse l'écriture", () => {
     const storage = new MemoryStorage();
     storage.setItem = () => {

@@ -2,6 +2,7 @@
 export const SERVICE_HOSTS = {
   routing: 'brouter.de',
   geocoding: 'photon.komoot.io',
+  geocodingFallback: 'geocoding-api.open-meteo.com',
   osm: 'overpass-api.de',
   weather: 'api.open-meteo.com',
 } as const;

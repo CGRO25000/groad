@@ -116,11 +116,11 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: storageKey('settings'),
-      version: 2,
+      version: 3,
       // v2 : quad et SSV supprimés.
-      migrate: (stored) => {
+      migrate: (stored, version) => {
         const state = stored as Partial<SettingsState>;
-        return { ...state, defaultActivity: normalizeActivity(state.defaultActivity) } as SettingsState;
+        return { ...state, defaultActivity: normalizeActivity(state.defaultActivity), ...(version < 3 ? { geocodingConsent: false } : {}) } as SettingsState;
       },
       partialize: (s) => ({
         theme: s.theme,

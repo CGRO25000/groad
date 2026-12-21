@@ -13,6 +13,49 @@ const denyGps = () => {
   navigator.geolocation.clearWatch = () => {};
 };
 
+test('la recherche de destination demande le nouvel accord et utilise le secours si Photon échoue', async ({ page }) => {
+  await page.addInitScript(seedSettings, { geocodingConsent: true });
+  await page.route('https://photon.komoot.io/**', (route) => route.abort());
+  let fallbackRequests = 0;
+  await page.route('https://geocoding-api.open-meteo.com/**', (route) => {
+    fallbackRequests++;
+    return route.fulfill({ json: { results: [{ id: 1, name: 'Chaudefontaine', latitude: 47.34, longitude: 6.16, admin2: 'Doubs', country: 'France' }] } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Naviguer vers une destination' }).click();
+  await page.getByRole('combobox', { name: 'Destination' }).fill('Chaudefontaine');
+  await expect(page.getByText('geocoding-api.open-meteo.com')).toBeVisible();
+  expect(fallbackRequests).toBe(0);
+  await page.getByRole('button', { name: "Autoriser la recherche d'adresse" }).click();
+  await expect(page.getByRole('option', { name: /Chaudefontaine.*Doubs/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open-Meteo' })).toBeVisible();
+  await page.getByRole('option', { name: /Chaudefontaine.*Doubs/ }).click();
+  await expect(page.getByRole('combobox', { name: 'Destination' })).toHaveValue(/Chaudefontaine/);
+  expect(fallbackRequests).toBe(1);
+});
+
+test('un ancien assistant ne réautorise pas le nouveau service dans la création de parcours', async ({ page }) => {
+  await page.addInitScript(() => {
+    const profiles = JSON.parse(localStorage.getItem('groad:accounts') ?? '[]');
+    profiles[0].setup = { activity: '4x4', routingConsent: true, geocodingConsent: true, osmConsent: false, weatherConsent: false };
+    localStorage.setItem('groad:accounts', JSON.stringify(profiles));
+  });
+  await page.route('https://photon.komoot.io/**', (route) => route.abort());
+  let fallbackRequests = 0;
+  await page.route('https://geocoding-api.open-meteo.com/**', (route) => {
+    fallbackRequests++;
+    return route.fulfill({ json: { results: [{ id: 1, name: 'Chaudefontaine', latitude: 47.34, longitude: 6.16, admin2: 'Doubs', country: 'France' }] } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Créer un parcours' }).click();
+  await page.getByRole('combobox', { name: 'Départ' }).fill('Chaudefontaine');
+  await expect(page.getByText('geocoding-api.open-meteo.com')).toBeVisible();
+  expect(fallbackRequests).toBe(0);
+  await page.getByRole('button', { name: "Autoriser la recherche d'adresse" }).click();
+  await expect(page.getByRole('option', { name: /Chaudefontaine.*Doubs/ })).toBeVisible();
+  expect(fallbackRequests).toBe(1);
+});
+
 test.describe('bienvenue et listes vides', () => {
   test('propose de centrer la carte une seule fois', async ({ page }) => {
     await page.goto('/');

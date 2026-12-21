@@ -6,7 +6,7 @@ import { useOnlineStatus } from '@/app/useOnlineStatus';
 import { useMapStore } from '@/features/map/mapStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import type { LngLat } from '@/lib/geo';
-import { GEOCODER_HOST, searchPlaces, type Place } from './photon';
+import { FALLBACK_GEOCODER_HOST, GEOCODER_HOST, searchPlaces, type Place } from './photon';
 
 const MIN_QUERY = 3;
 const DEBOUNCE_MS = 350;
@@ -16,7 +16,7 @@ export function GeocodingConsent() {
   return (
     <div className="space-y-3 rounded-2xl bg-surface-2 p-3 text-sm" onMouseDown={(e) => e.preventDefault()}>
       <p>
-        La recherche d'adresse envoie le texte saisi et la zone affichée à <strong>{GEOCODER_HOST}</strong>.
+        La recherche d'adresse envoie le texte saisi et la zone affichée à <strong>{GEOCODER_HOST}</strong>. En secours, le texte est envoyé à <strong>{FALLBACK_GEOCODER_HOST}</strong> pour trouver des villes.
       </p>
       <button
         type="button"
@@ -26,6 +26,14 @@ export function GeocodingConsent() {
         Autoriser la recherche d'adresse
       </button>
     </div>
+  );
+}
+
+export function GeocodingAttribution() {
+  return (
+    <p className="mt-1 px-2 text-xs text-muted" onMouseDown={(event) => event.preventDefault()}>
+      Villes de secours : <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> et <a className="underline" href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>, <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.
+    </p>
   );
 }
 
@@ -60,7 +68,7 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
   }, [edited, query]);
   const searchable = edited && query.length >= MIN_QUERY && consent && online && !coordPlace;
   const current = lookup && lookup.query === query ? lookup : null;
-  const places = [...(coordPlace ? [coordPlace] : []), ...(searchable ? (lookup?.places ?? []) : [])];
+  const places = [...(coordPlace ? [coordPlace] : []), ...(searchable ? (current?.places ?? []) : [])];
 
   useEffect(() => {
     if (!searchable) return;
@@ -182,6 +190,7 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
           {status}
         </p>
       )}
+      {consent && <GeocodingAttribution />}
     </div>
   );
 }

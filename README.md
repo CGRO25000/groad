@@ -92,14 +92,14 @@ Sans serveur, la signature du jeton Google n'est pas vérifiée : Google sert à
 
 ## Services tiers
 
-Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Réglages), sauf les fonds de carte :
+Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Réglages), sauf les fonds de carte. L'ajout du service d'adresses de secours nécessite de réautoriser la recherche d'adresse sur les profils existants :
 
 | Usage | Service |
 | --- | --- |
 | Fond de carte, relief, recherche de lieux (tuiles) | OpenFreeMap, tuiles d'altitude AWS (Terrarium) |
 | Couches de carte facultatives (quand elles sont choisies) | tile.openstreetmap.org, OpenTopoMap, EOX Sentinel-2 cloudless, Waymarked Trails |
 | Itinéraire automatique | brouter.de (adresse modifiable) |
-| Recherche d'adresse | photon.komoot.io |
+| Recherche d'adresse | photon.komoot.io ; en secours pour les villes : geocoding-api.open-meteo.com (données GeoNames, CC BY 4.0) |
 | Analyse des traces | overpass-api.de |
 | Météo | api.open-meteo.com |
 | Connexion Google (facultative) | accounts.google.com |
@@ -107,7 +107,7 @@ Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Régl
 
 ## Avant une diffusion large
 
-Les services publics ci-dessus sont gratuits mais à usage raisonnable : pour beaucoup d'utilisateurs, héberger son propre BRouter, Photon, Overpass et ses tuiles, ou souscrire un plan chez un fournisseur. La couche satellite EOX Sentinel-2 est sous licence **CC BY-NC-SA 4.0 (usage non commercial)** ; les tuiles `tile.openstreetmap.org` sont soumises à la [politique d'usage des tuiles OSM](https://operations.osmfoundation.org/policies/tiles/). Une page de politique de confidentialité au nom de l'éditeur reste à rédiger.
+Les services publics ci-dessus sont gratuits mais à usage raisonnable : pour beaucoup d'utilisateurs, héberger son propre BRouter, Photon, Overpass et ses tuiles, ou souscrire un plan chez un fournisseur. Le service gratuit Open-Meteo est réservé à un usage non commercial et soumis à des limites de requêtes. La couche satellite EOX Sentinel-2 est sous licence **CC BY-NC-SA 4.0 (usage non commercial)** ; les tuiles `tile.openstreetmap.org` sont soumises à la [politique d'usage des tuiles OSM](https://operations.osmfoundation.org/policies/tiles/). Une page de politique de confidentialité au nom de l'éditeur reste à rédiger.
 
 ## Pistes hors périmètre actuel
 

@@ -9,7 +9,8 @@ import { useEditorStore, type Endpoint } from '@/features/routes/editorStore';
 import { pointKey } from '@/features/routing/path';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import type { LngLat } from '@/lib/geo';
-import { GEOCODER_HOST, searchPlaces, type Place } from './photon';
+import { FALLBACK_GEOCODER_HOST, GEOCODER_HOST, searchPlaces, type Place } from './photon';
+import { GeocodingAttribution } from './PlaceSearch';
 
 const MIN_QUERY = 3;
 const DEBOUNCE_MS = 350;
@@ -38,7 +39,7 @@ function ConsentCard() {
     <div className="space-y-3 rounded-2xl bg-surface-2 p-3 text-sm" onMouseDown={(e) => e.preventDefault()}>
       <p>
         La recherche d'adresse envoie le texte saisi et la zone affichée sur la carte au service{' '}
-        <strong>{GEOCODER_HOST}</strong> (Komoot, données OpenStreetMap). Aucune autre donnée n'est transmise. « Ma
+        <strong>{GEOCODER_HOST}</strong> (Komoot, données OpenStreetMap). En secours, le texte est envoyé à <strong>{FALLBACK_GEOCODER_HOST}</strong> pour trouver des villes. « Ma
         position » et les points posés sur la carte fonctionnent sans cet accord.
       </p>
       <button
@@ -78,7 +79,7 @@ function AddressField({ which }: { which: Endpoint }) {
   const searchable = edited && query.length >= MIN_QUERY && consent && online;
   const current = lookup && lookup.query === query ? lookup : null;
   const loading = searchable && !current;
-  const places = searchable ? (lookup?.places ?? []) : [];
+  const places = searchable ? (current?.places ?? []) : [];
 
   useEffect(() => {
     if (!searchable) return;
@@ -251,6 +252,7 @@ function AddressField({ which }: { which: Endpoint }) {
           {status}
         </p>
       )}
+      {consent && <GeocodingAttribution />}
       {which === 'start' && waitingFix && (
         <p className="mt-1 px-2 text-xs text-muted" role="status">
           Recherche de votre position GPS…
