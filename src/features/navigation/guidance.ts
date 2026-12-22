@@ -17,17 +17,31 @@ export const warnDistanceM = (activity: Activity): number => (isSlow(activity) ?
 
 // Une indication est dépassée quand on a avancé un peu au-delà (tolère le retard du GPS).
 export const PASSED_M = 12;
+const MANEUVER_PRIORITY_M = 1_300;
 
 export function nextInstructionIndex(instructions: Instruction[], distanceM: number): number {
-  const i = instructions.findIndex((instruction) => instruction.kind !== 'start' && instruction.distanceM > distanceM - PASSED_M);
-  return i === -1 ? instructions.length - 1 : i;
+  const isPrimary = (instruction: Instruction) => instruction.kind !== 'start' && instruction.kind !== 'surface';
+  let primary = instructions.findIndex((instruction) => isPrimary(instruction) && instruction.distanceM > distanceM - PASSED_M);
+  while (primary >= 0) {
+    const next = instructions.findIndex((instruction, index) => index > primary && isPrimary(instruction));
+    if (next < 0) break;
+    const gap = instructions[next].distanceM - instructions[primary].distanceM;
+    if (gap >= PASSED_M * 2 || distanceM <= instructions[primary].distanceM + Math.max(1, gap / 2)) break;
+    primary = next;
+  }
+  const surface = instructions.findIndex((instruction) => instruction.kind === 'surface' && instruction.distanceM > distanceM - PASSED_M);
+  if (surface >= 0 && (primary < 0 || (instructions[surface].distanceM < instructions[primary].distanceM && instructions[primary].distanceM - distanceM > MANEUVER_PRIORITY_M))) return surface;
+  return primary < 0 ? instructions.length - 1 : primary;
 }
 
-export function announceBin(distanceM: number, activity: Activity): AnnounceBin | null {
+export function announceBin(distanceM: number, activity: Activity, speedMs: number | null = null): AnnounceBin | null {
   const bins = BINS[isSlow(activity) ? 'slow' : 'fast'];
+  const speed = speedMs !== null && Number.isFinite(speedMs) ? Math.min(50, Math.max(0, speedMs)) : 0;
+  const near = Math.max(bins.near, speed * 8);
+  const far = Math.max(bins.far, speed * 25);
   if (distanceM <= bins.now) return 'now';
-  if (distanceM <= bins.near) return 'near';
-  if (distanceM <= bins.far) return 'far';
+  if (distanceM <= near) return 'near';
+  if (distanceM <= far) return 'far';
   return null;
 }
 
@@ -37,6 +51,10 @@ export function spokenText(instruction: Instruction, distanceM: number, bin: Ann
   if (bin === 'now') return instruction.text;
   const step = bin === 'far' ? 50 : 10;
   const rounded = Math.max(step, Math.round(distanceM / step) * step);
+  if (rounded >= 1000) {
+    const kilometers = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(rounded / 1000);
+    return `Dans ${kilometers} kilomètre${rounded >= 2000 ? 's' : ''}, ${lowerFirst(instruction.text)}`;
+  }
   return `Dans ${rounded} mètres, ${lowerFirst(instruction.text)}`;
 }
 

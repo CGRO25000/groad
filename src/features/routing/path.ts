@@ -49,7 +49,11 @@ export function derivePath({ points, closed, engine, legs }: PathInput): PathInf
     const entry = legs[key];
 
     if (entry && entry !== 'failed') {
-      segments.push({ key, from, to, coords: connect(from, entry.coords, to), state: 'routed', split: entry.split, surface: entry.surface, events: entry.events ?? [] });
+      const prefixM = haversineM(from, entry.coords[0]);
+      segments.push({
+        key, from, to, coords: connect(from, entry.coords, to), state: 'routed', split: entry.split, surface: entry.surface, events: entry.events ?? [],
+        ...(entry.maneuvers ? { maneuvers: entry.maneuvers.map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + (prefixM > 0.5 ? prefixM : 0) })) } : {}),
+      });
     } else {
       segments.push({ key, from, to, coords: [from, to], state: entry === 'failed' ? 'failed' : 'pending', split: null, surface: null, events: null });
     }
@@ -146,7 +150,7 @@ export function legsFromRoute(route: Route): Record<string, RoutedLeg> {
   route.legs.forEach((leg, i) => {
     if (!leg.split) return;
     const key = legKey(route.points[i], route.points[(i + 1) % n], engine);
-    legs[key] = { coords: leg.coords, distanceM: pathLengthM(leg.coords), split: leg.split, surface: leg.surface ?? [], events: leg.events };
+    legs[key] = { coords: leg.coords, distanceM: pathLengthM(leg.coords), split: leg.split, surface: leg.surface ?? [], events: leg.events, maneuvers: leg.maneuvers };
   });
   return legs;
 }

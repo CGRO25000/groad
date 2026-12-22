@@ -31,7 +31,29 @@ export const TURN_TEXT: Record<TurnKind, string> = {
   right: 'Tournez à droite',
   'sharp-right': 'Virage serré à droite',
   'u-turn': 'Demi-tour',
+  straight: 'Continuez tout droit',
+  'keep-left': 'Restez à gauche',
+  'keep-right': 'Restez à droite',
+  roundabout: 'Au rond-point, suivez le tracé',
+  'roundabout-left': 'Au rond-point, suivez le tracé',
+  'exit-left': 'Prenez la sortie à gauche',
+  'exit-right': 'Prenez la sortie à droite',
+  beeline: 'Suivez le tracé en ligne droite',
 };
+
+const ROUTER_TURNS: Partial<Record<number, TurnKind>> = {
+  1: 'straight', 2: 'left', 3: 'slight-left', 4: 'sharp-left', 5: 'right', 6: 'slight-right', 7: 'sharp-right',
+  8: 'keep-left', 9: 'keep-right', 10: 'u-turn', 11: 'u-turn', 13: 'roundabout', 14: 'roundabout-left',
+  15: 'u-turn', 16: 'beeline', 17: 'exit-left', 18: 'exit-right',
+};
+
+function maneuverText(turn: TurnKind, exit: number): string {
+  if ((turn === 'roundabout' || turn === 'roundabout-left') && Number.isInteger(exit) && Math.abs(exit) > 0 && Math.abs(exit) <= 20) {
+    const number = Math.abs(exit);
+    return `Au rond-point, prenez la ${number === 1 ? '1re' : `${number}e`} sortie`;
+  }
+  return TURN_TEXT[turn];
+}
 
 // Les annonces ne distinguent que route, piste et sentier : passer du gravier à la terre n'a pas à être dit.
 export const SURFACE_TEXT: Record<CoarseSurface, string> = {
@@ -96,7 +118,8 @@ export function buildInstructions(path: NavPath): Instruction[] {
   const at = (distanceM: number) => pointAt(path, distanceM);
   const list: Instruction[] = [{ id: 'start', kind: 'start', distanceM: 0, lngLat: at(0), text: 'Départ' }];
 
-  for (const corner of findCorners(path)) {
+  for (const corner of path.fallbackRanges?.length === 0 ? [] : findCorners(path)) {
+    if (path.fallbackRanges && !path.fallbackRanges.some(([start, end]) => corner.distanceM >= start && corner.distanceM < end)) continue;
     const turn = classifyTurn(corner.deltaDeg);
     if (!turn) continue;
     list.push({
@@ -106,6 +129,19 @@ export function buildInstructions(path: NavPath): Instruction[] {
       lngLat: at(corner.distanceM),
       turn,
       text: TURN_TEXT[turn],
+    });
+  }
+
+  for (const [index, maneuver] of (path.maneuvers ?? []).entries()) {
+    const turn = ROUTER_TURNS[maneuver.command];
+    if (!turn || !Number.isFinite(maneuver.distanceM) || maneuver.distanceM < 0 || maneuver.distanceM > path.totalM) continue;
+    list.push({
+      id: `maneuver-${index}-${Math.round(maneuver.distanceM)}`,
+      kind: 'turn',
+      distanceM: maneuver.distanceM,
+      lngLat: maneuver.lngLat,
+      turn,
+      text: maneuverText(turn, maneuver.exit),
     });
   }
 

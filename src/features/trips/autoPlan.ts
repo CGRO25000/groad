@@ -21,9 +21,10 @@ const SNAP_RATIO = 0.15;
 // Le moteur accroche le tracé à la voie la plus proche : on le relie aux lieux exacts saisis.
 export function connectLeg(from: LngLat, leg: RoutedLeg, to: LngLat): RoutedLeg {
   const coords = leg.coords.length >= 2 ? leg.coords.slice() : [from, to];
-  if (haversineM(from, coords[0]) > 0.5) coords.unshift(from);
+  const prefixM = haversineM(from, coords[0]);
+  if (prefixM > 0.5) coords.unshift(from);
   if (haversineM(to, coords[coords.length - 1]) > 0.5) coords.push(to);
-  return { ...leg, coords };
+  return { ...leg, coords, maneuvers: leg.maneuvers?.map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + (prefixM > 0.5 ? prefixM : 0) })) };
 }
 
 export interface JoinedLeg {
@@ -102,7 +103,9 @@ export function sliceLeg(leg: RoutedLeg, fromM: number, toM: number): RoutedLeg 
     const at = e.distanceM * toGeo;
     return at >= a && at <= b ? [{ ...e, distanceM: (at - a) * toRaw, lengthM: e.lengthM * toGeo * toRaw }] : [];
   });
-  return { coords, distanceM: b - a, split, surface, ...(events.length > 0 ? { events } : {}) };
+  const maneuvers = leg.maneuvers?.filter((maneuver) => maneuver.distanceM >= a && maneuver.distanceM < b)
+    .map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM - a }));
+  return { coords, distanceM: b - a, split, surface, ...(events.length > 0 ? { events } : {}), ...(maneuvers ? { maneuvers } : {}) };
 }
 
 // ───────── Temps de conduite ─────────

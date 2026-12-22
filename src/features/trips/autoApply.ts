@@ -41,7 +41,7 @@ export async function buildDayRoute(result: AutoPlanResult, day: DayPlan, id: st
     const host = joined.legs.find((l) => from >= l.startM - 1 && to <= l.endM + 1);
     if (host) {
       const piece = sliceLeg(host.leg, from - host.startM, to - host.startM);
-      legs.push({ coords: piece.coords, split: piece.split, surface: piece.surface.length > 0 ? piece.surface : undefined, events: piece.events });
+      legs.push({ coords: piece.coords, split: piece.split, surface: piece.surface.length > 0 ? piece.surface : undefined, events: piece.events, maneuvers: piece.maneuvers });
     } else {
       legs.push({ coords: lineBetween(joined.coords, joined.cum, from, to), split: null });
     }

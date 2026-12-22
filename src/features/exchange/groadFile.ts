@@ -7,9 +7,9 @@ import { normalizeActivity } from '@/features/routes/activities';
 import { computeStats } from '@/features/routes/stats';
 import type { Route, StoredLeg } from '@/features/routes/types';
 import { routePath } from '@/features/routing/path';
-import type { SurfaceKind, SurfaceRun, SurfaceSplit } from '@/features/routing/types';
+import type { RouterManeuver, SurfaceKind, SurfaceRun, SurfaceSplit } from '@/features/routing/types';
 import { SURFACE_ORDER } from '@/features/routing/surfaces';
-import type { LngLat } from '@/lib/geo';
+import { cumulativeM, haversineM, interpolateAlong, type LngLat } from '@/lib/geo';
 
 export const FILE_FORMAT = 'groad';
 // Format de l'ancienne version (« OffRoad Nav »), toujours lisible.
@@ -136,6 +136,24 @@ function pois(v: unknown): Poi[] | undefined {
   return list.length > 0 ? list : undefined;
 }
 
+function maneuvers(v: unknown, coords: LngLat[]): RouterManeuver[] | undefined {
+  if (!Array.isArray(v) || v.length > MAX_POINTS) return undefined;
+  const cum = cumulativeM(coords);
+  const total = cum.at(-1) ?? 0;
+  const list: RouterManeuver[] = [];
+  for (const raw of v) {
+    if (!isObject(raw)) return undefined;
+    const at = lngLat(raw.lngLat);
+    if (!at || !isNum(raw.distanceM) || raw.distanceM < 0 || raw.distanceM > total + 1 ||
+        !isNum(raw.command) || !Number.isInteger(raw.command) || raw.command < 1 || raw.command > 18 || raw.command === 12 ||
+        !isNum(raw.exit) || !Number.isInteger(raw.exit) || Math.abs(raw.exit) > 30 ||
+        !isNum(raw.angle) || Math.abs(raw.angle) > 360 ||
+        haversineM(at, interpolateAlong(coords, cum, Math.min(raw.distanceM, total))) > 15) return undefined;
+    list.push({ lngLat: at, distanceM: Math.min(raw.distanceM, total), command: raw.command, exit: raw.exit, angle: raw.angle });
+  }
+  return list.sort((first, second) => first.distanceM - second.distanceM);
+}
+
 function legs(v: unknown): StoredLeg[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const list: StoredLeg[] = [];
@@ -145,7 +163,8 @@ function legs(v: unknown): StoredLeg[] | undefined {
     if (coords.length < 2) return undefined;
     const split = splitOf(leg.split);
     const evts = events(leg.events);
-    list.push({ coords, split, surface: surface(leg.surface), ...(evts.length > 0 ? { events: evts } : {}) });
+    const turns = maneuvers(leg.maneuvers, coords);
+    list.push({ coords, split, surface: surface(leg.surface), ...(evts.length > 0 ? { events: evts } : {}), ...(turns ? { maneuvers: turns } : {}) });
   }
   return list.length > 0 ? list : undefined;
 }

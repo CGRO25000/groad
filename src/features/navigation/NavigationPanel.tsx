@@ -24,7 +24,7 @@ import { etaSeconds } from './guidance';
 import { useRoutePois } from './important';
 import { instructionIcon } from './NavBanner';
 import { NavSearch } from './NavSearch';
-import { rerouteNow, stopNavigation } from './navController';
+import { rerouteNow, setNavigationVoice, stopNavigation } from './navController';
 import { useNavStore } from './navStore';
 
 import { SURFACE_LABEL } from '@/features/routing/surfaces';
@@ -195,6 +195,8 @@ export default function NavigationPanel() {
   const navDashboard = useSettingsStore((s) => s.navDashboard);
   const ICON_BUTTON = navDashboard ? ICON_BUTTON_BASE.replace('size-11', 'size-14') : ICON_BUTTON_BASE;
   const navVoice = useSettingsStore((s) => s.navVoice);
+  const voiceAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
+  const voiceOn = navVoice && !muted;
   const navWarnings = useSettingsStore((s) => s.navWarnings);
   const offRoute = useNavStore((s) => s.offRoute);
   const reroute = useNavStore((s) => s.reroute);
@@ -249,6 +251,7 @@ export default function NavigationPanel() {
   const surfaceNow = progress ? [...path.surface].reverse().find(([start]) => start <= progress.distanceM)?.[1] : undefined;
   const elapsedS = startedAt === null ? 0 : (now - startedAt) / 1000;
   const dash = '—';
+  const toggleVoice = () => setNavigationVoice(!voiceOn);
   const actionClass = compact
     ? `flex ${navDashboard ? 'min-h-14' : 'min-h-11'} w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent`
     : `${ICON_BUTTON} bg-surface-2`;
@@ -265,6 +268,18 @@ export default function NavigationPanel() {
         >
           <Search className="size-5" aria-hidden="true" />
           {compact && <span>Rechercher un lieu</span>}
+        </button>
+      )}
+      {compact && !arrived && voiceAvailable && (
+        <button
+          type="button"
+          aria-label={voiceOn ? 'Désactiver les annonces vocales' : 'Activer les annonces vocales'}
+          aria-pressed={voiceOn}
+          onClick={() => { toggleVoice(); setActionsOpen(false); }}
+          className={actionClass}
+        >
+          {voiceOn ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}
+          <span>{voiceOn ? 'Désactiver la voix' : 'Activer la voix'}</span>
         </button>
       )}
       {photoTarget && !arrived && (
@@ -337,6 +352,18 @@ export default function NavigationPanel() {
               </div>
               <div className="text-[10px] tracking-wide text-muted uppercase">Restant · arrivée</div>
             </div>
+            {voiceAvailable && (
+              <button
+                type="button"
+                aria-label={voiceOn ? 'Désactiver les annonces vocales' : 'Activer les annonces vocales'}
+                title={voiceOn ? 'Désactiver les annonces vocales' : 'Activer les annonces vocales'}
+                aria-pressed={voiceOn}
+                onClick={toggleVoice}
+                className={`${ICON_BUTTON} bg-surface-2`}
+              >
+                {voiceOn ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}
+              </button>
+            )}
             <StopButton arrived={false} compact />
           </div>
         )}
@@ -471,15 +498,15 @@ export default function NavigationPanel() {
                       <Metric label="Durée restante ≈" value={formatDuration(etaS)} />
                       <Metric label="Recalculs" value={String(reroute.count)} />
                     </div>
-                    {navVoice && (
+                    {voiceAvailable && !compact && (
                       <button
                         type="button"
-                        aria-pressed={muted}
-                        onClick={() => useNavStore.getState().setVoiceMuted(!muted)}
+                        aria-pressed={voiceOn}
+                        onClick={toggleVoice}
                         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent"
                       >
-                        {muted ? <VolumeX className="size-4" aria-hidden="true" /> : <Volume2 className="size-4" aria-hidden="true" />}
-                        {muted ? 'Voix coupée' : 'Voix active'}
+                        {voiceOn ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+                        {voiceOn ? 'Voix active' : 'Activer la voix'}
                       </button>
                     )}
                     <Upcoming />

@@ -2,7 +2,7 @@ import type { Difficulty, Rating, TraceEvent } from '@/features/analysis/types';
 import type { Identity } from '@/features/identity/identity';
 import type { Poi } from '@/features/poi/poi';
 import type { LngLat } from '@/lib/geo';
-import type { SurfaceRun, SurfaceSplit } from '@/features/routing/types';
+import type { RouterManeuver, SurfaceRun, SurfaceSplit } from '@/features/routing/types';
 
 // Voiture (clé historique « 4x4 »), moto, vélo (clé « vtt ») et randonnée.
 export const ACTIVITIES = ['4x4', 'moto', 'vtt', 'rando'] as const;
@@ -31,6 +31,7 @@ export interface StoredLeg {
   surface?: SurfaceRun[];
   // Passages notables relevés par le moteur (distances du moteur, depuis le début du tronçon).
   events?: TraceEvent[];
+  maneuvers?: RouterManeuver[];
 }
 
 export interface Route {

@@ -1,4 +1,4 @@
-import type { SurfaceRun } from '@/features/routing/types';
+import type { RouterManeuver, SurfaceRun } from '@/features/routing/types';
 import type { LngLat } from '@/lib/geo';
 import { cumulative, pointAt } from './path';
 import type { NavPath } from './types';
@@ -20,7 +20,7 @@ export function rejoinPoint(path: NavPath, fromM: number): Rejoin {
 // stop : étape située sur l'itinéraire de retour (distance depuis son début), par exemple un lieu où l'on veut s'arrêter.
 export function spliceDetour(
   path: NavPath,
-  detour: { coords: LngLat[]; surface: SurfaceRun[]; stop?: { distanceM: number; name: string } },
+  detour: { coords: LngLat[]; surface: SurfaceRun[]; maneuvers?: RouterManeuver[]; fallbackRanges?: [number, number][]; stop?: { distanceM: number; name: string } },
   rejoin: Rejoin,
 ): NavPath {
   const coords: LngLat[] = [];
@@ -43,11 +43,23 @@ export function spliceDetour(
   if (active) surface.push([detourM, active[1]]);
   for (const [start, kind] of path.surface) if (start > rejoin.distanceM) surface.push([start + shift, kind]);
 
+  const maneuvers = [
+    ...(detour.maneuvers ?? []),
+    ...(path.maneuvers ?? []).filter((maneuver) => maneuver.distanceM > rejoin.distanceM)
+      .map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + shift })),
+  ];
+  const fallbackRanges: [number, number][] = detour.maneuvers ? [...(detour.fallbackRanges ?? [])] : [[0, detourM]];
+  for (const [start, end] of path.fallbackRanges ?? [[0, path.totalM]]) {
+    if (end > rejoin.distanceM) fallbackRanges.push([Math.max(start, rejoin.distanceM) + shift, end + shift]);
+  }
+
   return {
     coords,
     cum,
     totalM: cum[cum.length - 1] ?? 0,
     surface,
+    maneuvers,
+    fallbackRanges,
     ...mergeStops(path, rejoin, shift, detour.stop),
   };
 }

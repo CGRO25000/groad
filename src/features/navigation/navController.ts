@@ -12,10 +12,10 @@ import { isOffline } from '@/features/offline/offlineMode';
 import type { Track } from '@/features/recording/types';
 import type { Activity, Route } from '@/features/routes/types';
 import { fetchLeg, RoutingError } from '@/features/routing/brouter';
-import type { SurfaceRun } from '@/features/routing/types';
+import type { RouterManeuver, SurfaceRun } from '@/features/routing/types';
 import { DEFAULT_TERRAIN, profileSpec } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
-import type { LngLat } from '@/lib/geo';
+import { haversineM, type LngLat } from '@/lib/geo';
 import { attentionAhead, attentionFor, type Attention } from './attention';
 import {
   announceBin,
@@ -72,11 +72,16 @@ function leave3d() {
 
 function speak(text: string) {
   const { navVoice } = useSettingsStore.getState();
-  if (!navVoice || nav.getState().voiceMuted || !('speechSynthesis' in window)) return;
+  if (!navVoice || nav.getState().voiceMuted || !('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'fr-FR';
   window.speechSynthesis.speak(utterance);
+}
+
+function speechAvailable(): boolean {
+  return !useSettingsStore.getState().navVoice || nav.getState().voiceMuted || !('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function' ||
+    (!window.speechSynthesis.speaking && !window.speechSynthesis.pending);
 }
 
 function buzz(pattern: number[]) {
@@ -143,9 +148,9 @@ function onFix(fix: Fix) {
   }
 
   if (!offRoute) {
-    announce(nextIndex, progress.distanceM);
-    warnAhead(state.attention, progress.distanceM, state.activity);
-    warnDusk(pos, remainingM, speedMs, state.activity);
+    const announced = announce(nextIndex, progress.distanceM, gpsSpeed ?? speedMs);
+    const warned = !announced && warnAhead(state.attention, progress.distanceM, state.activity);
+    if (!announced && !warned) warnDusk(pos, remainingM, speedMs, state.activity);
   }
   nav.getState().update({ progress, maxDistanceM, offRoute, nextIndex, speedMs });
   handleReroute(offRoute);
@@ -153,7 +158,7 @@ function onFix(fix: Fix) {
 
 // Prévient une fois, à l'approche du coucher du soleil, quand l'arrivée prévue tombe après lui.
 function warnDusk(pos: LngLat, remainingM: number, speedMs: number | null, activity: Activity) {
-  if (duskSaid || !useSettingsStore.getState().navWarnings) return;
+  if (duskSaid || !useSettingsStore.getState().navWarnings || !speechAvailable()) return;
   const now = Date.now();
   if (now - lastDuskCheck < 60_000) return;
   lastDuskCheck = now;
@@ -172,7 +177,7 @@ function warnDusk(pos: LngLat, remainingM: number, speedMs: number | null, activ
 
 // Prévient une fois, à l'approche, du passage difficile ou réglementé le plus proche.
 function warnAhead(list: Attention[], distanceM: number, activity: Activity) {
-  if (!useSettingsStore.getState().navWarnings) return;
+  if (!useSettingsStore.getState().navWarnings || !speechAvailable()) return false;
   for (const item of attentionAhead(list, distanceM, warnDistanceM(activity))) {
     const key = `warn|${Math.round(item.distanceM)}|${item.event.kind}`;
     if (said.has(key)) continue;
@@ -180,8 +185,9 @@ function warnAhead(list: Attention[], distanceM: number, activity: Activity) {
     const ahead = Math.max(10, Math.round((item.distanceM - distanceM) / 10) * 10);
     buzz([120, 60, 120]);
     speak(`Attention, ${item.event.label.toLowerCase()} dans ${ahead} mètres`);
-    return;
+    return true;
   }
+  return false;
 }
 
 // Sortie de parcours : propose ou lance un recalcul selon le réglage ; l'état se réinitialise au retour sur le parcours.
@@ -227,7 +233,7 @@ export async function rerouteNow(): Promise<void> {
   nav.getState().setReroute({ status: 'computing', message: null });
 
   try {
-    let leg: { coords: LngLat[]; surface: SurfaceRun[] };
+    let leg: { coords: LngLat[]; surface: SurfaceRun[]; maneuvers?: RouterManeuver[] };
     if (local) {
       const { routeLocally } = await import('./localRoute');
       leg = await routeLocally(origin, rejoin.lngLat, state.activity, abort.signal);
@@ -242,7 +248,9 @@ export async function rerouteNow(): Promise<void> {
       now.setReroute({ status: 'idle', message: null });
       return;
     }
-    const path = spliceDetour(basePath, { coords: [origin, ...leg.coords], surface: leg.surface }, rejoin);
+    const prefixM = haversineM(origin, leg.coords[0]);
+    const maneuvers = leg.maneuvers?.map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + prefixM }));
+    const path = spliceDetour(basePath, { coords: [origin, ...leg.coords], surface: leg.surface, maneuvers }, rejoin);
     said = new Set();
     offCount = 0;
     now.replacePath(path, buildInstructions(path), attentionFor(navEvents, path));
@@ -258,16 +266,16 @@ export async function rerouteNow(): Promise<void> {
 }
 
 // Annonce la prochaine indication une seule fois par palier de distance.
-function announce(index: number, distanceM: number) {
+function announce(index: number, distanceM: number, speedMs: number | null) {
   const { instructions, activity } = nav.getState();
   const instruction = instructions[index];
-  if (!instruction) return;
+  if (!instruction) return false;
   const ahead = instruction.distanceM - distanceM;
-  const bin = announceBin(ahead, activity);
-  if (!bin) return;
+  const bin = announceBin(ahead, activity, speedMs);
+  if (!bin) return false;
 
   const key = `${instruction.id}|${bin}`;
-  if (said.has(key)) return;
+  if (said.has(key)) return false;
   said.add(key);
   if (bin === 'near') said.add(`${instruction.id}|far`);
   if (bin === 'now') {
@@ -276,6 +284,23 @@ function announce(index: number, distanceM: number) {
     if (instruction.kind === 'turn' || instruction.kind === 'end' || instruction.kind === 'via') buzz([200]);
   }
   speak(spokenText(instruction, ahead, bin));
+  return true;
+}
+
+export function setNavigationVoice(enabled: boolean): void {
+  useSettingsStore.getState().setNavVoice(enabled);
+  nav.getState().setVoiceMuted(!enabled);
+  if (!enabled) {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    return;
+  }
+  const state = nav.getState();
+  const instruction = state.instructions[state.nextIndex];
+  const distanceM = state.progress?.distanceM;
+  if (instruction && distanceM !== undefined && announceBin(instruction.distanceM - distanceM, state.activity, state.speedMs)) {
+    for (const bin of ['far', 'near', 'now']) said.delete(`${instruction.id}|${bin}`);
+    announce(state.nextIndex, distanceM, state.speedMs);
+  } else speak('Guidage vocal activé');
 }
 
 // Après le lieu, on rejoint le parcours au moins à cette distance de lui (m), et à plus de MIN_REJOIN_M devant soi.
@@ -304,7 +329,7 @@ export async function detourVia(target: LngLat, name: string): Promise<string | 
   const abort = new AbortController();
   rerouteAbort = abort;
   try {
-    type Leg = { coords: LngLat[]; surface: SurfaceRun[]; distanceM: number };
+    type Leg = { coords: LngLat[]; surface: SurfaceRun[]; distanceM: number; maneuvers?: RouterManeuver[] };
     let to: Leg;
     let back: Leg;
     if (local) {
@@ -323,11 +348,23 @@ export async function detourVia(target: LngLat, name: string): Promise<string | 
 
     const toCoords: LngLat[] = [origin, ...to.coords];
     const stopM = cumulative(toCoords).at(-1) ?? 0;
+    const backStartM = stopM + haversineM(toCoords[toCoords.length - 1], back.coords[0]);
+    const detourCoords: LngLat[] = [...toCoords, ...back.coords];
+    const detourM = cumulative(detourCoords).at(-1) ?? 0;
+    const maneuvers = to.maneuvers || back.maneuvers ? [
+      ...(to.maneuvers ?? []).map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + haversineM(origin, to.coords[0]) })),
+      ...(back.maneuvers ?? []).map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + backStartM })),
+    ] : undefined;
+    const fallbackRanges: [number, number][] = [];
+    if (!to.maneuvers) fallbackRanges.push([0, stopM]);
+    if (!back.maneuvers) fallbackRanges.push([stopM, detourM]);
     const path = spliceDetour(
       basePath,
       {
-        coords: [...toCoords, ...back.coords],
+        coords: detourCoords,
         surface: [...to.surface, ...back.surface.map(([start, kind]): [number, typeof kind] => [start + to.distanceM, kind])],
+        maneuvers,
+        fallbackRanges,
         stop: { distanceM: stopM, name },
       },
       rejoin,

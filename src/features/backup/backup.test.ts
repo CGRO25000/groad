@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '@/features/recording/types';
 import type { Route } from '@/features/routes/types';
+import { cumulativeM } from '@/lib/geo';
 import { BackupError, parseBackup, sanitizeSettings, sanitizeVehicle, serializeBackup, type BackupData } from './backup';
 
 const route: Route = {
@@ -80,6 +81,14 @@ const data: BackupData = {
 const bytesOf = async (blob: Blob) => Array.from(new Uint8Array(await blob.arrayBuffer()));
 
 describe('sauvegarde', () => {
+  it('conserve les manœuvres lors de la sauvegarde et de la restauration', async () => {
+    const coords = route.legs![0].coords;
+    const turn = { lngLat: coords[1], distanceM: cumulativeM(coords)[1], command: 9, exit: 0, angle: 5 };
+    const withTurn = { ...route, legs: [{ ...route.legs![0], maneuvers: [turn] }] };
+    const file = await serializeBackup({ ...data, routes: [withTurn] });
+    const parsed = await parseBackup(file.blob);
+    expect(parsed.data.routes[0].legs?.[0].maneuvers).toEqual([turn]);
+  });
   it('restitue ce qui a été sauvegardé, identifiants et dates compris', async () => {
     const file = await serializeBackup(data, Date.UTC(2025, 4, 10));
     expect(file.name).toBe('groad-sauvegarde-2025-05-10.json.gz');

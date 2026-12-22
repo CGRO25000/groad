@@ -10,6 +10,14 @@ export type SurfaceSplit = { road: number; track: number; path: number } & Parti
 // Type de voie à partir d'une distance (m) mesurée depuis le début du tronçon.
 export type SurfaceRun = [startM: number, kind: SurfaceKind];
 
+export interface RouterManeuver {
+  lngLat: LngLat;
+  distanceM: number;
+  command: number;
+  exit: number;
+  angle: number;
+}
+
 export interface RoutedLeg {
   coords: LngLat[];
   distanceM: number;
@@ -17,6 +25,7 @@ export interface RoutedLeg {
   surface: SurfaceRun[];
   // Passages notables relevés dans les tags OSM par le moteur (distances du moteur, depuis le début du tronçon).
   events?: TraceEvent[];
+  maneuvers?: RouterManeuver[];
 }
 
 export type LegEntry = RoutedLeg | 'failed';
@@ -34,6 +43,7 @@ export interface PathSegment {
   split: SurfaceSplit | null;
   surface: SurfaceRun[] | null;
   events: TraceEvent[] | null;
+  maneuvers?: RouterManeuver[];
 }
 
 export interface PathInfo {

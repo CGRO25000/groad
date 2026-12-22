@@ -2,10 +2,10 @@ import { assessNode, assessWay, classifyWayTags, parseTagString } from '@/featur
 import { mergeRuns, type Run } from '@/features/analysis/events';
 import { onlineFetch } from '@/features/offline/offlineMode';
 import type { Activity } from '@/features/routes/types';
-import type { LngLat } from '@/lib/geo';
+import { cumulativeM, type LngLat } from '@/lib/geo';
 import type { ProfileSpec } from './profiles';
 import { addToSplit, emptySplit, splitTotalM } from './surfaces';
-import type { RoutedLeg, SurfaceRun, SurfaceSplit } from './types';
+import type { RoutedLeg, RouterManeuver, SurfaceRun, SurfaceSplit } from './types';
 
 export { classifyWayTags };
 
@@ -26,7 +26,7 @@ const round5 = (v: number) => Math.round(v * 1e5) / 1e5;
 
 interface BrouterFeature {
   geometry?: { type?: string; coordinates?: number[][] };
-  properties?: { 'track-length'?: string | number; messages?: string[][] };
+  properties?: { 'track-length'?: string | number; messages?: string[][]; voicehints?: unknown };
 }
 
 // Ligne de route, répartition par type de voie et passages notables, depuis la réponse GeoJSON de BRouter.
@@ -36,11 +36,28 @@ export function parseBrouterGeoJson(json: unknown, activity: Activity = '4x4'): 
   if (!raw || raw.length < 2) throw new RoutingError('no-route', 'Aucun chemin trouvé entre ces points.');
 
   const coords: LngLat[] = [];
+  const coordIndexes: number[] = [];
   for (const [lng, lat] of raw) {
     const point: LngLat = [round5(lng), round5(lat)];
     const last = coords[coords.length - 1];
     if (!last || last[0] !== point[0] || last[1] !== point[1]) coords.push(point);
+    coordIndexes.push(coords.length - 1);
   }
+
+  const maneuvers: RouterManeuver[] = [];
+  const distances = cumulativeM(coords);
+  let validHints = Array.isArray(feature?.properties?.voicehints);
+  if (Array.isArray(feature?.properties?.voicehints)) {
+    for (const hint of feature.properties.voicehints) {
+      if (!Array.isArray(hint)) { validHints = false; break; }
+      const [index, command, exit, , angle] = hint;
+      if (!Number.isInteger(index) || index < 0 || index >= raw.length || !Number.isInteger(command) || command < 1 || command > 18 || command === 12 || !Number.isInteger(exit) || Math.abs(exit) > 30 || typeof angle !== 'number' || !Number.isFinite(angle) || Math.abs(angle) > 360) { validHints = false; break; }
+      const point = raw[index];
+      if (!point || typeof point[0] !== 'number' || typeof point[1] !== 'number' || !Number.isFinite(point[0]) || !Number.isFinite(point[1]) || Math.abs(point[0]) > 180 || Math.abs(point[1]) > 90) { validHints = false; break; }
+      maneuvers.push({ lngLat: [round5(point[0]), round5(point[1])], distanceM: distances[coordIndexes[index]], command, exit, angle });
+    }
+  }
+  maneuvers.sort((first, second) => first.distanceM - second.distanceM);
 
   // Première ligne = en-têtes ; colonnes : 0-1 position (micro-degrés) de la fin du tronçon, 3 distance (m), 9 tags de la voie, 10 tags du nœud.
   const split: SurfaceSplit = emptySplit();
@@ -73,7 +90,7 @@ export function parseBrouterGeoJson(json: unknown, activity: Activity = '4x4'): 
   }
   const total = splitTotalM(split);
   const distanceM = Number(feature?.properties?.['track-length']) || total;
-  return { coords, distanceM, split, surface, events: mergeRuns(runs) };
+  return { coords, distanceM, split, surface, events: mergeRuns(runs), ...(validHints ? { maneuvers } : {}) };
 }
 
 function toRoutingError(status: number, body: string): RoutingError {
@@ -138,7 +155,7 @@ export async function fetchLeg(
 
   for (let attempt = 0; ; attempt++) {
     const id = await profileId(baseUrl, spec);
-    const url = `${baseUrl}?lonlats=${from[0]},${from[1]}|${to[0]},${to[1]}&profile=${encodeURIComponent(id)}&alternativeidx=0&format=geojson`;
+    const url = `${baseUrl}?lonlats=${from[0]},${from[1]}|${to[0]},${to[1]}&profile=${encodeURIComponent(id)}&alternativeidx=0&format=geojson&turnInstructionMode=2`;
 
     let res: Response;
     try {

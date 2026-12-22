@@ -8,6 +8,8 @@ import {
   MapPin,
   Navigation,
   RefreshCw,
+  RotateCcw,
+  RotateCw,
   Route as RouteIcon,
   TriangleAlert,
   Undo2,
@@ -31,6 +33,14 @@ const TURN_ICONS: Record<TurnKind, LucideIcon> = {
   right: CornerUpRight,
   'sharp-right': CornerUpRight,
   'u-turn': Undo2,
+  straight: ArrowUp,
+  'keep-left': ArrowUpLeft,
+  'keep-right': ArrowUpRight,
+  roundabout: RotateCw,
+  'roundabout-left': RotateCcw,
+  'exit-left': ArrowUpLeft,
+  'exit-right': ArrowUpRight,
+  beeline: ArrowUp,
 };
 
 export function instructionIcon(instruction: Instruction): LucideIcon {
@@ -118,6 +128,7 @@ export function NavBanner() {
   const status = useNavStore((s) => s.status);
   const progress = useNavStore((s) => s.progress);
   const instructions = useNavStore((s) => s.instructions);
+  const path = useNavStore((s) => s.path);
   const nextIndex = useNavStore((s) => s.nextIndex);
   const offRoute = useNavStore((s) => s.offRoute);
   const gps = useGpsStore((s) => s.status);
@@ -179,6 +190,7 @@ export function NavBanner() {
   if (!next) return null;
   const Icon = instructionIcon(next);
   const ahead = Math.max(0, next.distanceM - progress.distanceM);
+  const simplified = !path?.fallbackRanges || path.fallbackRanges.length > 0;
 
   return (
     <>
@@ -187,6 +199,7 @@ export function NavBanner() {
         <div className="min-w-0 flex-1">
           <div className="text-2xl leading-7 font-bold tabular-nums">{formatDistance(ahead)}</div>
           <div className="line-clamp-2 text-base leading-5 font-medium">{next.text}</div>
+          {simplified && <div className="mt-1 text-xs text-muted">Guidage simplifié sur ce tracé</div>}
         </div>
       </section>
       <ImportantChip />

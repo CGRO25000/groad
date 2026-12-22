@@ -1,7 +1,7 @@
-import type { SurfaceKind, SurfaceRun } from '@/features/routing/types';
+import type { RouterManeuver, SurfaceKind, SurfaceRun } from '@/features/routing/types';
 import type { LngLat } from '@/lib/geo';
 
-export type TurnKind = 'sharp-left' | 'left' | 'slight-left' | 'slight-right' | 'right' | 'sharp-right' | 'u-turn';
+export type TurnKind = 'sharp-left' | 'left' | 'slight-left' | 'slight-right' | 'right' | 'sharp-right' | 'u-turn' | 'straight' | 'keep-left' | 'keep-right' | 'roundabout' | 'roundabout-left' | 'exit-left' | 'exit-right' | 'beeline';
 
 // Tracé à suivre, avec la distance cumulée à chaque sommet.
 export interface NavPath {
@@ -13,6 +13,8 @@ export interface NavPath {
   stops: number[];
   // Noms des étapes, dans le même ordre que `stops` (un lieu choisi en route).
   stopNames?: (string | null)[];
+  maneuvers?: RouterManeuver[];
+  fallbackRanges?: [number, number][];
 }
 
 export type InstructionKind = 'start' | 'turn' | 'surface' | 'via' | 'end';

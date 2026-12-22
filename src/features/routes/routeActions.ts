@@ -68,6 +68,7 @@ export async function saveEditorRoute(): Promise<boolean> {
       split: s.split,
       surface: s.surface ?? undefined,
       events: s.events ?? undefined,
+      maneuvers: s.maneuvers,
     })),
     events: analysis.events,
     rating: analysis.rating,

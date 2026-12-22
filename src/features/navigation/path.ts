@@ -1,6 +1,7 @@
 import type { Track } from '@/features/recording/types';
 import { trackLines } from '@/features/recording/stats';
 import type { Route } from '@/features/routes/types';
+import type { RouterManeuver } from '@/features/routing/types';
 import { routeSurface } from '@/features/routing/path';
 import { bearingDeg, cumulativeM, haversineM, interpolateAlong, type LngLat } from '@/lib/geo';
 import type { NavPath, NavProgress } from './types';
@@ -20,10 +21,15 @@ function pushUnique(coords: LngLat[], point: LngLat) {
 export function buildRoutePath(route: Route): NavPath {
   const coords: LngLat[] = [];
   const stopIndexes: number[] = [];
+  const legRanges: { start: number; end: number; maneuvers?: RouterManeuver[] }[] = [];
 
   if (route.legs && route.legs.length > 0) {
     route.legs.forEach((leg, i) => {
+      const last = coords.at(-1);
+      const first = leg.coords[0];
+      const start = last && first && last[0] === first[0] && last[1] === first[1] ? coords.length - 1 : coords.length;
       for (const point of leg.coords) pushUnique(coords, point);
+      if (coords.length > start) legRanges.push({ start, end: coords.length - 1, maneuvers: leg.maneuvers });
       if (i < route.legs!.length - 1) stopIndexes.push(coords.length - 1);
     });
   } else {
@@ -35,12 +41,25 @@ export function buildRoutePath(route: Route): NavPath {
   }
 
   const cum = cumulative(coords);
+  const maneuvers: RouterManeuver[] = [];
+  const fallbackRanges: [number, number][] = [];
+  for (const leg of legRanges) {
+    const startM = cum[leg.start];
+    const endM = cum[leg.end];
+    if (!leg.maneuvers) fallbackRanges.push([startM, endM]);
+    else for (const maneuver of leg.maneuvers) {
+      if (Number.isFinite(maneuver.distanceM) && maneuver.distanceM >= 0 && maneuver.distanceM <= endM - startM + 1) {
+        maneuvers.push({ ...maneuver, distanceM: Math.min(endM, startM + maneuver.distanceM) });
+      }
+    }
+  }
   return {
     coords,
     cum,
     totalM: cum[cum.length - 1] ?? 0,
     surface: routeSurface(route),
     stops: stopIndexes.map((i) => cum[i]),
+    ...(route.legs && route.legs.length > 0 ? { maneuvers, fallbackRanges } : {}),
     ...(route.stepNames ? { stopNames: route.stepNames } : {}),
   };
 }

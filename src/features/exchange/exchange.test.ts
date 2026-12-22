@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '@/features/recording/types';
 import type { Route } from '@/features/routes/types';
+import { cumulativeM } from '@/lib/geo';
+import { buildInstructions } from '@/features/navigation/instructions';
+import { buildRoutePath } from '@/features/navigation/path';
 import { escapeXml, fileSlug, routeToGpx, trackToGpx } from './gpx';
 import { ImportError, parseGroadFile, toGroadFile } from './groadFile';
 
@@ -90,6 +93,20 @@ let counter = 0;
 const newId = () => `new-${++counter}`;
 
 describe('fichier Groad', () => {
+  it('conserve les manœuvres cohérentes et rejette celles qui ne sont pas sur le tracé', () => {
+    const coords = route.legs![0].coords;
+    const turn = { lngLat: coords[1], distanceM: cumulativeM(coords)[1], command: 8, exit: 0, angle: -5 };
+    const withTurn: Route = { ...route, legs: [{ ...route.legs![0], maneuvers: [turn] }] };
+    const parsed = parseGroadFile(toGroadFile({ kind: 'route', route: withTurn }), newId);
+    if (parsed.kind !== 'route') throw new Error('route attendue');
+    expect(parsed.route.legs?.[0].maneuvers).toEqual([turn]);
+    expect(buildInstructions(buildRoutePath(parsed.route)).some((instruction) => instruction.text === 'Restez à gauche')).toBe(true);
+
+    const invalid: Route = { ...route, legs: [{ ...route.legs![0], maneuvers: [{ ...turn, lngLat: [0, 0] }] }] };
+    const rejected = parseGroadFile(toGroadFile({ kind: 'route', route: invalid }), newId);
+    if (rejected.kind !== 'route') throw new Error('route attendue');
+    expect(rejected.route.legs?.[0].maneuvers).toBeUndefined();
+  });
   it('relit un parcours exporté, avec un nouvel identifiant', () => {
     const shared = parseGroadFile(toGroadFile({ kind: 'route', route }), newId, 10);
     expect(shared.kind).toBe('route');

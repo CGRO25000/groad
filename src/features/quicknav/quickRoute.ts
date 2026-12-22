@@ -30,6 +30,7 @@ export const shortName = (label: string): string => label.split(',')[0].trim() |
 // Parcours d'un seul tronçon, de la position actuelle à la destination.
 export function buildQuickRoute({ from, to, label, activity, terrain, leg, now }: Input): Route {
   const coords = connect(from, leg.coords, to);
+  const prefixM = haversineM(from, leg.coords[0]);
   const analysis = analyzeRoute({ parts: [leg], coords, ele: null, stepM: 0, activity });
   return {
     id: QUICK_ID,
@@ -39,7 +40,7 @@ export function buildQuickRoute({ from, to, label, activity, terrain, leg, now }
     closed: false,
     terrain,
     difficulty: 'medium',
-    legs: [{ coords, split: leg.split, surface: leg.surface, events: leg.events }],
+    legs: [{ coords, split: leg.split, surface: leg.surface, events: leg.events, maneuvers: leg.maneuvers?.map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + (prefixM > 0.5 ? prefixM : 0) })) }],
     events: analysis.events,
     rating: analysis.rating,
     stats: computeStats(coords, activity, null),

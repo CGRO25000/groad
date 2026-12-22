@@ -57,6 +57,14 @@ describe('tracé continu', () => {
     expect(haversineM(connected.coords[0], pt(0))).toBeLessThan(1);
     expect(connected.coords.length).toBe(shifted.coords.length + 1);
   });
+
+  it('décale les manœuvres quand le départ est raccordé au tracé', () => {
+    const shifted = leg(0, 50);
+    shifted.coords[0] = [shifted.coords[0][0], 47.0003];
+    shifted.maneuvers = [{ lngLat: pt(10), distanceM: 10_000, command: 8, exit: 0, angle: -5 }];
+    const connected = connectLeg(pt(0), shifted, pt(50));
+    expect(connected.maneuvers?.[0].distanceM).toBeCloseTo(10_000 + haversineM(pt(0), shifted.coords[0]), 5);
+  });
 });
 
 describe('morceau de tronçon', () => {
@@ -87,6 +95,16 @@ describe('morceau de tronçon', () => {
     expect(piece.events).toHaveLength(1);
     const [absolute] = absoluteEvents([{ coords: piece.coords, split: piece.split, events: piece.events }]);
     expect(absolute.distanceM).toBeCloseTo(15_000, -2);
+  });
+
+  it('conserve les manœuvres du morceau avec leur distance relative', () => {
+    const sourceWithManeuvers = { ...source, maneuvers: [
+      { lngLat: pt(5), distanceM: 5_000, command: 2, exit: 0, angle: -90 },
+      { lngLat: pt(25), distanceM: 25_000, command: 9, exit: 0, angle: 5 },
+    ] };
+    const piece = sliceLeg(sourceWithManeuvers, 10_000, 30_000);
+    expect(piece.maneuvers).toHaveLength(1);
+    expect(piece.maneuvers?.[0]).toMatchObject({ command: 9, distanceM: 15_000 });
   });
 
   it('découper puis recoller redonne la longueur du tronçon', () => {

@@ -56,7 +56,7 @@ assign uphillcutoff 0
 assign validForBikes = 0
 assign validForCars = 1
 assign add_beeline = false
-assign turnInstructionMode = 0
+assign turnInstructionMode = 2
 
 ---context:way
 

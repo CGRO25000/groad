@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Route } from '@/features/routes/types';
+import { buildQuickRoute } from '@/features/quicknav/quickRoute';
 import { bearingDeg, destinationPoint, haversineM, type LngLat } from '@/lib/geo';
 import { announceBin, etaSeconds, hasArrived, nextInstructionIndex, spokenText } from './guidance';
 import { buildInstructions, classifyTurn } from './instructions';
@@ -39,6 +40,56 @@ describe('classifyTurn', () => {
 });
 
 describe('buildInstructions', () => {
+  it.each([
+    [1, 0, 'Continuez tout droit'],
+    [2, 0, 'Tournez à gauche'],
+    [3, 0, 'Légèrement à gauche'],
+    [4, 0, 'Virage serré à gauche'],
+    [5, 0, 'Tournez à droite'],
+    [6, 0, 'Légèrement à droite'],
+    [7, 0, 'Virage serré à droite'],
+    [8, 0, 'Restez à gauche'],
+    [9, 0, 'Restez à droite'],
+    [10, 0, 'Demi-tour'],
+    [11, 0, 'Demi-tour'],
+    [13, 2, 'Au rond-point, prenez la 2e sortie'],
+    [14, -1, 'Au rond-point, prenez la 1re sortie'],
+    [15, 0, 'Demi-tour'],
+    [16, 0, 'Suivez le tracé en ligne droite'],
+    [17, 0, 'Prenez la sortie à gauche'],
+    [18, 0, 'Prenez la sortie à droite'],
+  ])('interprète le code BRouter %i et la sortie %i', (command, exit, expected) => {
+    const path = toPath(walk([0, 1000]));
+    path.maneuvers = [{ lngLat: pointAt(path, 500), distanceM: 500, command, exit, angle: 0 }];
+    path.fallbackRanges = [];
+    expect(turns(path).map((instruction) => instruction.text)).toEqual([expected]);
+  });
+  it('utilise les intersections du moteur, même lorsque le tracé reste presque droit', () => {
+    const path = toPath(walk([0, 500], [5, 500]));
+    path.maneuvers = [
+      { lngLat: path.coords[1], distanceM: path.cum[1], command: 8, exit: 0, angle: -5 },
+      { lngLat: pointAt(path, 700), distanceM: 700, command: 1, exit: 0, angle: 0 },
+    ];
+    path.fallbackRanges = [];
+    expect(turns(path).map((instruction) => instruction.text)).toEqual(['Restez à gauche', 'Continuez tout droit']);
+  });
+
+  it('annonce la sortie d’un rond-point et ne double pas les virages géométriques', () => {
+    const path = toPath(walk([0, 500], [90, 500]));
+    path.maneuvers = [{ lngLat: path.coords[1], distanceM: path.cum[1], command: 13, exit: 3, angle: 90 }];
+    path.fallbackRanges = [];
+    expect(turns(path)).toHaveLength(1);
+    expect(turns(path)[0].text).toBe('Au rond-point, prenez la 3e sortie');
+    path.maneuvers[0] = { ...path.maneuvers[0], command: 14, exit: -1 };
+    expect(turns(path)[0].text).toBe('Au rond-point, prenez la 1re sortie');
+  });
+
+  it('garde la détection géométrique uniquement sur les tronçons anciens', () => {
+    const path = toPath(walk([0, 500], [90, 500], [180, 500]));
+    path.maneuvers = [{ lngLat: path.coords[1], distanceM: path.cum[1], command: 5, exit: 0, angle: 90 }];
+    path.fallbackRanges = [[path.cum[2] - 1, path.totalM]];
+    expect(turns(path)).toHaveLength(2);
+  });
   it('donne départ, virage à droite et arrivée', () => {
     const path = toPath(walk([0, 500], [90, 500]));
     const list = buildInstructions(path);
@@ -98,6 +149,23 @@ describe('buildInstructions', () => {
 });
 
 describe('path', () => {
+  it('conserve les indications d’un trajet rapide après raccordement au GPS', () => {
+    const start = destinationPoint(A, 0, 30);
+    const end = destinationPoint(start, 0, 1000);
+    const junction = destinationPoint(start, 0, 500);
+    const route = buildQuickRoute({
+      from: A, to: end, label: 'Destination', activity: '4x4', terrain: 0, now: 1,
+      leg: {
+        coords: [start, junction, end], distanceM: 1000, split: { road: 1000, track: 0, path: 0 }, surface: [[0, 'road']],
+        maneuvers: [{ lngLat: junction, distanceM: 500, command: 8, exit: 0, angle: -5 }],
+      },
+    });
+    const path = buildRoutePath(route);
+    const turn = buildInstructions(path).find((instruction) => instruction.kind === 'turn');
+    expect(turn?.text).toBe('Restez à gauche');
+    expect(turn?.distanceM).toBeCloseTo(530, 0);
+  });
+
   it('interpole la position à une distance donnée', () => {
     const path = toPath(walk([0, 1000]));
     expect(haversineM(pointAt(path, 250), A)).toBeCloseTo(250, 0);
@@ -135,6 +203,22 @@ describe('path', () => {
     expect(path.stops[0]).toBeCloseTo(500, -1);
     expect(path.surface.map(([, kind]) => kind)).toEqual(['road', 'track']);
     expect(path.totalM).toBeCloseTo(1000, -1);
+  });
+
+  it('situe les manœuvres des tronçons et garde le secours pour les anciennes portions', () => {
+    const B = destinationPoint(A, 0, 500);
+    const C = destinationPoint(B, 90, 500);
+    const maneuver = { lngLat: destinationPoint(B, 90, 200), distanceM: 200, command: 8, exit: 0, angle: -5 };
+    const route: Route = {
+      id: 'r', name: 'x', activity: '4x4', points: [A, B, C], closed: false,
+      legs: [{ coords: [A, B], split: null }, { coords: [B, C], split: null, maneuvers: [maneuver] }],
+      stats: { distanceM: 1000, ascentM: null, descentM: null, minEleM: null, maxEleM: null, durationS: 1 },
+      profile: null, createdAt: 1, updatedAt: 1,
+    };
+    const path = buildRoutePath(route);
+    expect(path.maneuvers?.[0].distanceM).toBeCloseTo(700, 0);
+    expect(path.fallbackRanges).toHaveLength(1);
+    expect(path.fallbackRanges?.[0][1]).toBeCloseTo(500, 0);
   });
 });
 
@@ -181,6 +265,24 @@ describe('guidance', () => {
     expect(nextInstructionIndex(instructions, 5000)).toBe(2);
   });
 
+  it('ne masque pas une intersection proche derrière un changement de surface', () => {
+    const path = toPath(walk([0, 500], [90, 500]), [[0, 'road'], [200, 'track']]);
+    const list = buildInstructions(path);
+    expect(list[nextInstructionIndex(list, 0)].kind).toBe('turn');
+  });
+
+  it('passe rapidement à la seconde intersection quand deux manœuvres sont proches', () => {
+    const path = toPath(walk([0, 1000]));
+    const list = [
+      { id: 'start', kind: 'start' as const, distanceM: 0, lngLat: A, text: 'Départ' },
+      { id: 'first', kind: 'turn' as const, distanceM: 500, lngLat: pointAt(path, 500), text: 'À gauche' },
+      { id: 'second', kind: 'turn' as const, distanceM: 505, lngLat: pointAt(path, 505), text: 'À droite' },
+      { id: 'end', kind: 'end' as const, distanceM: 1000, lngLat: pointAt(path, 1000), text: 'Arrivée' },
+    ];
+    expect(list[nextInstructionIndex(list, 499)].id).toBe('first');
+    expect(list[nextInstructionIndex(list, 503)].id).toBe('second');
+  });
+
   it('annonce par paliers selon le véhicule', () => {
     expect(announceBin(1000, '4x4')).toBeNull();
     expect(announceBin(300, '4x4')).toBe('far');
@@ -188,6 +290,10 @@ describe('guidance', () => {
     expect(announceBin(30, '4x4')).toBe('now');
     expect(announceBin(300, 'rando')).toBeNull();
     expect(announceBin(100, 'rando')).toBe('far');
+    expect(announceBin(850, '4x4', 36)).toBe('far');
+    expect(announceBin(250, '4x4', 36)).toBe('near');
+    expect(announceBin(80, '4x4', 36)).toBe('near');
+    expect(announceBin(30, '4x4', 36)).toBe('now');
   });
 
   it('formule la phrase à dire', () => {
@@ -195,6 +301,7 @@ describe('guidance', () => {
     expect(spokenText(turn, 143, 'near')).toBe('Dans 140 mètres, tournez à droite');
     expect(spokenText(turn, 380, 'far')).toBe('Dans 400 mètres, tournez à droite');
     expect(spokenText(turn, 12, 'now')).toBe('Tournez à droite');
+    expect(spokenText(turn, 1200, 'far')).toBe('Dans 1,2 kilomètre, tournez à droite');
   });
 
   it('estime la durée avec la vitesse récente ou à défaut celle de l’activité', () => {

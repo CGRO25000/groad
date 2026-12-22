@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { classifyWayTags, isValidRouterUrl, normalizeRouterUrl, parseBrouterGeoJson, RoutingError } from './brouter';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { haversineM } from '@/lib/geo';
+import { classifyWayTags, fetchLeg, isValidRouterUrl, normalizeRouterUrl, parseBrouterGeoJson, RoutingError } from './brouter';
 import { isMotorized, profileKey, profileSpec, snapTerrain, supportsTerrain } from './profiles';
 
 describe('classifyWayTags', () => {
@@ -86,6 +87,22 @@ describe('parseBrouterGeoJson', () => {
     ]);
   });
 
+  it('conserve les indications du moteur à leur position même si les coordonnées sont dédupliquées', () => {
+    const withHints = structuredClone(response) as typeof response & { features: { properties: { voicehints?: number[][] } }[] };
+    withHints.features[0].properties.voicehints = [[2, 6, 0, 120, 34]];
+    const leg = parseBrouterGeoJson(withHints);
+    expect(leg).toMatchObject({ maneuvers: [{ lngLat: [7.10123, 47.20123], command: 6, exit: 0, angle: 34 }] });
+    expect(leg.maneuvers?.[0].distanceM).toBeCloseTo(haversineM([7.1, 47.2], [7.10123, 47.20123]), 5);
+  });
+
+  it('revient au guidage géométrique si les indications sont invalides', () => {
+    const invalid = structuredClone(response) as typeof response & { features: { properties: { voicehints?: number[][] } }[] };
+    invalid.features[0].properties.voicehints = [[2, 6, 0, 120, 34], [99, 5, 0, 0, 90]];
+    expect(parseBrouterGeoJson(invalid).maneuvers).toBeUndefined();
+    invalid.features[0].properties.voicehints = [];
+    expect(parseBrouterGeoJson(invalid).maneuvers).toEqual([]);
+  });
+
   it('fusionne les voies consécutives de même type', () => {
     const twoGravels = structuredClone(response);
     twoGravels.features[0].properties.messages.splice(2, 0, ['0', '0', '600', '50', '0', '0', '0', '0', '0', 'highway=track tracktype=grade2']);
@@ -110,6 +127,7 @@ describe('profils de routage', () => {
     const spec = profileSpec('4x4', 70);
     expect(spec).toMatchObject({ key: 'm:car:70' });
     expect('custom' in spec && spec.custom.kind).toBe('car');
+    expect('custom' in spec && spec.custom.text).toContain('assign turnInstructionMode = 2');
     expect(profileKey('moto', 70)).toBe('m:moto:70');
     expect(profileKey('4x4', 20)).toBe('m:car:20');
   });
@@ -132,6 +150,19 @@ describe('profils de routage', () => {
     expect(isMotorized('moto')).toBe(true);
     expect(isMotorized('vtt')).toBe(false);
     expect(isMotorized('rando')).toBe(false);
+  });
+});
+
+describe('requête de routage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('demande les indications au serveur', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ features: [{ geometry: { type: 'LineString', coordinates: [[7, 47], [7.01, 47.01]] }, properties: {} }] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    await fetchLeg([7, 47], [7.01, 47.01], { key: 'bike', builtin: 'trekking' }, 'https://router.example', new AbortController().signal);
+    const url = new URL(String(fetch.mock.calls[0][0]));
+    expect(url.searchParams.get('turnInstructionMode')).toBe('2');
   });
 });
 

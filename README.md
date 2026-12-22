@@ -27,6 +27,12 @@ Panneau « Outils » (carte, colonne de gauche) ; « Marquer ici » est aussi su
 
 Les conversions suisses utilisent des formules approchées (environ 1 m) : à ne pas employer pour du cadastre.
 
+## Guidage
+
+Pour les nouveaux itinéraires calculés, les intersections, bifurcations et sorties de rond-point fournies par BRouter sont annoncées à l'avance ; le préavis augmente avec la vitesse. Les annonces vocales s'activent depuis le panneau de navigation ou les réglages.
+
+Les parcours créés avant cette amélioration, les traces GPX et les recalculs locaux n'ont pas toujours de données d'intersection : le bandeau indique alors « Guidage simplifié ». Pour obtenir les indications détaillées, calculez un nouvel itinéraire en ligne. Les noms de rues, voies de circulation et fermetures en temps réel ne sont pas garantis : suivez la signalisation et gardez la maîtrise du véhicule.
+
 ## Suivi en direct
 
 Outils › « Suivi en direct » : l'application envoie la position au service de suivi toutes les 10 secondes en roulant (30 secondes à l'arrêt) et donne un **lien** (`/live.html#identifiant`) à transmettre par message, WhatsApp, SMS ou QR code. La personne qui l'ouvre voit la position, la vitesse, le cap, la trace déjà parcourue et, si on le souhaite, le tracé de la navigation en cours, dans un navigateur, sans compte ni installation. Un rappel « Position partagée » reste en haut de la carte tant que le partage est actif, avec un bouton Arrêter. Le partage reprend après un rechargement, s'arrête de lui-même au bout de 24 h, et l'arrêt est renvoyé au retour du réseau s'il n'a pas pu l'être.

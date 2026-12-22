@@ -3,7 +3,7 @@ import type { TraceEvent } from '@/features/analysis/types';
 import type { LngLat } from '@/lib/geo';
 import { attentionAhead, attentionFor } from './attention';
 import { buildInstructions } from './instructions';
-import { cumulative, pathBearing, snapToPath } from './path';
+import { cumulative, pathBearing, pointAt, snapToPath } from './path';
 import { REJOIN_AHEAD_M, rejoinPoint, spliceDetour } from './reroute';
 import type { NavPath } from './types';
 
@@ -94,6 +94,22 @@ describe('spliceDetour', () => {
     const instructions = buildInstructions(next);
     expect(instructions[0].kind).toBe('start');
     expect(instructions.at(-1)?.kind).toBe('end');
+  });
+
+  it('conserve les manœuvres du détour et de la partie restante', () => {
+    const original: NavPath = {
+      ...path,
+      maneuvers: [
+        { lngLat: pointAt(path, 500), distanceM: 500, command: 2, exit: 0, angle: -90 },
+        { lngLat: pointAt(path, 2000), distanceM: 2000, command: 9, exit: 0, angle: 5 },
+      ],
+      fallbackRanges: [[1200, 1500]],
+    };
+    const diversion = { ...detour, maneuvers: [{ lngLat: origin, distanceM: 10, command: 5, exit: 0, angle: 90 }] };
+    const result = spliceDetour(original, diversion, rejoin);
+    expect(result.maneuvers?.map((maneuver) => maneuver.command)).toEqual([5, 9]);
+    expect(result.maneuvers?.[1].distanceM).toBeCloseTo((result.cum[1] ?? 0) + 2000 - rejoin.distanceM, 3);
+    expect(result.fallbackRanges?.[0][0]).toBeCloseTo(result.cum[1] ?? 0, 3);
   });
 
   it('place la position de départ sur le nouveau tracé', () => {

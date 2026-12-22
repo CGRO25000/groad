@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Route } from '@/features/routes/types';
-import type { LngLat } from '@/lib/geo';
+import { haversineM, type LngLat } from '@/lib/geo';
 import {
   derivePath,
   insertionIndexAt,
@@ -62,6 +62,14 @@ describe('derivePath', () => {
     const legs = { [legKey(A, B, ENGINE)]: leg([A, [7.15, 47.21], B]) };
     const path = derivePath({ points: [A, B], closed: false, engine: ENGINE, legs });
     expect(path.segments[0].coords).toHaveLength(3);
+  });
+
+  it('conserve les manœuvres en tenant compte du raccord au départ', () => {
+    const shifted: LngLat = [7.1001, 47.2001];
+    const maneuver = { lngLat: [7.15, 47.21] as LngLat, distanceM: 500, command: 8, exit: 0, angle: -5 };
+    const legs = { [legKey(A, B, ENGINE)]: { ...leg([shifted, maneuver.lngLat, B]), maneuvers: [maneuver] } };
+    const path = derivePath({ points: [A, B], closed: false, engine: ENGINE, legs });
+    expect(path.segments[0].maneuvers?.[0].distanceM).toBeCloseTo(500 + haversineM(A, shifted), 5);
   });
 
   it('change de signature quand un tronçon est calculé ou que le profil change', () => {
