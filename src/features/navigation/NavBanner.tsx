@@ -25,7 +25,7 @@ import { dismissReroute, rerouteNow } from './navController';
 import { useNavStore } from './navStore';
 import type { Instruction, TurnKind } from './types';
 
-const TURN_ICONS: Record<TurnKind, LucideIcon> = {
+export const TURN_ICONS: Record<TurnKind, LucideIcon> = {
   'slight-left': ArrowUpLeft,
   left: CornerUpLeft,
   'sharp-left': CornerUpLeft,

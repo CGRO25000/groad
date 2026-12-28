@@ -131,9 +131,11 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Le bouton « 3D » (colonne de droite) allume le relief ; inclinez la carte à deux doigts.",
       "Dans la fiche d'un parcours ou d'une trace, « Survol 3D accéléré » déroule le trajet : lecture/pause, curseur pour aller n'importe où, vitesses ×15 à ×120.",
+      "Le survol montre les villages et villes traversés (pancartes), la pente du moment (le tracé se colore selon la pente), la prochaine direction à prendre, les passages difficiles et les points d'intérêt à venir.",
+      "L'icône liste de la barre ouvre les détails : chiffres clés, profil d'altitude avec la position, puis les jalons du trajet. Un toucher sur un jalon saute juste avant lui.",
       "Toucher la carte met le survol en pause ; la croix l'arrête.",
     ],
-    keywords: ['3d', 'relief', 'survol', 'accelere', 'montagne', 'inclinaison', 'video'],
+    keywords: ['3d', 'relief', 'survol', 'accelere', 'montagne', 'inclinaison', 'video', 'pente', 'localites', 'village', 'jalons', 'direction', 'apercu'],
   },
   {
     id: 'tools',

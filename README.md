@@ -143,7 +143,17 @@ Trois onglets : **Créés** (parcours tracés ou importés à la main), **Voyage
 
 Chaque liste a une recherche (nom, notes, lieux, repères, nom du voyage) et un panneau de filtres : véhicule, période et dates, distance min/max, dénivelé minimal, terrain (surtout route, mixte, surtout terrain), difficulté, téléchargé hors ligne, dans un voyage ou non. Les critères actifs s'affichent en pastilles retirables, avec le nombre de résultats et la distance totale. Tri (récent, ancien, long, court, dénivelé, nom A-Z ou Z-A, difficulté) et regroupement (véhicule, mois, difficulté) sont mémorisés ; les filtres survivent à la fermeture du panneau.
 
-**Survol 3D accéléré** : dans la fiche d'un parcours ou d'une trace, « Survol 3D accéléré » ferme le panneau, allume la vue 3D et déroule le trajet en vol au-dessus du relief : la caméra suit le véhicule du garage, la partie déjà survolée se grise. Barre du bas : lecture/pause, curseur pour aller n'importe où dans le parcours, vitesse ×15, ×30, ×60 ou ×120 (multiple de la vitesse moyenne du parcours ; la durée du film s'affiche, 12 secondes au minimum). Toucher la carte met en pause ; la croix ou le bouton de position GPS arrête le survol. Aucune donnée n'est envoyée : seules les tuiles de carte et de relief sont chargées. Le survol est refusé pendant une navigation, un enregistrement ou une édition.
+**Survol 3D accéléré** : dans la fiche d'un parcours ou d'une trace, « Survol 3D accéléré » ferme le panneau, allume la vue 3D et déroule le trajet en vol au-dessus du relief : la caméra suit le véhicule du garage, la partie déjà survolée se grise. Barre du bas : lecture/pause, curseur pour aller n'importe où dans le parcours, vitesse ×15, ×30, ×60 ou ×120 (multiple de la vitesse moyenne du parcours ; la durée du film s'affiche, 12 secondes au minimum). Toucher la carte met en pause ; la croix ou le bouton de position GPS arrête le survol. Le survol est refusé pendant une navigation, un enregistrement ou une édition.
+
+Pour repérer le trajet avant de partir, le survol montre en plus :
+
+- **Localités traversées** : une pancarte sur la carte à chaque village ou ville longé (noms lus dans les tuiles vectorielles du fond de carte, au plus 350 tuiles), et en haut une pancarte « Vous traversez… » puis « Prochaine localité… ».
+- **Pentes** : le tracé se colore selon la pente (mêmes couleurs que le profil d'altitude : vert, jaune, orange, rouge, violet ; interrupteur dans les détails), les tronçons raides portent leur pourcentage, et la pente, l'altitude et le type de voie du moment s'affichent. Le profil enregistré du parcours sert ; sinon les altitudes sont lues dans les tuiles de relief.
+- **Directions** : une flèche à chaque virage (les plus serrés d'abord quand la carte est chargée) et, en haut, la prochaine direction avec sa distance, puis l'arrivée.
+- **Passages difficiles et réglementés, points d'intérêt, repères** : repères sur la carte (le prochain passage se détache), et un bandeau « passage difficile dans… » à moins de 5 km ; le prochain point d'intérêt à moins de 3 km.
+- **Détails du trajet** (icône liste de la barre) : distance, durée, dénivelé, difficulté, plus long tronçon sans carburant noté, profil d'altitude avec la position, puis les jalons filtrables (localités, passages, intérêts, directions) ; un toucher saute juste avant le jalon.
+
+Seules les tuiles de carte et de relief sont chargées, au lancement du survol ; sans réseau, le survol le dit (« Localités indisponibles ») et continue avec ce qu'il a. Les passages d'une trace enregistrée n'existent que si elle a été analysée.
 
 ## Profils et connexion
 

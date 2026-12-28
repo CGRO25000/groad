@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { addPlace, addStages, allowRouting, AUTO_PLACES, blankMapData, createTrip, gpxFile, importRoutes, mockRouter, openRoutes, openTrips } from './support';
+import { addPlace, addStages, allowRouting, AUTO_PLACES, blankMapData, createTrip, gpxFile, importRoutes, mockPlaces, mockRouter, openRoutes, openTrips, terrariumTile } from './support';
 
 const THEMES = ['light', 'dark', 'night'] as const;
 
@@ -71,6 +71,27 @@ for (const theme of THEMES) {
       await feedback.getByRole('textbox', { name: /Votre message/ }).fill('Une suggestion pour vérifier les contrastes de la liste.');
       await feedback.getByRole('button', { name: 'Enregistrer sur cet appareil' }).click();
       await expect(feedback.getByRole('list', { name: 'Mes suggestions' })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
+    test('survol 3D : informations du trajet et détails', async ({ page }) => {
+      await page.route('https://s3.amazonaws.com/elevation-tiles-prod/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: terrariumTile() }));
+      await mockPlaces(page, [{ name: 'Villecoin', cls: 'village', lng: 7.1146, lat: 47.209 }]);
+      await openRoutes(page);
+      await page.locator('input[type=file]').first().setInputFiles(gpxFile());
+      await page.getByRole('dialog', { name: 'Importer un parcours' }).getByRole('button', { name: /^Importer \(/ }).click();
+      await expect(page.getByText(/importé/)).toBeVisible();
+      await page.getByRole('tab', { name: /Enregistrés/ }).click();
+      await page.getByText('Sortie E2E').first().click();
+      await page.getByRole('button', { name: 'Survol 3D accéléré' }).click();
+      const hud = page.getByRole('region', { name: 'Informations du trajet' });
+      await expect(hud.getByText('Villecoin')).toBeVisible({ timeout: 30_000 });
+      await expect(hud).toContainText(/Pente/, { timeout: 30_000 });
+      const bar = page.getByRole('region', { name: 'Survol 3D' });
+      await bar.getByRole('button', { name: 'Pause' }).click();
+      expect(await violations(page)).toEqual([]);
+      await bar.getByRole('button', { name: 'Détails du trajet' }).click();
+      await expect(bar.getByRole('list', { name: 'Jalons du trajet' })).toBeVisible();
       expect(await violations(page)).toEqual([]);
     });
 

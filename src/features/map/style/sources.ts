@@ -38,6 +38,8 @@ export const SRC = {
   tools: 'tools',
   // Étapes d'un voyage affichées ensemble.
   trip: 'trip-stages',
+  // Survol 3D : tronçons colorés par pente, pancartes des localités, flèches des directions.
+  flyover: 'flyover',
 } as const;
 
 const OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors';
@@ -137,6 +139,7 @@ export function buildSources(contourTilesUrl: string): Record<string, SourceSpec
         SRC.marks,
         SRC.tools,
         SRC.trip,
+        SRC.flyover,
       ].map((id) => [
         id,
         { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } as const,

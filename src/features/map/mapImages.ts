@@ -48,6 +48,85 @@ const routeChevron = () =>
 export function registerMapImages(map: MapLibreMap): void {
   if (!map.hasImage(HEADING_ARROW)) map.addImage(HEADING_ARROW, headingArrow(), { pixelRatio: 2 });
   if (!map.hasImage(ROUTE_CHEVRON)) map.addImage(ROUTE_CHEVRON, routeChevron(), { pixelRatio: 2 });
+  if (!map.hasImage(FLY_SIGN)) map.addImage(FLY_SIGN, flySign(), { pixelRatio: 2, stretchX: [[10, 22]], stretchY: [[10, 22]], content: [10, 10, 22, 22] });
+}
+
+export const FLY_SIGN = 'fly-sign';
+
+// Pancarte de localité : un cadre blanc aux angles arrondis qui s'étire autour du nom.
+const flySign = () =>
+  draw(32, (ctx) => {
+    ctx.beginPath();
+    ctx.roundRect(2, 2, 28, 28, 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#111827';
+    ctx.stroke();
+  });
+
+// Angle (degrés, sens horaire depuis le haut) de la flèche de chaque direction.
+const TURN_ANGLE: Record<string, number> = {
+  straight: 0,
+  beeline: 0,
+  'slight-right': 40,
+  'keep-right': 25,
+  'exit-right': 40,
+  right: 90,
+  'sharp-right': 135,
+  'u-turn': 180,
+  'slight-left': -40,
+  'keep-left': -25,
+  'exit-left': -40,
+  left: -90,
+  'sharp-left': -135,
+};
+
+// Pastille blanche portant une flèche dans le sens de la direction (anneau fléché pour un rond-point).
+function turnIcon(turn: string): ImageData {
+  return draw(64, (ctx) => {
+    ctx.beginPath();
+    ctx.arc(32, 32, 29, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#111827';
+    ctx.stroke();
+    ctx.fillStyle = '#111827';
+    ctx.strokeStyle = '#111827';
+    if (turn === 'roundabout' || turn === 'roundabout-left') {
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(32, 34, 12, Math.PI * 0.6, Math.PI * 2.1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(40, 14);
+      ctx.lineTo(51, 24);
+      ctx.lineTo(36, 26);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    ctx.translate(32, 32);
+    ctx.rotate(((TURN_ANGLE[turn] ?? 0) * Math.PI) / 180);
+    ctx.beginPath();
+    ctx.moveTo(0, -19);
+    ctx.lineTo(13, -4);
+    ctx.lineTo(6, -4);
+    ctx.lineTo(6, 16);
+    ctx.lineTo(-6, 16);
+    ctx.lineTo(-6, -4);
+    ctx.lineTo(-13, -4);
+    ctx.closePath();
+    ctx.fill();
+  });
+}
+
+// Image de la flèche d'une direction, ajoutée à la demande ; renvoie son identifiant.
+export function ensureTurnIcon(map: MapLibreMap, turn: string): string {
+  const id = `turn:${turn}`;
+  if (!map.hasImage(id)) map.addImage(id, turnIcon(turn), { pixelRatio: 2 });
+  return id;
 }
 
 // Contenu d'une pastille : symbole vectoriel (chemin SVG 24 × 24), texte ou emoji, ou image.

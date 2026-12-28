@@ -701,6 +701,62 @@ function routeLayers(p: Palette): LayerSpecification[] {
   ];
 }
 
+// Survol 3D : le parcours coloré par niveau de pente, par-dessus le parcours affiché et sous la partie déjà survolée.
+function flyoverLine(p: Palette): LayerSpecification[] {
+  const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  const slope = filter(['==', ['get', 'k'], 'slope']);
+  return [
+    { id: 'fly-slope-casing', type: 'line', source: SRC.flyover, filter: slope, layout: round, paint: { 'line-color': p.routeCasing, 'line-opacity': 0.9, 'line-width': zoomInterp([[8, 7], [17, 15]]) } },
+    { id: 'fly-slope-line', type: 'line', source: SRC.flyover, filter: slope, layout: round, paint: { 'line-color': expr(['get', 'color']), 'line-width': zoomInterp([[8, 4.5], [17, 11]]) } },
+  ];
+}
+
+// Survol 3D : pancartes des localités traversées, pourcentages des tronçons raides et flèches des directions.
+function flyoverSymbols(): LayerSpecification[] {
+  const kind = (k: string) => filter(['==', ['get', 'k'], k]);
+  return [
+    {
+      id: 'fly-turns',
+      type: 'symbol',
+      source: SRC.flyover,
+      filter: kind('turn'),
+      minzoom: 12,
+      layout: { 'icon-image': expr(['get', 'icon']), 'icon-size': 0.65, 'icon-padding': 6, 'icon-allow-overlap': false, 'symbol-sort-key': expr(['get', 'sort']) },
+    },
+    {
+      id: 'fly-slope-labels',
+      type: 'symbol',
+      source: SRC.flyover,
+      filter: kind('slopeLabel'),
+      minzoom: 11,
+      layout: { 'text-field': expr(['get', 'text']), 'text-font': FONT_BOLD, 'text-size': 12, 'text-padding': 4, 'text-allow-overlap': false },
+      paint: { 'text-color': expr(['get', 'ink']), 'text-halo-color': expr(['get', 'color']), 'text-halo-width': 3.2 },
+    },
+    { id: 'fly-sign-dot', type: 'circle', source: SRC.flyover, filter: kind('sign'), paint: { 'circle-radius': 4.5, 'circle-color': '#ffffff', 'circle-stroke-color': '#111827', 'circle-stroke-width': 2.5 } },
+    {
+      id: 'fly-signs',
+      type: 'symbol',
+      source: SRC.flyover,
+      filter: kind('sign'),
+      layout: {
+        'icon-image': 'fly-sign',
+        'icon-text-fit': 'both',
+        'icon-text-fit-padding': [3, 8, 3, 8],
+        'text-field': expr(['get', 'name']),
+        'text-font': FONT_BOLD,
+        'text-size': expr(['match', ['get', 'cls'], 'city', 16, 'town', 15, 'village', 14, 13]),
+        'text-anchor': 'bottom',
+        'text-offset': [0, -1.1],
+        'text-max-width': 10,
+        'text-allow-overlap': false,
+        'icon-allow-overlap': false,
+        'symbol-sort-key': expr(['get', 'sort']),
+      },
+      paint: { 'text-color': '#111827' },
+    },
+  ];
+}
+
 // Traces enregistrées par GPS (violet) et guidage en cours : parcours coloré par type de voie, partie déjà faite par-dessus en gris.
 function trackLayers(p: Palette): LayerSpecification[] {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
@@ -1065,8 +1121,10 @@ export function buildLayers(state: MapState): LayerSpecification[] {
     ...marked(p),
     ...buildings3d(p, state.view3d === true),
     ...routeLayers(p),
+    ...flyoverLine(p),
     ...trackLayers(p),
     ...toolLayers(p),
+    ...flyoverSymbols(),
     ...positionLayers(p),
   ].map((layer) => withDim(layer, state.dim === true));
   return layers.map((layer) => {

@@ -8,6 +8,8 @@ import { analysisOfRoute } from '@/features/analysis/routeAnalysis';
 import { DIFFICULTY_LABEL, KIND_INFO, type Rating, type TraceEvent } from '@/features/analysis/types';
 import { isShown, useDisplayStore } from '@/features/display/displayStore';
 import { startFlyover } from '@/features/flyover/flyoverController';
+import { routeFlyTarget, trackFlyTarget } from '@/features/flyover/flyoverTarget';
+import { useMarksStore } from '@/features/marks/marksStore';
 import { identityOf } from '@/features/identity/identity';
 import { TraceBadge } from '@/features/identity/TraceBadge';
 import { ExportSection } from '@/features/exchange/ExportSection';
@@ -219,12 +221,8 @@ export function TraceDetail({ kind, id, onBack }: Props) {
 
   const fly = () => {
     useDisplayStore.getState().show(kind, id);
-    startFlyover({
-      name: item.name,
-      coords: line,
-      distanceM: stats.distanceM,
-      durationS: route ? stats.durationS * durationCal.factor : track && track.stats.movingS > 0 ? track.stats.movingS : stats.durationS,
-    });
+    const marks = useMarksStore.getState().marks;
+    startFlyover(route ? routeFlyTarget(route, marks, durationCal.factor) : trackFlyTarget(track!, marks));
   };
   return (
     <div className="space-y-5">

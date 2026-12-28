@@ -73,6 +73,7 @@ const LivePanel = lazy(() => import('@/features/live/LivePanel'));
 const HelpPanel = lazy(() => import('@/features/help/HelpPanel'));
 const FeedbackPanel = lazy(() => import('@/features/feedback/FeedbackPanel'));
 const FlyoverBar = lazy(() => import('@/features/flyover/FlyoverBar').then((m) => ({ default: m.FlyoverBar })));
+const FlyoverHud = lazy(() => import('@/features/flyover/FlyoverHud').then((m) => ({ default: m.FlyoverHud })));
 const MarkCard = lazy(() => import('@/features/marks/MarkCard').then((m) => ({ default: m.MarkCard })));
 const PickedPointCard = lazy(() => import('@/features/coords/PickedPointCard').then((m) => ({ default: m.PickedPointCard })));
 const MeasureCard = lazy(() => import('@/features/measure/MeasureCard').then((m) => ({ default: m.MeasureCard })));
@@ -255,6 +256,7 @@ export default function App() {
         )}
         <NavBanner />
         <LiveBanner />
+        <Suspense fallback={null}>{flying && <FlyoverHud />}</Suspense>
         <Suspense fallback={null}>{tripRunning && <TripRunCard />}</Suspense>
         {!sheetOpen && !panel && <WelcomeCard />}
         <Suspense fallback={null}>{placingPoi && <PoiPlacementBanner />}</Suspense>

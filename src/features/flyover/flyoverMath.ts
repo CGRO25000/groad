@@ -17,16 +17,23 @@ const FALLBACK_REAL_MS = 11;
 const SIMPLIFY_M = 3;
 
 export interface FlyPath {
+  // Tracé complet : ses distances sont celles de la navigation, donc de tous les jalons.
   coords: LngLat[];
   cum: number[];
   totalM: number;
+  // Version allégée, avec les distances du tracé complet : la partie déjà survolée est redessinée souvent.
+  trail: { coords: LngLat[]; cum: number[] };
 }
 
-// Tracé allégé : la caméra n'a pas besoin du détail du relevé et la trace parcourue est redessinée souvent.
-export function flyPath(coords: LngLat[]): FlyPath {
-  const kept = simplifyIndexes(coords, SIMPLIFY_M).map((i) => coords[i]);
-  const cum = cumulative(kept);
-  return { coords: kept, cum, totalM: cum[cum.length - 1] ?? 0 };
+// Tracé de survol d'un tracé de navigation (coordonnées et distances cumulées).
+export function flyPath(coords: LngLat[], cum: number[] = cumulative(coords)): FlyPath {
+  const kept = simplifyIndexes(coords, SIMPLIFY_M);
+  return {
+    coords,
+    cum,
+    totalM: cum[cum.length - 1] ?? 0,
+    trail: { coords: kept.map((i) => coords[i]), cum: kept.map((i) => cum[i]) },
+  };
 }
 
 // Vitesse moyenne du parcours en m/s ; une vitesse plausible à défaut de durée connue.
@@ -75,7 +82,7 @@ export function cameraAim(path: FlyPath, distanceM: number, zoom: number): { cen
 
 // Partie du tracé déjà parcourue, jusqu'à la position exacte.
 export function trailTo(path: FlyPath, distanceM: number): LngLat[] {
-  const { cum, coords } = path;
+  const { cum, coords } = path.trail;
   let lo = 0;
   let hi = cum.length - 1;
   while (lo < hi) {

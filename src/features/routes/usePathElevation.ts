@@ -14,7 +14,7 @@ export type PathElevation =
   | { status: 'unavailable' }
   | { status: 'ready'; series: Series; ascentM: number; descentM: number };
 
-interface Fetched {
+export interface Fetched {
   key: string;
   stepM: number;
   // null : altitudes indisponibles.
@@ -35,6 +35,23 @@ export function pathKey(coords: LngLat[]): string {
   return `${coords.length}|${at(0)}|${at(coords.length >> 1)}|${at(coords.length - 1)}`;
 }
 
+// Altitudes d'un tracé lues dans les tuiles de relief, ou gardées de la dernière lecture ; ele vaut null quand elles sont indisponibles. Rejette si `signal` est annulé.
+export async function loadElevations(coords: LngLat[], signal?: AbortSignal): Promise<Fetched> {
+  const key = pathKey(coords);
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const stepM = chooseStepM(pathLengthM(coords));
+  try {
+    const ele = await fetchElevations(densify(coords, stepM).coords, signal);
+    const entry = { key, stepM, ele };
+    remember(entry);
+    return entry;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { key, stepM, ele: null };
+  }
+}
+
 // Profil d'altitude d'un tracé : celui déjà relevé (`known`) s'il y en a un, sinon lu dans les tuiles d'altitude.
 export function usePathElevation(coords: LngLat[], known?: KnownProfile | null): PathElevation {
   const key = useMemo(() => pathKey(coords), [coords]);
@@ -48,16 +65,9 @@ export function usePathElevation(coords: LngLat[], known?: KnownProfile | null):
       return;
     }
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      const stepM = chooseStepM(pathLengthM(coords));
-      try {
-        const ele = await fetchElevations(densify(coords, stepM).coords, controller.signal);
-        const entry = { key, stepM, ele };
-        remember(entry);
-        setFetched(entry);
-      } catch {
-        if (!controller.signal.aborted) setFetched({ key, stepM, ele: null });
-      }
+    const timer = setTimeout(() => {
+      // Ne rejette que si la lecture est annulée.
+      loadElevations(coords, controller.signal).then(setFetched, () => {});
     }, FETCH_DELAY_MS);
     return () => {
       clearTimeout(timer);

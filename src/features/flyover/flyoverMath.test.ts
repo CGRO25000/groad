@@ -41,11 +41,14 @@ describe('zoom du survol', () => {
 });
 
 describe('tracé du survol', () => {
-  it('allège un tracé sans changer sa longueur ni ses extrémités', () => {
+  it('garde le tracé complet pour les distances et allège celui que l’on redessine', () => {
     const path = flyPath(line);
-    expect(path.coords).toHaveLength(2);
-    expect(path.coords[0]).toEqual(line[0]);
-    expect(path.coords.at(-1)).toEqual(line.at(-1));
+    expect(path.coords).toHaveLength(line.length);
+    expect(path.cum).toHaveLength(line.length);
+    expect(path.trail.coords).toHaveLength(2);
+    expect(path.trail.coords[0]).toEqual(line[0]);
+    expect(path.trail.coords.at(-1)).toEqual(line.at(-1));
+    expect(path.trail.cum.at(-1)).toBeCloseTo(path.totalM, 5);
     expect(path.totalM).toBeCloseTo(haversineM(line[0], line.at(-1)!), 0);
   });
 

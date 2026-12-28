@@ -237,3 +237,74 @@ export async function buildAutoTrip(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Créer les 2 étapes' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du voyage' }).locator(':scope > li')).toHaveCount(2);
 }
+
+const varint = (value: number): number[] => {
+  const out: number[] = [];
+  let v = value;
+  while (v >= 0x80) {
+    out.push((v & 0x7f) | 0x80);
+    v = Math.floor(v / 128);
+  }
+  out.push(v);
+  return out;
+};
+const zigzag = (n: number): number => (n << 1) ^ (n >> 31);
+// Champ protobuf à contenu de longueur donnée.
+const lengthDelimited = (field: number, bytes: number[]): number[] => [...varint((field << 3) | 2), ...varint(bytes.length), ...bytes];
+const text = (value: string): number[] => [...Buffer.from(value, 'utf8')];
+
+export interface MockPlace {
+  name: string;
+  cls: 'city' | 'town' | 'village' | 'hamlet' | 'suburb';
+  lng: number;
+  lat: number;
+}
+
+// Tuile vectorielle (format MVT) à la couche « place » : les lieux donnés qui tombent dans la tuile z/x/y, écrits indépendamment de l'application.
+export function placeTile(z: number, x: number, y: number, places: MockPlace[]): Buffer {
+  const n = 2 ** z;
+  const features: number[] = [];
+  const values: number[] = [];
+  let valueIndex = 0;
+  for (const place of places) {
+    const worldX = ((place.lng + 180) / 360) * n;
+    const rad = (place.lat * Math.PI) / 180;
+    const worldY = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n;
+    const px = Math.round((worldX - x) * 4096);
+    const py = Math.round((worldY - y) * 4096);
+    if (px < 0 || px >= 4096 || py < 0 || py >= 4096) continue;
+    const tags = [0, valueIndex, 1, valueIndex + 1];
+    valueIndex += 2;
+    values.push(...lengthDelimited(4, lengthDelimited(1, text(place.cls))), ...lengthDelimited(4, lengthDelimited(1, text(place.name))));
+    const geometry = [9, zigzag(px), zigzag(py)];
+    features.push(
+      ...lengthDelimited(2, [
+        ...lengthDelimited(2, tags.flatMap((t) => varint(t))),
+        ...varint((3 << 3) | 0),
+        1,
+        ...lengthDelimited(4, geometry.flatMap((g) => varint(g))),
+      ]),
+    );
+  }
+  const layer = [
+    ...lengthDelimited(1, text('place')),
+    ...features,
+    ...lengthDelimited(3, text('class')),
+    ...lengthDelimited(3, text('name')),
+    ...values,
+    ...varint((5 << 3) | 0),
+    ...varint(4096),
+    ...varint((15 << 3) | 0),
+    2,
+  ];
+  return Buffer.from(lengthDelimited(3, layer));
+}
+
+// Le service de cartes ne connaît que ces lieux : les noms de localités du survol viennent de là, sans Internet.
+export async function mockPlaces(page: Page, places: MockPlace[]): Promise<void> {
+  await page.route('https://tiles.openfreemap.org/planet', (route) => route.fulfill({ json: { tiles: ['https://tiles.openfreemap.org/planet/v1/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 } }));
+  await page.route('https://tiles.openfreemap.org/planet/v1/**', (route) => {
+    const [z, x, y] = new URL(route.request().url()).pathname.replace(/\.pbf$/, '').split('/').slice(-3).map(Number);
+    return route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: placeTile(z, x, y, places) });
+  });
+}
