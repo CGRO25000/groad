@@ -36,7 +36,7 @@ function Metric({ label, value, unit }: { label: string; value: string; unit?: s
         {value}
         {unit && <span className="ml-0.5 text-xs font-medium text-muted">{unit}</span>}
       </div>
-      <div className="text-[10px] tracking-wide text-muted uppercase">{label}</div>
+      <div className="text-[11px] tracking-wide text-muted uppercase">{label}</div>
     </div>
   );
 }
@@ -350,7 +350,7 @@ export default function NavigationPanel() {
                   {new Date(now + etaS * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
-              <div className="text-[10px] tracking-wide text-muted uppercase">Restant · arrivée</div>
+              <div className="text-[11px] tracking-wide text-muted uppercase">Restant · arrivée</div>
             </div>
             {voiceAvailable && (
               <button

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Info, Palette, Play, Trash2, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Eye, EyeOff, Palette, Play, Trash2, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { IdentityPicker, TraceBadge } from '@/features/identity/TraceBadge';
 import type { Identity } from '@/features/identity/identity';
@@ -86,11 +86,11 @@ export function Item({ name, identity, meta, tags, rating, shown, onOpen, onTogg
           {tags && <span className="mt-1 flex flex-wrap gap-1">{tags}</span>}
         </span>
         {rating}
+        <ChevronRight className="mt-1 size-5 shrink-0 text-muted" aria-hidden="true" />
       </button>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <NavigateButton onClick={onNavigate} />
         <Action label={shown ? 'Masquer de la carte' : 'Afficher seul sur la carte'} icon={shown ? Eye : EyeOff} pressed={shown} onClick={onToggle} />
-        <Action label="Détails et statistiques" icon={Info} onClick={onOpen} />
         {extra}
         <Action label="Couleur et symbole" icon={Palette} pressed={picking} onClick={() => setPicking((v) => !v)} />
         <Action label="Supprimer" icon={Trash2} onClick={remove} />

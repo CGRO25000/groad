@@ -25,7 +25,12 @@ function connect(from: LngLat, coords: LngLat[], to: LngLat): LngLat[] {
   return out;
 }
 
-export const shortName = (label: string): string => label.split(',')[0].trim() || label;
+// Nom court d'une destination : le lieu avant la première virgule ; des coordonnées gardent leurs deux nombres (« 47.1368, 7.2476 »).
+export function shortName(label: string): string {
+  const coords = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/.exec(label);
+  if (coords) return `${coords[1]}, ${coords[2]}`;
+  return label.split(',')[0].trim() || label;
+}
 
 // Parcours d'un seul tronçon, de la position actuelle à la destination.
 export function buildQuickRoute({ from, to, label, activity, terrain, leg, now }: Input): Route {

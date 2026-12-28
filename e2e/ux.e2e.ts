@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { importRoutes, importSampleTrack, openRoutes, TRIP_STAGES } from './support';
 
 const seedSettings = (state: object) => localStorage.setItem('offroad:settings', JSON.stringify({ state, version: 2 }));
@@ -16,9 +16,10 @@ const denyGps = () => {
 test('la recherche de destination demande le nouvel accord et utilise le secours si Photon échoue', async ({ page }) => {
   await page.addInitScript(seedSettings, { geocodingConsent: true });
   await page.route('https://photon.komoot.io/**', (route) => route.abort());
+  await page.route('https://nominatim.openstreetmap.org/**', (route) => route.abort());
   let fallbackRequests = 0;
   await page.route('https://geocoding-api.open-meteo.com/**', (route) => {
-    fallbackRequests++;
+    if (new URL(route.request().url()).searchParams.get('name') === 'Chaudefontaine') fallbackRequests++;
     return route.fulfill({ json: { results: [{ id: 1, name: 'Chaudefontaine', latitude: 47.34, longitude: 6.16, admin2: 'Doubs', country: 'France' }] } });
   });
   await page.goto('/');
@@ -41,9 +42,10 @@ test('un ancien assistant ne réautorise pas le nouveau service dans la créatio
     localStorage.setItem('groad:accounts', JSON.stringify(profiles));
   });
   await page.route('https://photon.komoot.io/**', (route) => route.abort());
+  await page.route('https://nominatim.openstreetmap.org/**', (route) => route.abort());
   let fallbackRequests = 0;
   await page.route('https://geocoding-api.open-meteo.com/**', (route) => {
-    fallbackRequests++;
+    if (new URL(route.request().url()).searchParams.get('name') === 'Chaudefontaine') fallbackRequests++;
     return route.fulfill({ json: { results: [{ id: 1, name: 'Chaudefontaine', latitude: 47.34, longitude: 6.16, admin2: 'Doubs', country: 'France' }] } });
   });
   await page.goto('/');
@@ -54,6 +56,100 @@ test('un ancien assistant ne réautorise pas le nouveau service dans la créatio
   await page.getByRole('button', { name: "Autoriser la recherche d'adresse" }).click();
   await expect(page.getByRole('option', { name: /Chaudefontaine.*Doubs/ })).toBeVisible();
   expect(fallbackRequests).toBe(1);
+});
+
+test("une adresse exacte se demande d'un geste et passe par le service d'adresses exactes", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('offroad:settings', JSON.stringify({ state: { geocodingConsent: true }, version: 4 })));
+  await page.route('https://photon.komoot.io/**', (route) =>
+    route.fulfill({ json: { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [7.2476, 47.1368] }, properties: { street: 'Rue du Midi', city: 'Bienne', country: 'Suisse' } }] } }),
+  );
+  let exactQuery = '';
+  await page.route('https://nominatim.openstreetmap.org/**', (route) => {
+    exactQuery = new URL(route.request().url()).searchParams.get('q') ?? '';
+    return route.fulfill({ json: [{ place_id: 1, lat: '47.1401', lon: '7.2478', address: { house_number: '12', road: 'Rue du Midi', postcode: '2502', city: 'Bienne', country: 'Suisse' } }] });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Naviguer vers une destination' }).click();
+  await page.getByRole('combobox', { name: 'Destination' }).fill('12 rue du Midi Bienne');
+  await expect(page.getByRole('option', { name: /Rue du Midi/ })).toBeVisible();
+  expect(exactQuery).toBe('');
+  await page.getByRole('button', { name: /Chercher l'adresse exacte/ }).click();
+  await expect(page.getByRole('option', { name: /12 Rue du Midi/ })).toBeVisible();
+  expect(exactQuery).toBe('12 rue du Midi Bienne');
+});
+
+test('une faute de frappe propose les noms proches avec une remarque', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('offroad:settings', JSON.stringify({ state: { geocodingConsent: true }, version: 4 })));
+  const asked: string[] = [];
+  await page.route('https://photon.komoot.io/**', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+    asked.push(q);
+    const bienne = { type: 'Feature', geometry: { type: 'Point', coordinates: [7.2476, 47.1368] }, properties: { name: 'Bienne', type: 'city', country: 'Suisse' } };
+    return route.fulfill({ json: { features: q === 'Bien' ? [bienne] : [] } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Naviguer vers une destination' }).click();
+  const input = page.getByRole('combobox', { name: 'Destination' });
+  await input.fill('Biene');
+  await expect(page.getByRole('option', { name: /Bienne/ })).toBeVisible();
+  await expect(page.getByText('Pas de nom identique à « Biene » : noms proches.')).toBeVisible();
+  expect(asked).toEqual(expect.arrayContaining(['Biene', 'Bien']));
+  await page.getByRole('option', { name: /Bienne/ }).click();
+  await expect(input).toHaveValue(/Bienne/);
+});
+
+test('sans aucun nom approchant, la recherche invite à vérifier l’orthographe', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('offroad:settings', JSON.stringify({ state: { geocodingConsent: true }, version: 4 })));
+  await page.route('https://photon.komoot.io/**', (route) => route.fulfill({ json: { features: [] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Naviguer vers une destination' }).click();
+  await page.getByRole('combobox', { name: 'Destination' }).fill('Zzqxwv');
+  await expect(page.getByText(/Aucun résultat, même approchant/)).toBeVisible();
+});
+
+test.describe('point choisi sur la carte', () => {
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 47.23, longitude: 6.02 } });
+
+  // Les touchers donnés avant la fin du chargement de la carte sont perdus : on retouche jusqu'à ce que le point apparaisse.
+  const pickPoint = async (page: Page, x: number, y: number) => {
+    const card = page.getByRole('region', { name: 'Point choisi' });
+    await expect(async () => {
+      await page.locator('canvas.maplibregl-canvas').click({ position: { x, y } });
+      await expect(card).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 20_000 });
+    return card;
+  };
+
+  test('un toucher sur la carte propose « Y aller » avant d’ouvrir Naviguer', async ({ page }) => {
+    await page.goto('/');
+    const card = await pickPoint(page, 200, 300);
+    await expect(page.getByRole('region', { name: 'Naviguer' })).toHaveCount(0);
+    await card.getByRole('button', { name: 'Y aller' }).click();
+    await expect(page.getByRole('region', { name: 'Naviguer' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Destination' })).toHaveValue('Point sur la carte');
+    await expect(card).toHaveCount(0);
+  });
+
+  test('un autre toucher déplace le point, la croix le retire', async ({ page }) => {
+    await page.goto('/');
+    const card = await pickPoint(page, 200, 300);
+    const coordinates = card.locator('p');
+    const first = await coordinates.textContent();
+    await page.locator('canvas.maplibregl-canvas').click({ position: { x: 260, y: 380 } });
+    await expect(coordinates).not.toHaveText(first!);
+    await card.getByRole('button', { name: 'Fermer le point choisi' }).click();
+    await expect(card).toHaveCount(0);
+  });
+
+  test('un toucher n’en choisit pas pendant la recherche d’itinéraire', async ({ page }) => {
+    await page.goto('/');
+    const card = await pickPoint(page, 200, 300);
+    await card.getByRole('button', { name: 'Fermer le point choisi' }).click();
+    await page.getByRole('button', { name: 'Naviguer vers une destination' }).click();
+    await page.locator('canvas.maplibregl-canvas').click({ position: { x: 200, y: 200 } });
+    await page.waitForTimeout(600);
+    await expect(card).toHaveCount(0);
+  });
 });
 
 test.describe('recherche et carte sur téléphone', () => {
@@ -164,6 +260,48 @@ test.describe('recherche et carte sur téléphone', () => {
     await session.detach();
   });
 
+  test('la feuille se glisse tout en haut de la page ou tout en bas', async ({ page }) => {
+    const sheet = page.getByRole('region', { name: 'Naviguer' });
+    const reduce = page.getByRole('button', { name: 'Réduire la recherche pour voir la carte' });
+    const expand = page.getByRole('button', { name: 'Agrandir la recherche' });
+    const viewport = page.viewportSize()!;
+    const session = await page.context().newCDPSession(page);
+    const drag = async (handle: typeof reduce, dy: number) => {
+      const b = (await handle.boundingBox())!;
+      const x = b.x + b.width / 2;
+      const y = b.y + b.height / 2;
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 8; i++) {
+        await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * i) / 8 }] });
+        await page.waitForTimeout(20);
+      }
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const normalHeight = (await sheet.boundingBox())!.height;
+
+    await drag(reduce, -viewport.height * 0.6);
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeLessThan(40);
+    expect((await sheet.boundingBox())!.height).toBeGreaterThan(viewport.height - 60);
+    await expect(page.getByRole('combobox', { name: 'Destination' })).toBeVisible();
+
+    await drag(reduce, viewport.height * 0.7);
+    await expect.poll(async () => (await sheet.boundingBox())!.height).toBeLessThan(70);
+    await expect(expand).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Destination' })).toBeHidden();
+    await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.round(b.y + b.height); }).toBe(viewport.height);
+
+    await expand.tap();
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.height)).toBe(Math.round(normalHeight));
+    await expect(page.getByRole('combobox', { name: 'Destination' })).toBeVisible();
+
+    await reduce.focus();
+    await page.keyboard.press('Home');
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeLessThan(40);
+    await page.keyboard.press('End');
+    await expect.poll(async () => (await sheet.boundingBox())!.height).toBeLessThan(70);
+    await session.detach();
+  });
+
   test('les données GPS restent accessibles sans masquer la carte', async ({ page }) => {
     const gps = page.getByRole('region', { name: 'Données GPS' });
     const expand = gps.getByRole('button', { name: 'Afficher les données GPS' });
@@ -212,6 +350,7 @@ test.describe('carte épurée sur téléphone', () => {
     await expect(menu).toHaveCount(0);
     await openRoutes(page);
     await page.getByRole('button', { name: 'Masquer de la carte' }).click();
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Données GPS' })).toBeVisible();
   });
 

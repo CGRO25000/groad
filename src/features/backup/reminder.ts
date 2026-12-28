@@ -1,6 +1,10 @@
 import { useToastStore } from '@/components/toastStore';
 import { storageKey } from '@/features/account/namespace';
 import { useUiStore } from '@/app/uiStore';
+import { useNavStore } from '@/features/navigation/navStore';
+import { useQuickNavStore } from '@/features/quicknav/quickNavStore';
+import { useRecorderStore } from '@/features/recording/recorderStore';
+import { useEditorStore } from '@/features/routes/editorStore';
 import { lastBackupAt } from './lastBackup';
 
 const DAY_MS = 86_400_000;
@@ -41,12 +45,21 @@ function writeSnooze(until: number): void {
 }
 
 // Une fois l'application installée dans ses habitudes (quelques secondes après le lancement), rappelle de sauvegarder.
+// Jamais en pleine navigation, enregistrement ou création de parcours : le rappel attend la fin.
 export function startBackupReminder(): () => void {
-  const timer = setTimeout(() => {
+  const attempt = () => {
+    if (busy()) {
+      timer = setTimeout(attempt, 60_000);
+      return;
+    }
     void remind();
-  }, 15_000);
+  };
+  let timer = setTimeout(attempt, 15_000);
   return () => clearTimeout(timer);
 }
+
+const busy = (): boolean =>
+  useNavStore.getState().status !== 'idle' || useRecorderStore.getState().status !== 'idle' || useEditorStore.getState().active || useQuickNavStore.getState().active;
 
 async function remind(): Promise<void> {
   const now = Date.now();

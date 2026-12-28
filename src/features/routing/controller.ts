@@ -1,11 +1,11 @@
 import { useEditorStore } from '@/features/routes/editorStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
-import { fetchLeg, RoutingError } from './brouter';
-import { profileSpec } from './profiles';
+import { fetchLeg, RoutingError, warmProfile } from './brouter';
+import { profileKey, profileSpec } from './profiles';
 import type { PathSegment } from './types';
 
-const MAX_PARALLEL = 3;
-const DEBOUNCE_MS = 350;
+const MAX_PARALLEL = 4;
+const DEBOUNCE_MS = 200;
 
 // Calcule en continu les tronçons manquants du tracé tant que l'éditeur est ouvert.
 // Un tronçon obsolète (point déplacé, véhicule changé) voit sa requête annulée ; les autres continuent.
@@ -13,6 +13,7 @@ export function startRoutingController(): () => void {
   const editor = useEditorStore;
   const inflight = new Map<string, AbortController>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let warmed: string | null = null;
 
   const run = (segment: PathSegment) => {
     const { activity, terrain, difficulty, setLeg, setRoutingError } = editor.getState();
@@ -56,6 +57,14 @@ export function startRoutingController(): () => void {
 
   const schedule = () => {
     clearTimeout(timer);
+    const { active, activity, terrain, difficulty } = editor.getState();
+    const settings = useSettingsStore.getState();
+    // Le profil du véhicule est envoyé sans attendre la fin de la saisie (une fois par réglage, pas à chaque point déplacé).
+    const warmKey = active && settings.routingConsent ? `${settings.routerUrl}|${profileKey(activity, terrain, difficulty)}` : null;
+    if (warmKey !== null && warmKey !== warmed) {
+      warmed = warmKey;
+      warmProfile(profileSpec(activity, terrain, difficulty), settings.routerUrl);
+    }
     timer = setTimeout(flush, DEBOUNCE_MS);
   };
 

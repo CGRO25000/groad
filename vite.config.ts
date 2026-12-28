@@ -10,7 +10,7 @@ import { defineConfig } from 'vitest/config';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
-// La page de test « affichage téléphone » (public/phone.html) reste hors de la version publiée ; GROAD_PHONE=1 la garde pour les essais.
+// Le simulateur téléphone (public/phone.html) et ses services simulés (public/demo-services.js) restent hors de la version publiée ; GROAD_PHONE=1 les garde pour les essais.
 function withoutPhoneTestPage(): Plugin {
   let config: ResolvedConfig;
   return {
@@ -20,7 +20,9 @@ function withoutPhoneTestPage(): Plugin {
       config = resolved;
     },
     closeBundle() {
-      if (!process.env.GROAD_PHONE) rmSync(resolve(config.root, config.build.outDir, 'phone.html'), { force: true });
+      if (!process.env.GROAD_PHONE) {
+        for (const file of ['phone.html', 'demo-services.js']) rmSync(resolve(config.root, config.build.outDir, file), { force: true });
+      }
     },
   };
 }
@@ -91,7 +93,7 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest}'],
           // La page de test « affichage téléphone » et la page de suivi en direct (autonome, ouverte par des personnes qui n'ont pas l'application) ne sont ni mises hors ligne ni remplacées par l'application.
-          globIgnores: ['phone.html', 'live.html'],
+          globIgnores: ['phone.html', 'demo-services.js', 'live.html'],
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/^\/phone\.html/, /^\/live\.html/, /^\/api\//],
           cleanupOutdatedCaches: true,

@@ -77,7 +77,7 @@ export function TiltCard() {
   const note = status === 'denied' ? "Accès aux capteurs refusé : autorisez-le dans les réglages du navigateur, puis rouvrez l'inclinomètre." : status === 'unsupported' ? "Cet appareil ou ce navigateur n'a pas de capteur d'orientation." : status === 'asking' ? 'Autorisez l’accès aux capteurs de mouvement…' : null;
 
   return (
-    <section aria-label="Inclinomètre et boussole" className="pointer-events-auto w-full space-y-3 rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line backdrop-blur-md">
+    <section aria-label="Inclinomètre et boussole" className="pointer-events-auto w-full space-y-3 rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line">
       <div className="flex items-center gap-2">
         <Gauge className="size-5 shrink-0 text-accent" aria-hidden="true" />
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">Inclinomètre</h2>
@@ -95,13 +95,13 @@ export function TiltCard() {
           <div className={LEVEL_CLASS[pitchLevel]}>
             <Vehicle rotate={pitch === null ? 0 : -pitch} side />
             <div className="text-2xl leading-7 font-semibold tabular-nums">{pitch === null ? '—' : signed(pitch)}</div>
-            <div className="text-[10px] tracking-wide text-muted uppercase">Pente {pitch !== null && `· ${Math.round(gradePercent(pitch))} %`}</div>
+            <div className="text-[11px] tracking-wide text-muted uppercase">Pente {pitch !== null && `· ${Math.round(gradePercent(pitch))} %`}</div>
             {pitchLevel !== 'ok' && <div className="text-xs font-semibold">{LEVEL_NOTE[pitchLevel]}</div>}
           </div>
           <div className={LEVEL_CLASS[rollLevel]}>
             <Vehicle rotate={roll ?? 0} side={false} />
             <div className="text-2xl leading-7 font-semibold tabular-nums">{roll === null ? '—' : `${Math.abs(Math.round(roll))}° ${Math.abs(roll) < 1 ? '' : roll > 0 ? 'droite' : 'gauche'}`}</div>
-            <div className="text-[10px] tracking-wide text-muted uppercase">Dévers</div>
+            <div className="text-[11px] tracking-wide text-muted uppercase">Dévers</div>
             {rollLevel !== 'ok' && <div className="text-xs font-semibold">{LEVEL_NOTE[rollLevel]}</div>}
           </div>
         </div>
@@ -111,7 +111,7 @@ export function TiltCard() {
         <Rose heading={heading} />
         <div className="min-w-0">
           <div className="text-2xl leading-7 font-semibold tabular-nums">{heading === null ? '—' : `${Math.round(heading)}° ${cardinal(heading)}`}</div>
-          <div className="text-[10px] tracking-wide text-muted uppercase">Cap du véhicule</div>
+          <div className="text-[11px] tracking-wide text-muted uppercase">Cap du véhicule</div>
           {heading === null && status === 'live' && <p className="text-xs text-muted">Boussole indisponible sur cet appareil.</p>}
         </div>
       </div>

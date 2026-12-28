@@ -18,7 +18,13 @@ export function Panel({ title, children, peek = false }: Props) {
   const [tall, setTall] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   useSheetHeight(sheetRef);
+
+  // Un autre écran du même panneau (liste puis détail) s'ouvre en haut, pas là où la liste avait été défilée.
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [title]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -67,7 +73,7 @@ export function Panel({ title, children, peek = false }: Props) {
           <X className="size-5" />
         </button>
       </header>
-      <div className={`space-y-6 overflow-y-auto overscroll-contain px-5 pt-2 pb-[calc(var(--safe-bottom)+1.25rem)] ${collapsed ? 'max-md:hidden' : ''}`}>
+      <div ref={bodyRef} className={`space-y-6 overflow-y-auto overscroll-contain px-5 pt-2 pb-[calc(var(--safe-bottom)+1.25rem)] ${collapsed ? 'max-md:hidden' : ''}`}>
         {children}
       </div>
       {collapsed && <div aria-hidden="true" className="h-[calc(var(--safe-bottom)+0.5rem)] md:hidden" />}

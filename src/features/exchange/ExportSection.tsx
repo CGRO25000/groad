@@ -68,15 +68,19 @@ export function ImportButton() {
     };
   }, []);
   return (
-    <div className="space-y-2">
-      <button type="button" onClick={() => ref.current?.click()} className={`${BUTTON} w-full`}>
-        <FileUp className="size-4" aria-hidden="true" />
-        Importer un fichier (GPX, KML, Groad)
+    <div className="flex gap-2">
+      <button type="button" onClick={() => ref.current?.click()} className={`${BUTTON} min-w-0 flex-1`}>
+        <FileUp className="size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0">
+          Importer un fichier<span className="max-md:sr-only"> (GPX, KML, Groad)</span>
+        </span>
       </button>
       {canScan && (
-        <button type="button" onClick={() => useScanStore.getState().show()} className={`${BUTTON} w-full`}>
-          <ScanLine className="size-4" aria-hidden="true" />
-          Scanner le QR code d'un parcours
+        <button type="button" onClick={() => useScanStore.getState().show()} className={`${BUTTON} min-w-0 flex-1`}>
+          <ScanLine className="size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">
+            Scanner le QR code<span className="max-md:sr-only"> d'un parcours</span>
+          </span>
         </button>
       )}
       <input

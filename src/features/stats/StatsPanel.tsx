@@ -22,7 +22,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <div className="truncate text-lg leading-6 font-semibold tabular-nums">{value}</div>
-      <div className="text-[10px] tracking-wide text-muted uppercase">{label}</div>
+      <div className="text-[11px] tracking-wide text-muted uppercase">{label}</div>
     </div>
   );
 }

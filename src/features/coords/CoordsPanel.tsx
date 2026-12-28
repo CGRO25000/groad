@@ -1,6 +1,5 @@
 import { Copy, Crosshair, MapPinPlus, Navigation, Search, Share2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useUiStore } from '@/app/uiStore';
 import { Panel, PanelSection } from '@/components/Panel';
 import { useToastStore } from '@/components/toastStore';
 import { useGpsStore } from '@/features/gps/gpsStore';
@@ -8,8 +7,7 @@ import { startGps } from '@/features/gps/gpsService';
 import { fitPoints } from '@/features/map/camera';
 import { useViewStore } from '@/features/map/viewStore';
 import { placeMark } from '@/features/marks/quickMark';
-import { openQuickNav } from '@/features/quicknav/quickNav';
-import { useQuickNavStore } from '@/features/quicknav/quickNavStore';
+import { navigateToPoint } from '@/features/quicknav/quickNav';
 import { formatElevation } from '@/lib/format';
 import type { LngLat } from '@/lib/geo';
 import { useCoordsStore } from './coordsStore';
@@ -70,10 +68,7 @@ export default function CoordsPanel() {
     fitPoints([found.lngLat], 'left');
   };
   const goThere = () => {
-    if (!found) return;
-    useUiStore.getState().closePanel();
-    openQuickNav();
-    useQuickNavStore.getState().setDestination({ lngLat: found.lngLat, label: formatDecimal(found.lngLat) });
+    if (found) navigateToPoint(found.lngLat, formatDecimal(found.lngLat));
   };
 
   return (

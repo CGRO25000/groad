@@ -1,6 +1,6 @@
 import { assessNode, assessWay, classifyWayTags, parseTagString } from '@/features/analysis/osmTags';
 import { mergeRuns, type Run } from '@/features/analysis/events';
-import { onlineFetch } from '@/features/offline/offlineMode';
+import { isOffline, onlineFetch } from '@/features/offline/offlineMode';
 import type { Activity } from '@/features/routes/types';
 import { cumulativeM, type LngLat } from '@/lib/geo';
 import type { ProfileSpec } from './profiles';
@@ -102,19 +102,66 @@ function toRoutingError(status: number, body: string): RoutingError {
 }
 
 const NETWORK_MESSAGE = "Serveur d'itinéraire injoignable : le calcul automatique demande une connexion Internet.";
+const TIMEOUT_MESSAGE = "Le serveur d'itinéraire met trop de temps à répondre : réessayez dans un instant.";
+
+// Une requête sans réponse au-delà est abandonnée (et rejouée une fois) : un serveur muet ne doit pas bloquer le calcul.
+export const ROUTER_TIMEOUT_MS = 20_000;
+const RETRY_DELAY_MS = 500;
+const RETRY_STATUSES = new Set([429, 502, 503, 504]);
+const CACHE_LIMIT = 80;
+
+interface Reply {
+  ok: boolean;
+  status: number;
+  body: string;
+}
+
+// Envoie la requête et lit sa réponse entière, le tout dans le délai imparti ; un échec réseau ou un dépassement donne une RoutingError « network ».
+async function send(url: string, init: RequestInit, signal: AbortSignal, timeoutMs: number): Promise<Reply> {
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort, { once: true });
+  const timer = setTimeout(abort, timeoutMs);
+  try {
+    const res = await onlineFetch(url, { ...init, signal: controller.signal });
+    return { ok: res.ok, status: res.status, body: await res.text() };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new RoutingError('network', controller.signal.aborted ? TIMEOUT_MESSAGE : NETWORK_MESSAGE);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
+}
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 // Les profils personnalisés sont envoyés une seule fois par session et par serveur.
 const uploads = new Map<string, Promise<string>>();
 
 async function uploadProfile(baseUrl: string, text: string): Promise<string> {
-  let res: Response;
+  const reply = await send(`${baseUrl}/profile`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text }, new AbortController().signal, ROUTER_TIMEOUT_MS);
+  let json: { profileid?: string; error?: string } | null = null;
   try {
-    res = await onlineFetch(`${baseUrl}/profile`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text });
+    json = JSON.parse(reply.body) as { profileid?: string; error?: string } | null;
   } catch {
-    throw new RoutingError('network', NETWORK_MESSAGE);
+    json = null;
   }
-  const json = (await res.json().catch(() => null)) as { profileid?: string; error?: string } | null;
-  if (!res.ok || !json?.profileid || json.error) {
+  if (!reply.ok || !json?.profileid || json.error) {
     throw new RoutingError('server', `Profil de routage refusé par le serveur. ${json?.error ?? ''}`.trim());
   }
   return json.profileid;
@@ -143,6 +190,25 @@ export function isValidRouterUrl(url: string): boolean {
   }
 }
 
+// Envoie à l'avance le profil personnalisé : le premier calcul n'attend plus cet aller-retour. Ne transmet aucune donnée de l'utilisateur.
+export function warmProfile(spec: ProfileSpec, routerUrl: string): void {
+  if ('builtin' in spec || isOffline()) return;
+  profileId(normalizeRouterUrl(routerUrl), spec).catch(() => undefined);
+}
+
+// Itinéraires déjà calculés pendant cette session (annuler, rétablir, revenir à un réglage précédent : réponse immédiate).
+const legCache = new Map<string, RoutedLeg>();
+
+export function clearLegCache(): void {
+  legCache.clear();
+}
+
+export interface FetchLegOptions {
+  timeoutMs?: number;
+  // Nouvelles tentatives après une panne réseau, un dépassement de délai ou un serveur surchargé.
+  retries?: number;
+}
+
 export async function fetchLeg(
   from: LngLat,
   to: LngLat,
@@ -150,28 +216,62 @@ export async function fetchLeg(
   routerUrl: string,
   signal: AbortSignal,
   activity: Activity = '4x4',
+  options: FetchLegOptions = {},
 ): Promise<RoutedLeg> {
   const baseUrl = normalizeRouterUrl(routerUrl);
+  const lonlats = `${round5(from[0])},${round5(from[1])}|${round5(to[0])},${round5(to[1])}`;
+  const cacheKey = `${baseUrl}|${spec.key}|${activity}|${lonlats}`;
+  const cached = legCache.get(cacheKey);
+  if (cached) {
+    legCache.delete(cacheKey);
+    legCache.set(cacheKey, cached);
+    return cached;
+  }
 
-  for (let attempt = 0; ; attempt++) {
-    const id = await profileId(baseUrl, spec);
-    const url = `${baseUrl}?lonlats=${from[0]},${from[1]}|${to[0]},${to[1]}&profile=${encodeURIComponent(id)}&alternativeidx=0&format=geojson&turnInstructionMode=2`;
+  const timeoutMs = options.timeoutMs ?? ROUTER_TIMEOUT_MS;
+  const retries = options.retries ?? 1;
+  let failures = 0;
+  let profileResent = false;
 
-    let res: Response;
+  for (;;) {
+    let reply: Reply;
     try {
-      res = await onlineFetch(url, { signal });
+      const id = await profileId(baseUrl, spec);
+      const url = `${baseUrl}?lonlats=${lonlats}&profile=${encodeURIComponent(id)}&alternativeidx=0&format=geojson&turnInstructionMode=2`;
+      reply = await send(url, {}, signal, timeoutMs);
     } catch (error) {
-      if (signal.aborted) throw error;
-      throw new RoutingError('network', NETWORK_MESSAGE);
+      if (!signal.aborted && error instanceof RoutingError && error.kind === 'network' && failures < retries) {
+        failures++;
+        await pause(RETRY_DELAY_MS, signal);
+        continue;
+      }
+      throw error;
     }
-    if (res.ok) return parseBrouterGeoJson(await res.json(), activity);
 
-    const body = await res.text();
+    if (reply.ok) {
+      let json: unknown;
+      try {
+        json = JSON.parse(reply.body);
+      } catch {
+        throw new RoutingError('server', "Réponse illisible du serveur d'itinéraire.");
+      }
+      const leg = parseBrouterGeoJson(json, activity);
+      legCache.set(cacheKey, leg);
+      if (legCache.size > CACHE_LIMIT) legCache.delete(legCache.keys().next().value as string);
+      return leg;
+    }
+
     // Le serveur a pu oublier le profil envoyé : on le renvoie une fois.
-    if (attempt === 0 && 'custom' in spec && /profile/i.test(body)) {
+    if (!profileResent && 'custom' in spec && /profile/i.test(reply.body)) {
+      profileResent = true;
       uploads.delete(`${baseUrl}|${spec.key}`);
       continue;
     }
-    throw toRoutingError(res.status, body);
+    if (RETRY_STATUSES.has(reply.status) && failures < retries) {
+      failures++;
+      await pause(RETRY_DELAY_MS, signal);
+      continue;
+    }
+    throw toRoutingError(reply.status, reply.body);
   }
 }

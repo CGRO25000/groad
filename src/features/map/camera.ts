@@ -1,3 +1,4 @@
+import { getSheetHeight } from '@/app/useSheetHeight';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { boundsOf } from '@/features/routes/geometry';
 import type { LngLat } from '@/lib/geo';
@@ -13,8 +14,10 @@ export function fitPoints(points: LngLat[], panel: 'left' | 'right' = 'right', m
   map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
 
   const compact = window.innerWidth < 768;
+  // Sur téléphone : au-dessus de la feuille réellement affichée (55 % de l'écran à défaut) et à gauche de la colonne de boutons.
+  const sheet = getSheetHeight();
   const padding = compact
-    ? { top: 90, bottom: Math.round(window.innerHeight * 0.55), left: 40, right: 40 }
+    ? { top: 90, bottom: sheet > 0 ? sheet + 32 : Math.round(window.innerHeight * 0.55), left: 40, right: 88 }
     : { top: 80, bottom: 80, left: panel === 'left' ? 440 : 80, right: panel === 'right' ? 440 : 80 };
 
   if (points.length === 1) {

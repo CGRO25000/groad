@@ -144,6 +144,30 @@ button.touch-none {
   padding-bottom: var(--safe-bottom);
   padding-left: var(--safe-left);
   margin-bottom: max(var(--dock-top), var(--sheet-h));
+  transition: margin-bottom 200ms ease-out;
+}
+
+/* Pendant l'animation d'une feuille du bas, son fond se prolonge sous l'écran : pas de vide entre elle et le bord. */
+section[data-settling]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 100vh;
+  background: var(--c-surface);
+  pointer-events: none;
+}
+/* Feuille du bas glissée tout en haut (plein écran) ou tout en bas (seule la poignée reste) : voir SheetHandle. */
+section[data-snap='full'] {
+  height: calc(100dvh - var(--safe-top) - 0.5rem);
+  max-height: none;
+}
+section[data-snap='min'] {
+  height: calc(2.75rem + var(--safe-bottom));
+  max-height: none;
+}
+section[data-snap='min']:not([data-dragging]) > :not([data-sheet-handle], :has([data-sheet-handle])) {
+  visibility: hidden;
 }
 .maplibregl-ctrl-attrib,
 .maplibregl-ctrl-scale {

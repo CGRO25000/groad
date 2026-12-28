@@ -42,7 +42,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <div className="text-base leading-5 font-semibold tabular-nums break-words">{value}</div>
-      <div className="text-[10px] tracking-wide text-muted uppercase">{label}</div>
+      <div className="text-[11px] tracking-wide text-muted uppercase">{label}</div>
     </div>
   );
 }

@@ -100,15 +100,15 @@ function Card({ snapshot, ageMs, problem, following, onRecenter }: { snapshot: L
       {p && !snapshot.ended && (
         <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-surface-2 p-3 text-sm">
           <div>
-            <dt className="text-[10px] tracking-wide text-muted uppercase">Vitesse</dt>
+            <dt className="text-[11px] tracking-wide text-muted uppercase">Vitesse</dt>
             <dd className="font-semibold tabular-nums">{p.speed === null ? '—' : `${formatSpeedKmh(p.speed)} km/h`}</dd>
           </div>
           <div>
-            <dt className="text-[10px] tracking-wide text-muted uppercase">Cap</dt>
+            <dt className="text-[11px] tracking-wide text-muted uppercase">Cap</dt>
             <dd className="font-semibold tabular-nums">{p.heading === null ? '—' : `${Math.round(p.heading)}° ${cardinal(p.heading)}`}</dd>
           </div>
           <div>
-            <dt className="text-[10px] tracking-wide text-muted uppercase">Précision</dt>
+            <dt className="text-[11px] tracking-wide text-muted uppercase">Précision</dt>
             <dd className="font-semibold tabular-nums">±{Math.round(p.accuracy)} m</dd>
           </div>
         </dl>

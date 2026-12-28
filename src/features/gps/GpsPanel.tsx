@@ -23,9 +23,9 @@ function Metric({ label, value, unit, large }: { label: string; value: string; u
     <div className="min-w-0">
       <div className={`font-semibold tabular-nums break-words ${large ? 'text-2xl leading-7' : 'text-base leading-6'}`}>
         {value}
-        {unit && <span className="ml-0.5 text-[10px] font-medium text-muted">{unit}</span>}
+        {unit && <span className="ml-0.5 text-[11px] font-medium text-muted">{unit}</span>}
       </div>
-      <div className="text-[10px] tracking-wide text-muted uppercase">{label}</div>
+      <div className="text-[11px] tracking-wide text-muted uppercase">{label}</div>
     </div>
   );
 }
@@ -51,14 +51,16 @@ function GpsPanelBody({ status, compactOnMobile }: { status: keyof typeof STATUS
   return (
     <section
       aria-label="Données GPS"
-      className={`pointer-events-auto rounded-3xl bg-surface/92 px-3 shadow-lg ring-1 ring-line backdrop-blur ${compactOnMobile && !expanded ? 'w-auto py-0' : 'w-full pt-2 pb-2.5'}`}
+      className={`pointer-events-auto rounded-3xl bg-surface/95 px-3 shadow-lg ring-1 ring-line ${compactOnMobile && !expanded ? 'w-auto py-0' : 'w-full pt-2 pb-2.5'}`}
     >
       <div className={`${compactOnMobile && !expanded ? '' : 'mb-1'} flex items-center justify-between gap-2`}>
         {compactOnMobile && (
-          <button type="button" aria-label={expanded ? 'Réduire les données GPS' : 'Afficher les données GPS'} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="flex min-h-11 items-center gap-2 text-xs text-muted focus-visible:outline-2 focus-visible:outline-accent">
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="flex min-h-11 items-center gap-2 text-xs text-muted focus-visible:outline-2 focus-visible:outline-accent">
             <span className={`size-2 shrink-0 rounded-full ${STATUS[status].dot}`} aria-hidden="true" />
             <span>{STATUS[status].label}</span>
+            {compactOnMobile && !expanded && speed !== null && speed >= 1 && <span className="font-semibold text-fg tabular-nums">{formatSpeedKmh(speed)} km/h</span>}
             <ChevronDown className={`size-4 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+            <span className="sr-only">{expanded ? 'Réduire les données GPS' : 'Afficher les données GPS'}</span>
           </button>
         )}
         <span className={`${compactOnMobile ? 'hidden' : 'flex'} min-w-0 items-center gap-2 text-xs text-muted`}>

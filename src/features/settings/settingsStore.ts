@@ -116,11 +116,11 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: storageKey('settings'),
-      version: 3,
-      // v2 : quad et SSV supprimés.
+      version: 4,
+      // v2 : quad et SSV supprimés. v3 et v4 : nouveaux services d'adresses, l'accord est à redonner.
       migrate: (stored, version) => {
         const state = stored as Partial<SettingsState>;
-        return { ...state, defaultActivity: normalizeActivity(state.defaultActivity), ...(version < 3 ? { geocodingConsent: false } : {}) } as SettingsState;
+        return { ...state, defaultActivity: normalizeActivity(state.defaultActivity), ...(version < 4 ? { geocodingConsent: false } : {}) } as SettingsState;
       },
       partialize: (s) => ({
         theme: s.theme,

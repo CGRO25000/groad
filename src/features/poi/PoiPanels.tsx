@@ -96,7 +96,7 @@ export function PoiResultsBar() {
   const kind = usePoiMapStore((s) => s.results[0]?.kind);
   if (count === 0 || !kind) return null;
   return (
-    <section aria-label="Résultats de la recherche" role="status" className="pointer-events-auto flex w-full items-center gap-3 rounded-3xl bg-surface/95 px-3 py-2 text-fg shadow-lg ring-1 ring-line backdrop-blur">
+    <section aria-label="Résultats de la recherche" role="status" className="pointer-events-auto flex w-full items-center gap-3 rounded-3xl bg-surface/95 px-3 py-2 text-fg shadow-lg ring-1 ring-line">
       <PoiGlyph kind={kind} />
       <div className="min-w-0 flex-1 truncate text-sm font-medium">
         {count} lieu{count > 1 ? 'x' : ''}
@@ -123,7 +123,7 @@ export function PoiPlacementBanner() {
     <section
       aria-label="Pose d'un point d'intérêt"
       role="status"
-      className="pointer-events-auto flex w-full items-center gap-3 rounded-3xl bg-surface/95 px-4 py-3 text-fg shadow-lg ring-1 ring-line backdrop-blur"
+      className="pointer-events-auto flex w-full items-center gap-3 rounded-3xl bg-surface/95 px-4 py-3 text-fg shadow-lg ring-1 ring-line"
     >
       <MapPinPlus className="size-6 shrink-0 text-accent" aria-hidden="true" />
       <div className="min-w-0 flex-1 text-sm font-medium">Touchez la carte.</div>
@@ -189,7 +189,7 @@ export function PoiCard() {
   }
 
   return (
-    <section aria-label="Lieu" className="pointer-events-auto flex w-full flex-col gap-2 rounded-3xl bg-surface/95 px-3 py-2.5 text-fg shadow-lg ring-1 ring-line backdrop-blur">
+    <section aria-label="Lieu" className="pointer-events-auto flex w-full flex-col gap-2 rounded-3xl bg-surface/95 px-3 py-2.5 text-fg shadow-lg ring-1 ring-line">
       <div className="flex items-center gap-3">
         <PoiGlyph kind={kind} />
         <div className="min-w-0 flex-1">

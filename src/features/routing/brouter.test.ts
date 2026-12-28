@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { haversineM } from '@/lib/geo';
-import { classifyWayTags, fetchLeg, isValidRouterUrl, normalizeRouterUrl, parseBrouterGeoJson, RoutingError } from './brouter';
+import { clearLegCache, classifyWayTags, fetchLeg, isValidRouterUrl, normalizeRouterUrl, parseBrouterGeoJson, RoutingError } from './brouter';
 import { isMotorized, profileKey, profileSpec, snapTerrain, supportsTerrain } from './profiles';
 
 describe('classifyWayTags', () => {
@@ -154,15 +154,83 @@ describe('profils de routage', () => {
 });
 
 describe('requête de routage', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  const ok = () => new Response(JSON.stringify({ features: [{ geometry: { type: 'LineString', coordinates: [[7, 47], [7.01, 47.01]] }, properties: {} }] }), { status: 200 });
+  const spec = { key: 'bike', builtin: 'trekking' } as const;
+  const call = (signal = new AbortController().signal, from: [number, number] = [7, 47], options = {}) =>
+    fetchLeg(from, [7.01, 47.01], spec, 'https://router.example', signal, '4x4', options);
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    clearLegCache();
+  });
 
   it('demande les indications au serveur', async () => {
     vi.stubGlobal('navigator', { onLine: true });
-    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ features: [{ geometry: { type: 'LineString', coordinates: [[7, 47], [7.01, 47.01]] }, properties: {} }] }), { status: 200 }));
+    const fetch = vi.fn().mockResolvedValue(ok());
     vi.stubGlobal('fetch', fetch);
-    await fetchLeg([7, 47], [7.01, 47.01], { key: 'bike', builtin: 'trekking' }, 'https://router.example', new AbortController().signal);
+    await call();
     const url = new URL(String(fetch.mock.calls[0][0]));
     expect(url.searchParams.get('turnInstructionMode')).toBe('2');
+  });
+
+  it('rejoue une fois la requête quand le serveur est surchargé', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { onLine: true });
+    const fetch = vi.fn().mockResolvedValueOnce(new Response('busy', { status: 503 })).mockResolvedValueOnce(ok());
+    vi.stubGlobal('fetch', fetch);
+    const pending = call();
+    await vi.advanceTimersByTimeAsync(600);
+    expect((await pending).coords).toHaveLength(2);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('abandonne un serveur qui ne répond pas, après une nouvelle tentative', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { onLine: true });
+    const fetch = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+    vi.stubGlobal('fetch', fetch);
+    const pending = call(undefined, [7, 47], { timeoutMs: 1000 });
+    const failure = expect(pending).rejects.toMatchObject({ kind: 'network', message: expect.stringContaining('trop de temps') });
+    await vi.advanceTimersByTimeAsync(3000);
+    await failure;
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('ne rejoue pas une requête annulée', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const fetch = vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+    vi.stubGlobal('fetch', fetch);
+    const controller = new AbortController();
+    const pending = call(controller.signal);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('ne rejoue pas un refus définitif du serveur', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const fetch = vi.fn().mockResolvedValue(new Response('datafile not found', { status: 400 }));
+    vi.stubGlobal('fetch', fetch);
+    await expect(call()).rejects.toMatchObject({ kind: 'no-route' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('répond sans réseau pour un itinéraire déjà calculé', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const fetch = vi.fn().mockImplementation(() => Promise.resolve(ok()));
+    vi.stubGlobal('fetch', fetch);
+    const first = await call();
+    const second = await call();
+    expect(second).toBe(first);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await call(undefined, [7.5, 47.5]);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
 

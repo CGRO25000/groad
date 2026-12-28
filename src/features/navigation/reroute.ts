@@ -5,15 +5,39 @@ import type { NavPath } from './types';
 
 // Le nouvel itinéraire rejoint le parcours un peu plus loin que son point le plus proche, pour ne pas revenir en arrière.
 export const REJOIN_AHEAD_M = 300;
+// Plafond de ce recul, et distance supplémentaire quand le premier point de jonction oblige à un détour excessif.
+const MAX_REJOIN_AHEAD_M = 2000;
+const FAR_REJOIN_AHEAD_M = 1500;
 
 export interface Rejoin {
   distanceM: number;
   lngLat: LngLat;
 }
 
-export function rejoinPoint(path: NavPath, fromM: number): Rejoin {
-  const distanceM = Math.min(path.totalM, Math.max(0, fromM) + REJOIN_AHEAD_M);
+// Plus on est loin du parcours, plus la jonction se place loin devant : rejoindre un point trop proche de soi impose des demi-tours.
+export function rejoinAheadM(offRouteM: number): number {
+  return Math.min(MAX_REJOIN_AHEAD_M, Math.max(REJOIN_AHEAD_M, Math.round(offRouteM * 1.5)));
+}
+
+export function rejoinPoint(path: NavPath, fromM: number, offRouteM = 0): Rejoin {
+  const distanceM = Math.min(path.totalM, Math.max(0, fromM) + rejoinAheadM(offRouteM));
   return { distanceM, lngLat: pointAt(path, distanceM) };
+}
+
+// Jonction plus lointaine, essayée quand la première donne un détour sans commune mesure avec la distance à vol d'oiseau.
+export function fartherRejoin(path: NavPath, from: Rejoin): Rejoin {
+  const distanceM = Math.min(path.totalM, from.distanceM + FAR_REJOIN_AHEAD_M);
+  return { distanceM, lngLat: pointAt(path, distanceM) };
+}
+
+// Un détour est suspect quand il fait plus de trois fois la distance à vol d'oiseau (plus une marge de 500 m).
+export function detourIsPoor(detourM: number, straightM: number): boolean {
+  return detourM > straightM * 3 + 500;
+}
+
+// Distance qu'il restera à parcourir : le détour, puis la suite du parcours après la jonction.
+export function remainingVia(detourM: number, path: NavPath, rejoin: Rejoin): number {
+  return detourM + Math.max(0, path.totalM - rejoin.distanceM);
 }
 
 // Parcours à suivre après un recalcul : l'itinéraire de retour, puis la suite du parcours initial à partir du point de jonction.

@@ -46,7 +46,7 @@ export function TripRunCard() {
   const finishedStage = justDone >= 0;
 
   return (
-    <section aria-label="Voyage en cours" className="pointer-events-auto w-full rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line backdrop-blur-md">
+    <section aria-label="Voyage en cours" className="pointer-events-auto w-full rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line">
       <div className="flex items-start gap-2">
         {finishedStage ? <Flag className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" /> : <Luggage className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />}
         <div className="min-w-0 flex-1">

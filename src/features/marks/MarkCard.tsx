@@ -24,7 +24,7 @@ function Fiche({ mark }: { mark: Mark }) {
   };
 
   return (
-    <section aria-label="Repère" className="pointer-events-auto max-h-[62dvh] w-full space-y-3 overflow-y-auto rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line backdrop-blur-md">
+    <section aria-label="Repère" className="pointer-events-auto max-h-[62dvh] w-full space-y-3 overflow-y-auto rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line">
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full text-lg text-white" style={{ backgroundColor: MARK_INFO[mark.kind].color }}>
           {MARK_INFO[mark.kind].glyph}

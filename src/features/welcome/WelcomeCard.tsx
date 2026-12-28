@@ -11,7 +11,7 @@ export function WelcomeCard() {
 
   const finish = useWelcomeStore.getState().finish;
   return (
-    <section aria-label="Bienvenue" className="pointer-events-auto w-full rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line backdrop-blur-md">
+    <section aria-label="Bienvenue" className="pointer-events-auto w-full rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold">Bienvenue sur Groad</h2>

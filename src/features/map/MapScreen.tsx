@@ -9,6 +9,7 @@ import { ensureVehicleImage } from '@/features/garage/vehicleImages';
 import { positionFeatures } from '@/features/gps/positionFeatures';
 import { useMarksMap } from '@/features/marks/useMarksMap';
 import { useToolsMap } from '@/features/measure/useToolsMap';
+import { usePickPoint } from '@/features/coords/usePickPoint';
 import { useTripMap } from '@/features/trips/useTripMap';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { useFollowCamera } from '@/features/gps/useFollowCamera';
@@ -81,6 +82,8 @@ export default function MapScreen() {
         pitchWithRotate: false,
         attributionControl: false,
         fadeDuration: 100,
+        // Au-delà de 2, la finesse gagnée ne se voit presque pas mais le dessin coûte bien plus cher (téléphones à écran 3×).
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -139,6 +142,7 @@ export default function MapScreen() {
   usePoiMap(map, ready);
   useMarksMap(map, ready);
   useToolsMap(map, ready);
+  usePickPoint(map, ready);
   useTripMap(map, ready);
   useQuickNavMap(map, ready);
   useNavMap(map, ready);

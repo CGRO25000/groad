@@ -13,6 +13,7 @@ import { bootBreadcrumb } from '@/features/breadcrumb/breadcrumbStore';
 import { useMarksStore } from '@/features/marks/marksStore';
 import { markHere } from '@/features/marks/quickMark';
 import { useMeasureStore } from '@/features/measure/measureStore';
+import { useCoordsStore } from '@/features/coords/coordsStore';
 import { useTiltStore } from '@/features/tilt/tiltStore';
 import { startBackupReminder } from '@/features/backup/reminder';
 import { useShareLinkIntake } from '@/features/share/shareFlow';
@@ -42,6 +43,7 @@ import { useFullscreen } from './useFullscreen';
 import { useCompactLayout } from './useCompactLayout';
 import { useOnlineStatus } from './useOnlineStatus';
 import { useThemeEffect } from './useThemeEffect';
+import { useSheetHeightValue } from './useSheetHeight';
 import { useUiStore } from './uiStore';
 
 const MapScreen = lazy(() => import('@/features/map/MapScreen'));
@@ -55,6 +57,7 @@ const PoiPlacementBanner = lazy(() => import('@/features/poi/PoiPanels').then((m
 const PoiCard = lazy(() => import('@/features/poi/PoiPanels').then((m) => ({ default: m.PoiCard })));
 const PoiResultsBar = lazy(() => import('@/features/poi/PoiPanels').then((m) => ({ default: m.PoiResultsBar })));
 const RouteEditorPanel = lazy(() => import('@/features/routes/RouteEditorPanel'));
+const EditorMapBar = lazy(() => import('@/features/routes/EditorMapBar'));
 const RecordingPanel = lazy(() => import('@/features/recording/RecordingPanel'));
 const NavigationPanel = lazy(() => import('@/features/navigation/NavigationPanel'));
 const ImportReview = lazy(() => import('@/features/exchange/ImportReview'));
@@ -66,6 +69,7 @@ const ToolsPanel = lazy(() => import('@/features/tools/ToolsPanel'));
 const StatsPanel = lazy(() => import('@/features/stats/StatsPanel'));
 const LivePanel = lazy(() => import('@/features/live/LivePanel'));
 const MarkCard = lazy(() => import('@/features/marks/MarkCard').then((m) => ({ default: m.MarkCard })));
+const PickedPointCard = lazy(() => import('@/features/coords/PickedPointCard').then((m) => ({ default: m.PickedPointCard })));
 const MeasureCard = lazy(() => import('@/features/measure/MeasureCard').then((m) => ({ default: m.MeasureCard })));
 const TiltCard = lazy(() => import('@/features/tilt/TiltCard').then((m) => ({ default: m.TiltCard })));
 const TripsPanel = lazy(() => import('@/features/trips/TripsPanel'));
@@ -109,6 +113,7 @@ export default function App() {
   const markOpen = useMarksStore((s) => s.focusId !== null);
   const measuring = useMeasureStore((s) => s.active);
   const tiltOpen = useTiltStore((s) => s.open);
+  const pickedPoint = useCoordsStore((s) => s.target !== null);
   const tripImporting = useTripImportStore((s) => s.pending !== null);
   const tripRunning = useTripRunStore((s) => s.tripId !== null);
   const online = useOnlineStatus();
@@ -134,6 +139,9 @@ export default function App() {
   const viewingRoute = !sheetOpen && (displayedRoute || displayedTrip);
   const simplifiedMap = compact && (navigating || viewingRoute);
   const [mapToolsOpen, setMapToolsOpen] = useState(false);
+  const sheetH = useSheetHeightValue();
+  // Peu de carte visible au-dessus de la feuille : les boutons du côté gauche se retirent pour la laisser libre.
+  const cramped = compact && window.innerHeight - sheetH < 380;
   const mapToolsRef = useRef<HTMLDivElement>(null);
   const map = useMapStore((s) => s.map);
   const view3d = useView3dStore((s) => s.on);
@@ -180,9 +188,12 @@ export default function App() {
     });
     // Les panneaux sont chargés en tâche de fond une fois la carte affichée : leur ouverture est alors immédiate.
     const prefetch = () => {
+      void import('@/features/quicknav/QuickNavSheet');
       void import('@/features/routes/RoutesPanel');
       void import('@/features/routes/RouteEditorPanel');
+      void import('@/features/routes/EditorMapBar');
       void import('@/features/navigation/NavigationPanel');
+      void import('@/features/recording/RecordingPanel');
       void import('@/features/settings/SettingsPanel');
     };
     const idle = typeof window.requestIdleCallback === 'function';
@@ -206,7 +217,7 @@ export default function App() {
         <MapScreen />
       </Suspense>
 
-      {!simplifiedMap && <div className="edge-t edge-l absolute z-20 flex flex-col gap-3">
+      {!simplifiedMap && !cramped && <div className="edge-t edge-l absolute z-20 flex flex-col gap-3">
         <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}>
           <Settings />
         </IconButton>
@@ -244,8 +255,9 @@ export default function App() {
         <Suspense fallback={null}>{placingPoi && <PoiPlacementBanner />}</Suspense>
         <Suspense fallback={null}>{poiFocused && <PoiCard />}</Suspense>
         <Suspense fallback={null}>{poiResults && <PoiResultsBar />}</Suspense>
-        {!recording && !navigating && !viewingRoute && <GpsPanel compactOnMobile={quick && compact} />}
+        {!recording && !navigating && !viewingRoute && !(compact && panel) && <GpsPanel compactOnMobile={compact} />}
         <Suspense fallback={null}>{markOpen && <MarkCard />}</Suspense>
+        <Suspense fallback={null}>{pickedPoint && !sheetOpen && !markOpen && !poiFocused && !placingPoi && !measuring && panel !== 'coords' && !(compact && panel) && <PickedPointCard />}</Suspense>
         <Suspense fallback={null}>{measuring && <MeasureCard />}</Suspense>
         <Suspense fallback={null}>{tiltOpen && <TiltCard />}</Suspense>
       </div>
@@ -265,7 +277,7 @@ export default function App() {
       </div>
 
       {!simplifiedMap && <div
-        className={`bottom-clear edge-r absolute z-20 flex max-h-[calc(100dvh-var(--safe-bottom)-max(var(--dock-top),var(--sheet-h))-var(--safe-top)-var(--btn)-1.5rem)] flex-col flex-wrap-reverse justify-end gap-3 transition-[right] ${rightOffset} ${panel && !panelCollapsed ? 'max-md:hidden' : ''}`}
+        className={`bottom-clear edge-r absolute z-20 flex max-h-[calc(100dvh-var(--safe-bottom)-max(var(--dock-top),var(--sheet-h))-var(--safe-top)-var(--btn)-1.5rem)] flex-col flex-wrap-reverse justify-end gap-3 transition-[right,bottom] duration-200 ease-out ${rightOffset} ${panel && !panelCollapsed ? 'max-md:hidden' : ''}`}
       >
         <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')} className={bookOpen ? 'max-md:hidden' : ''}>
           <Layers />
@@ -280,7 +292,7 @@ export default function App() {
       </div>}
 
       {simplifiedMap && (
-        <div ref={mapToolsRef} className={`bottom-clear edge-r absolute ${mapToolsOpen ? 'z-50' : 'z-20'} flex flex-col items-end gap-2`}>
+        <div ref={mapToolsRef} className={`bottom-clear edge-r absolute ${mapToolsOpen ? 'z-50' : 'z-20'} flex flex-col items-end gap-2 transition-[bottom] duration-200 ease-out`}>
           {mapToolsOpen && (
             <div role="group" aria-label="Outils de la carte" className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto rounded-lg bg-surface p-2 shadow-xl ring-1 ring-line" onClick={() => setMapToolsOpen(false)}>
               <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}><Settings /></IconButton>
@@ -304,7 +316,7 @@ export default function App() {
       {!sheetOpen && (
         <nav
           aria-label="Parcours"
-          className={`edge-l edge-r absolute bottom-[calc(var(--safe-bottom)+0.75rem)] z-20 mx-auto flex w-fit gap-1 rounded-3xl bg-surface/92 p-2 shadow-lg ring-1 ring-line backdrop-blur ${panel ? 'max-md:hidden' : ''}`}
+          className={`edge-l edge-r absolute bottom-[calc(var(--safe-bottom)+0.75rem)] z-20 mx-auto flex w-fit gap-1 rounded-3xl bg-surface/95 p-2 shadow-lg ring-1 ring-line ${panel ? 'max-md:hidden' : ''}`}
         >
           <DockButton label="Naviguer vers une destination" text="Naviguer" icon={Navigation} onClick={openQuickNav} />
           <DockButton label="Créer un parcours" text="Créer" icon={Waypoints} onClick={startNewRoute} />
@@ -322,6 +334,7 @@ export default function App() {
 
       <Suspense fallback={null}>
         {editing && <RouteEditorPanel />}
+        {editing && <EditorMapBar />}
         {recording && <RecordingPanel />}
         {navigating && <NavigationPanel />}
         {quick && <QuickNavSheet />}

@@ -157,7 +157,7 @@ function StageCard({ data, index }: { data: TripData; index: number }) {
                 <div className="leading-5">
                   <RatingBadge rating={stage.rating} activity={route.activity} />
                 </div>
-                <div className="text-[10px] tracking-wide text-muted uppercase">Difficulté</div>
+                <div className="text-[11px] tracking-wide text-muted uppercase">Difficulté</div>
               </div>
             ) : (
               <Metric label="Difficulté" value="—" />

@@ -11,7 +11,28 @@ npm test           # tests unitaires
 npm run build      # types + build de production (dist/)
 npm run e2e        # tests de bout en bout sur le build (PW_CHANNEL=msedge pour utiliser un navigateur installé)
 npm run icons      # régénère les icônes PWA depuis public/icon.svg
+npm run phone      # simulateur téléphone dans le navigateur (cadre, GPS simulé, services simulés, guide des améliorations)
+npm run phone:touch  # vraie fenêtre tactile (Pixel 7) avec les services simulés ; -- --small pour un petit téléphone, -- --live pour les vrais services
 ```
+
+## Confort sur téléphone
+
+- Les données GPS se replient en une pastille (signal et vitesse) ; un toucher les déplie. Elles se masquent quand un panneau est ouvert.
+- Les feuilles du bas suivent le doigt, vers le haut comme vers le bas : un glissé court change d'un cran (agrandie, réduite), un grand glissé la monte tout en haut de la page (plein écran) ou la descend tout en bas (seule la poignée reste). Un toucher sur la poignée ramène la taille normale ; au clavier, flèches haut/bas, Début et Fin. Sur un petit écran, les boutons latéraux se retirent quand il reste peu de carte, et la barre d'outils de l'éditeur ne garde que ses icônes.
+- « Naviguer » affiche durée, distance et difficulté à côté du bouton « Démarrer la navigation », toujours visibles ; la carte se cadre au-dessus de la feuille.
+- Toucher la carte choisit un point, sans ouvrir de menu : sa fiche propose « Y aller » (ouvre « Naviguer » avec ce point pour destination, l'itinéraire se calcule aussitôt) ou un repère. Un autre toucher le déplace, la croix le retire ; un double toucher zoome sans rien choisir, et les lieux et repères déjà affichés gardent leur propre fiche. Le point n'est pas choisi pendant une édition, un enregistrement, une navigation, une mesure ou la pose d'un lieu.
+- Au plus deux notifications à la fois ; le rappel de sauvegarde n'apparaît jamais en pleine navigation, enregistrement ou création de parcours.
+- Dans les listes, toucher une carte ouvre son détail (chevron) ; le détail s'ouvre en haut, et « Importer un fichier » et « Scanner un QR code » tiennent sur une ligne.
+
+## Simulateur téléphone
+
+`npm run phone` ouvre `/phone.html` : l'application dans un cadre aux dimensions d'un téléphone (iPhone SE à Pro Max, Pixel, très petit écran, paysage), avec :
+
+- **Voir les améliorations** : un bouton par fonction (feuille qui suit le doigt, adresse exacte, viseur de l'éditeur, recalcul, pannes) qui ouvre l'écran concerné et dit quoi regarder. « Préparer la démo » donne les accords nécessaires au profil du cadre, place le véhicule près de Sonceboz et importe trois parcours d'exemple (créez d'abord un profil dans le cadre).
+- **Services en ligne simulés** (`public/demo-services.js`) : recherche d'adresse (Photon, Nominatim, Open-Meteo), itinéraires BRouter, sans Internet ; les tuiles de carte restent réelles. On peut régler le délai de réponse, mettre Photon en panne, ralentir le serveur d'itinéraire ou le rendre instable.
+- **Position GPS simulée** : suit un parcours ou une trace enregistrés à la vitesse voulue, avec un curseur « Écart au parcours » pour provoquer un recalcul.
+
+La souris remplace le doigt dans le cadre. `npm run phone:touch` ouvre une vraie fenêtre de navigateur en mode tactile (poignées agrandies, point qui monte au-dessus du doigt) : Edge ou Chrome doit être installé. Le profil d'essai y est créé en mémoire seulement. Ces deux outils ne sont pas inclus dans la version publiée (`GROAD_PHONE=1` les garde dans `dist/`).
 
 ## Outils de terrain
 
@@ -33,6 +54,8 @@ Pour les nouveaux itinéraires calculés, les intersections, bifurcations et sor
 
 Les parcours créés avant cette amélioration, les traces GPX et les recalculs locaux n'ont pas toujours de données d'intersection : le bandeau indique alors « Guidage simplifié ». Pour obtenir les indications détaillées, calculez un nouvel itinéraire en ligne. Les noms de rues, voies de circulation et fermetures en temps réel ne sont pas garantis : suivez la signalisation et gardez la maîtrise du véhicule.
 
+**Recalcul** : hors du parcours, l'application calcule un trajet depuis la position actuelle jusqu'à un point du parcours situé devant (d'autant plus loin que l'on s'en est éloigné). Si ce trajet est démesuré par rapport à la distance à vol d'oiseau, une jonction plus lointaine est essayée et la plus courte au total est gardée. Si le véhicule a roulé pendant le calcul et n'est plus près du nouveau tracé, le calcul repart de sa position. Un serveur qui ne répond pas est abandonné au bout de 12 s (après une nouvelle tentative) : la navigation ne reste jamais bloquée sur « Recalcul… ».
+
 ## Suivi en direct
 
 Outils › « Suivi en direct » : l'application envoie la position au service de suivi toutes les 10 secondes en roulant (30 secondes à l'arrêt) et donne un **lien** (`/live.html#identifiant`) à transmettre par message, WhatsApp, SMS ou QR code. La personne qui l'ouvre voit la position, la vitesse, le cap, la trace déjà parcourue et, si on le souhaite, le tracé de la navigation en cours, dans un navigateur, sans compte ni installation. Un rappel « Position partagée » reste en haut de la carte tant que le partage est actif, avec un bouton Arrêter. Le partage reprend après un rechargement, s'arrête de lui-même au bout de 24 h, et l'arrêt est renvoyé au retour du réseau s'il n'a pas pu l'être.
@@ -51,6 +74,20 @@ Service attendu (même site, `/api/live` ; `VITE_LIVE_API_URL` en désigne un au
 | `GET /api/live/{id}` | lecture publique : `{ name, route, position, ended, startedAt, updatedAt, now }` (`now` : heure du serveur) ; `404` si inconnu ou expiré |
 
 Le serveur doit valider chaque champ (bornes, tailles), comparer la clé par empreinte, refuser plus d'une mise à jour toutes les 2 s par partage, effacer la position à l'arrêt et au plus tard 12 h après la dernière mise à jour, et répondre `Cache-Control: no-store`.
+
+## Créer et modifier un parcours
+
+Panneau « Créer » : départ et arrivée par adresse (numéro de rue compris), ma position ou toucher sur la carte, étapes, boucle, véhicule, terrain et difficulté. Sur téléphone, les chiffres clés (distance, dénivelé, durée, difficulté) restent visibles en haut de la feuille même réduite, et les réglages de véhicule et de boucle se déplient d'un toucher.
+
+- **Adresse exacte** : la liste distingue adresses, communes et lieux. Quand la saisie ressemble à une adresse (« 12 rue du Midi Bienne ») sans résultat portant le numéro, « Chercher l'adresse exacte » (ou Entrée) interroge le service d'adresses exactes.
+- **Fautes de frappe** : si aucun nom ne correspond à la saisie (« Biene », « Besanson », « St Imier », « 2605 Sonceboz Suisse »), l'application cherche aussi le début des mots, les abréviations développées et la saisie sans numéro ni pays (trois requêtes de plus au plus, seulement dans ce cas), classe les noms par ressemblance (accents, tirets, inversions et confusions courantes comme s/c tolérés) puis par proximité de la carte, et l'indique au-dessus de la liste (« Pas de nom identique »). Les arrêts et quais d'une même gare ne font qu'une ligne, classée après la commune. Si Photon ne répond pas, il est laissé de côté 30 secondes pour ne pas attendre son délai à chaque frappe, et les villes de secours bénéficient de la même tolérance.
+- **Modifier le tracé au doigt** : glisser un point le déplace (il monte au-dessus du doigt pour rester visible, avec une légère vibration) ; toucher un point milieu ou appuyer longuement sur le tracé en crée un ; toucher un point le sélectionne. Les poignées sont plus grandes sur écran tactile.
+- **Viseur** : un réticule au centre de la carte visible permet de poser (« Ajouter ici ») ou de déplacer le point sélectionné (« Déplacer ici ») avec précision, sans que le doigt masque la carte ; la feuille se réduit d'elle-même. Le point sélectionné se supprime depuis la barre au-dessus de la feuille. Annuler et rétablir restent dans la barre d'outils.
+- **Poser au toucher** : tant que l'option est désactivée, un toucher sur la carte désélectionne le point ou rappelle comment ajouter un point (une fois par session), avec un bouton pour l'activer.
+
+## Calcul d'itinéraire
+
+Les requêtes au serveur d'itinéraire ont un délai maximal de 20 s et sont rejouées une fois en cas de panne réseau, de dépassement de délai ou de serveur surchargé. Les itinéraires déjà calculés pendant la session sont réutilisés (annuler, rétablir, revenir à un réglage), le profil du véhicule est envoyé dès le choix du véhicule, et la navigation rapide part de la position déjà connue sans attendre un signal plus précis. Dans un voyage, les lieux de pause d'une journée se cherchent ensemble.
 
 ## Voyages
 
@@ -93,7 +130,7 @@ Sans serveur, la signature du jeton Google n'est pas vérifiée : Google sert à
 
 - Servir en **HTTPS** (GPS, service worker et installation l'exigent) à la racine d'un domaine, avec repli sur `index.html` pour toutes les adresses.
 - `public/_headers` (Netlify, Cloudflare Pages) et `public/staticwebapp.config.json` (Azure Static Web Apps) donnent les en-têtes de sécurité, la mise en cache (`sw.js` et `index.html` jamais en cache) et le repli. Pour un autre hébergeur, reprendre les mêmes valeurs.
-- La page `public/phone.html` (aperçu téléphone pour les essais) n'est pas incluse dans le build, sauf avec `GROAD_PHONE=1`.
+- La page `public/phone.html` (simulateur téléphone) et `public/demo-services.js` ne sont pas inclus dans le build, sauf avec `GROAD_PHONE=1`.
 - `live.html` est la page de suivi ouverte par les personnes qui n'ont pas l'application : construite avec elle, elle n'est ni mise hors ligne ni remplacée par elle. Le suivi en direct a besoin du service décrit dans la section « Suivi en direct ».
 
 ## Services tiers
@@ -105,7 +142,7 @@ Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Régl
 | Fond de carte, relief, recherche de lieux (tuiles) | OpenFreeMap, tuiles d'altitude AWS (Terrarium) |
 | Couches de carte facultatives (quand elles sont choisies) | tile.openstreetmap.org, OpenTopoMap, EOX Sentinel-2 cloudless, Waymarked Trails |
 | Itinéraire automatique | brouter.de (adresse modifiable) |
-| Recherche d'adresse | photon.komoot.io ; en secours pour les villes : geocoding-api.open-meteo.com (données GeoNames, CC BY 4.0) |
+| Recherche d'adresse | photon.komoot.io ; adresses exactes (numéro de rue) quand Photon ne répond pas ou sur demande : nominatim.openstreetmap.org (données OpenStreetMap, une requête par seconde au plus, jamais à chaque frappe) ; en dernier secours pour les villes : geocoding-api.open-meteo.com (données GeoNames, CC BY 4.0) |
 | Analyse des traces | overpass-api.de |
 | Météo | api.open-meteo.com |
 | Connexion Google (facultative) | accounts.google.com |

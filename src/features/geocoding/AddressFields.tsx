@@ -1,56 +1,29 @@
-import { LocateFixed, MapPin, X } from 'lucide-react';
+import { LocateFixed, X } from 'lucide-react';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
 import { startGps } from '@/features/gps/gpsService';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { fitPoints } from '@/features/map/camera';
-import { useMapStore } from '@/features/map/mapStore';
 import { useEditorStore, type Endpoint } from '@/features/routes/editorStore';
 import { pointKey } from '@/features/routing/path';
 import { useSettingsStore } from '@/features/settings/settingsStore';
-import type { LngLat } from '@/lib/geo';
-import { FALLBACK_GEOCODER_HOST, GEOCODER_HOST, searchPlaces, type Place } from './photon';
-import { GeocodingAttribution } from './PlaceSearch';
+import type { Place } from './photon';
+import { GeocodingAttribution, GeocodingConsent, NO_RESULT } from './PlaceSearch';
+import { PlaceResults } from './PlaceResults';
+import { usePlaceLookup } from './usePlaceLookup';
 
 const MIN_QUERY = 3;
-const DEBOUNCE_MS = 350;
 
 const META: Record<Endpoint, { label: string; letter: string; placeholder: string; dot: string }> = {
   start: { label: 'Départ', letter: 'A', placeholder: 'Adresse de départ', dot: 'bg-[#16a34a]' },
   end: { label: 'Arrivée', letter: 'B', placeholder: "Adresse d'arrivée", dot: 'bg-[#dc2626]' },
 };
 
-interface Lookup {
-  query: string;
-  places: Place[];
-  error: string | null;
-}
-
 // Après un choix, cadre la carte sur ce qui est défini (un seul point, ou départ et arrivée).
 function reveal() {
   const { points, pendingEnd } = useEditorStore.getState();
   const all = pendingEnd ? [...points, pendingEnd] : points;
   fitPoints(all, 'left');
-}
-
-function ConsentCard() {
-  const setGeocodingConsent = useSettingsStore((s) => s.setGeocodingConsent);
-  return (
-    <div className="space-y-3 rounded-2xl bg-surface-2 p-3 text-sm" onMouseDown={(e) => e.preventDefault()}>
-      <p>
-        La recherche d'adresse envoie le texte saisi et la zone affichée sur la carte au service{' '}
-        <strong>{GEOCODER_HOST}</strong> (Komoot, données OpenStreetMap). En secours, le texte est envoyé à <strong>{FALLBACK_GEOCODER_HOST}</strong> pour trouver des villes. « Ma
-        position » et les points posés sur la carte fonctionnent sans cet accord.
-      </p>
-      <button
-        type="button"
-        onClick={() => setGeocodingConsent(true)}
-        className="min-h-11 w-full rounded-2xl bg-accent px-3 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        Autoriser la recherche d'adresse
-      </button>
-    </div>
-  );
 }
 
 function AddressField({ which }: { which: Endpoint }) {
@@ -67,7 +40,6 @@ function AddressField({ which }: { which: Endpoint }) {
 
   // null = champ non modifié : on affiche l'adresse retenue.
   const [draft, setDraft] = useState<string | null>(null);
-  const [lookup, setLookup] = useState<Lookup | null>(null);
   const [active, setActive] = useState(0);
   const [waitingFix, setWaitingFix] = useState(false);
 
@@ -77,32 +49,13 @@ function AddressField({ which }: { which: Endpoint }) {
   // Le texte affiché au focus est l'adresse retenue : on ne cherche qu'une fois qu'il a été modifié.
   const edited = open && draft !== committedLabel;
   const searchable = edited && query.length >= MIN_QUERY && consent && online;
-  const current = lookup && lookup.query === query ? lookup : null;
-  const loading = searchable && !current;
-  const places = searchable ? (current?.places ?? []) : [];
+  const lookup = usePlaceLookup(query, searchable);
+  const places = lookup.places;
+  const askExact = lookup.canAskExact ? { query, run: lookup.searchExact } : null;
 
   useEffect(() => {
-    if (!searchable) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      const map = useMapStore.getState().map;
-      const center = map ? map.getCenter() : null;
-      const near: LngLat | null = center ? [center.lng, center.lat] : null;
-      try {
-        const found = await searchPlaces(query, near, controller.signal);
-        setLookup({ query, places: found, error: null });
-        setActive(0);
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setLookup({ query, places: [], error: error instanceof Error ? error.message : 'Recherche impossible.' });
-        }
-      }
-    }, DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [searchable, query]);
+    setActive(0);
+  }, [places]);
 
   const choose = (place: Place) => {
     useEditorStore.getState().setEndpoint(which, place.lngLat, place.detail ? `${place.label}, ${place.detail}` : place.label);
@@ -110,7 +63,7 @@ function AddressField({ which }: { which: Endpoint }) {
     reveal();
   };
 
-  const applyPosition = (position: LngLat) => {
+  const applyPosition = (position: [number, number]) => {
     useEditorStore.getState().setEndpoint('start', position, 'Ma position');
     setDraft(null);
     reveal();
@@ -146,18 +99,19 @@ function AddressField({ which }: { which: Endpoint }) {
     } else if (e.key === 'ArrowUp' && places.length > 0) {
       e.preventDefault();
       setActive((i) => (i - 1 + places.length) % places.length);
-    } else if (e.key === 'Enter' && places[active]) {
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      choose(places[active]);
+      if (places[active]) choose(places[active]);
+      else if (searchable && !lookup.exact && !lookup.loading) lookup.searchExact();
     }
   };
 
   const status = (() => {
     if (!edited || query.length < MIN_QUERY || !consent) return null;
     if (!online) return "Hors connexion : la recherche d'adresse demande Internet. Touchez la carte pour poser le point.";
-    if (loading) return places.length === 0 ? 'Recherche…' : null;
-    if (current?.error) return current.error;
-    if (places.length === 0) return 'Aucun résultat.';
+    if (lookup.loading) return places.length === 0 ? (lookup.exact ? "Recherche de l'adresse exacte…" : 'Recherche…') : null;
+    if (lookup.error) return lookup.error;
+    if (places.length === 0) return NO_RESULT;
     return null;
   })();
 
@@ -222,37 +176,25 @@ function AddressField({ which }: { which: Endpoint }) {
 
       {edited && !consent && query.length >= 1 && (
         <div className="mt-2">
-          <ConsentCard />
+          <GeocodingConsent extra="« Ma position » et les points posés sur la carte fonctionnent sans cet accord." />
         </div>
       )}
 
-      {places.length > 0 && (
-        <ul id={listId} role="listbox" aria-label={`Résultats pour ${meta.label.toLowerCase()}`} className="mt-1 overflow-hidden rounded-2xl bg-surface-2">
-          {places.map((place, i) => (
-            <li
-              key={place.id}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => choose(place)}
-              className={`flex min-h-11 cursor-pointer items-start gap-2 px-3 py-2 text-sm ${i === active ? 'bg-accent/15' : ''}`}
-            >
-              <MapPin className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{place.label}</span>
-                {place.detail && <span className="block truncate text-xs text-muted">{place.detail}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PlaceResults
+        listId={listId}
+        label={`Résultats pour ${meta.label.toLowerCase()}`}
+        places={places}
+        active={active}
+        onChoose={choose}
+        askExact={askExact}
+        hint={lookup.approximate ? `Pas de nom identique à « ${query} » : noms proches.` : null}
+      />
       {status && (
         <p className="mt-1 px-2 text-xs text-muted" role="status">
           {status}
         </p>
       )}
-      {consent && <GeocodingAttribution />}
+      {consent && places.length > 0 && <GeocodingAttribution />}
       {which === 'start' && waitingFix && (
         <p className="mt-1 px-2 text-xs text-muted" role="status">
           Recherche de votre position GPS…

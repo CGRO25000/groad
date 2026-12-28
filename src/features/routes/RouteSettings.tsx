@@ -1,5 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
+import { Disclosure } from '@/components/Disclosure';
+import { DIFFICULTY_LABEL } from '@/features/analysis/types';
 import { AddressFields } from '@/features/geocoding/AddressFields';
 import { LoopTool } from '@/features/loops/LoopTool';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -96,56 +98,62 @@ function RoutingStatus() {
 export function RouteSettings() {
   const activity = useEditorStore((s) => s.activity);
   const terrain = useEditorStore((s) => s.terrain);
+  const difficulty = useEditorStore((s) => s.difficulty);
   const consent = useSettingsStore((s) => s.routingConsent);
   const store = useEditorStore.getState;
+  const summary = [ACTIVITY_INFO[activity].label, supportsTerrain(activity) ? `${terrain} % terrain` : null, DIFFICULTY_LABEL[difficulty]].filter(Boolean).join(' · ');
 
   return (
     <div className="space-y-3">
       <AddressFields />
       <StepsEditor />
-      <LoopTool />
+      <Disclosure title="Boucle depuis le départ">
+        <LoopTool />
+      </Disclosure>
 
       {!consent && <ConsentCard />}
 
-      <div role="radiogroup" aria-label="Véhicule" className="no-scrollbar flex gap-2 overflow-x-auto">
-        {ACTIVITIES.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={activity === id}
-            onClick={() => store().setActivity(id)}
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent ${
-              activity === id ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-fg'
-            }`}
-          >
-            {ACTIVITY_INFO[id].label}
-          </button>
-        ))}
-      </div>
-
-      <DifficultyChoice />
-
-      {consent && supportsTerrain(activity) && (
-        <div>
-          <div className="flex items-baseline justify-between text-sm">
-            <span className="text-muted">Route</span>
-            <span className="font-semibold tabular-nums">{terrain} % terrain</span>
-            <span className="text-muted">Terrain</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={TERRAIN_STEP}
-            value={terrain}
-            onChange={(e) => store().setTerrain(Number(e.target.value))}
-            aria-label="Préférence terrain"
-            aria-valuetext={`${terrain} % terrain`}
-            className="h-11 w-full accent-accent"
-          />
+      <Disclosure title="Véhicule et terrain" summary={summary}>
+        <div role="radiogroup" aria-label="Véhicule" className="no-scrollbar flex gap-2 overflow-x-auto">
+          {ACTIVITIES.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={activity === id}
+              onClick={() => store().setActivity(id)}
+              className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent ${
+                activity === id ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-fg'
+              }`}
+            >
+              {ACTIVITY_INFO[id].label}
+            </button>
+          ))}
         </div>
-      )}
+
+        <DifficultyChoice />
+
+        {consent && supportsTerrain(activity) && (
+          <div>
+            <div className="flex items-baseline justify-between text-sm">
+              <span className="text-muted">Route</span>
+              <span className="font-semibold tabular-nums">{terrain} % terrain</span>
+              <span className="text-muted">Terrain</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={TERRAIN_STEP}
+              value={terrain}
+              onChange={(e) => store().setTerrain(Number(e.target.value))}
+              aria-label="Préférence terrain"
+              aria-valuetext={`${terrain} % terrain`}
+              className="h-11 w-full accent-accent"
+            />
+          </div>
+        )}
+      </Disclosure>
 
       {consent && <RoutingStatus />}
       {consent && <DifficultyReport />}

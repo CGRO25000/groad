@@ -7,8 +7,12 @@ const KIND_STYLES = {
   error: 'ring-danger',
 } as const;
 
+// Au-delà, les messages plus anciens attendent : une pile de notifications couvrirait la carte sur téléphone.
+const MAX_VISIBLE = 2;
+
 export function ToastHost() {
-  const toasts = useToastStore((s) => s.toasts);
+  const all = useToastStore((s) => s.toasts);
+  const toasts = all.slice(-MAX_VISIBLE);
   const dismiss = useToastStore((s) => s.dismiss);
 
   return (

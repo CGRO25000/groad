@@ -58,7 +58,7 @@ export function instructionIcon(instruction: Instruction): LucideIcon {
   }
 }
 
-const CARD = 'pointer-events-auto flex w-full items-center gap-3 rounded-3xl px-3 py-2.5 shadow-lg ring-1 backdrop-blur';
+const CARD = 'pointer-events-auto flex w-full items-center gap-3 rounded-3xl px-3 py-2.5 shadow-lg ring-1';
 
 const CARD_BUTTON =
   'min-h-11 flex-1 rounded-2xl px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';

@@ -9,7 +9,7 @@ export function LiveBanner() {
   if (!active) return null;
 
   return (
-    <section aria-label="Partage en direct" className="pointer-events-auto flex w-full items-center gap-1 rounded-full bg-surface/95 py-1 pr-1 pl-4 shadow-lg ring-1 ring-line backdrop-blur">
+    <section aria-label="Partage en direct" className="pointer-events-auto flex w-full items-center gap-1 rounded-full bg-surface/95 py-1 pr-1 pl-4 shadow-lg ring-1 ring-line">
       <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${failing ? 'bg-danger' : 'animate-pulse bg-emerald-400'}`} />
       <button
         type="button"

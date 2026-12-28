@@ -2,6 +2,7 @@ import type { Map as MapLibreMap, MapLayerMouseEvent, MapLayerTouchEvent, MapMou
 import { useEffect } from 'react';
 import { useDisplayStore } from '@/features/display/displayStore';
 import { EMPTY, lineFeature as line, pointFeature as point, setData } from '@/features/map/geojson';
+import { useToastStore } from '@/components/toastStore';
 import { POI_LAYER, POI_RESULTS_LAYER, ROUTE_LAYER } from '@/features/map/style/layers';
 import { SRC } from '@/features/map/style/sources';
 import { useNavStore } from '@/features/navigation/navStore';
@@ -20,6 +21,9 @@ const DRAG_THRESHOLD_PX = 5;
 // Appui prolongé sur le tracé pour en saisir un point : un simple glissé continue de déplacer la carte.
 const LONG_PRESS_MS = 350;
 const LONG_PRESS_SLOP_PX = 8;
+// Au doigt, le point saisi monte progressivement au-dessus du doigt (sur LIFT_RAMP_PX de déplacement) pour rester visible.
+const LIFT_PX = 52;
+const LIFT_RAMP_PX = 30;
 
 // Alimente les couches de parcours (en cours d'édition et enregistrés) et gère l'édition à la souris ou au doigt.
 export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
@@ -101,22 +105,38 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
     const canvas = map.getCanvas();
     const toLngLat = (e: { lngLat: { lng: number; lat: number } }): LngLat => [e.lngLat.lng, e.lngLat.lat];
 
-    let drag: { index: number; start: { x: number; y: number }; moved: boolean; inserted: boolean } | null = null;
+    let drag: { index: number; start: { x: number; y: number }; moved: boolean; inserted: boolean; touch: boolean } | null = null;
     // Après un appui prolongé, le relâchement ne doit pas poser un point en plus.
     let suppressClickUntil = 0;
     let panLocked = false;
     let press: { timer: number; start: { x: number; y: number } } | null = null;
+    let hinted = false;
 
     const canAdd = () => useSettingsStore.getState().tapAddsPoints || store().points.length < 2;
 
+    // Un toucher sur la carte qui ne pose rien : on explique comment ajouter un point.
+    const explainAdding = () => {
+      if (hinted) return;
+      hinted = true;
+      useToastStore.getState().push({
+        id: 'editor-tap-hint',
+        kind: 'info',
+        message: 'Pour ajouter un point : activez la pose au toucher, utilisez le viseur, ou appuyez longuement sur le tracé.',
+        action: { label: 'Activer', run: () => useSettingsStore.getState().setTapAddsPoints(true) },
+      });
+    };
+
     const onMove = (e: PointerMoveEvent) => {
       if (!drag) return;
+      const travelled = Math.hypot(e.point.x - drag.start.x, e.point.y - drag.start.y);
       if (!drag.moved) {
-        if (Math.hypot(e.point.x - drag.start.x, e.point.y - drag.start.y) < DRAG_THRESHOLD_PX) return;
+        if (travelled < DRAG_THRESHOLD_PX) return;
         drag.moved = true;
         store().beginMove();
       }
-      store().movePoint(drag.index, toLngLat(e));
+      const lift = drag.touch ? LIFT_PX * Math.min(1, travelled / LIFT_RAMP_PX) : 0;
+      const at = map.unproject([e.point.x, e.point.y - lift]);
+      store().movePoint(drag.index, [at.lng, at.lat]);
     };
 
     const onUp = () => {
@@ -124,6 +144,7 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
       map.off('touchmove', onMove);
       map.off('mouseup', onUp);
       map.off('touchend', onUp);
+      map.off('touchcancel', onUp);
       if (panLocked) {
         map.dragPan.enable();
         panLocked = false;
@@ -132,15 +153,18 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
       drag = null;
       if (finished && !finished.moved && !finished.inserted) {
         store().select(store().selected === finished.index ? null : finished.index);
+      } else if (finished?.moved && finished.touch) {
+        navigator.vibrate?.(8);
       }
     };
 
-    const beginDrag = (index: number, start: { x: number; y: number }, inserted: boolean) => {
-      drag = { index, start, moved: inserted, inserted };
+    const beginDrag = (index: number, start: { x: number; y: number }, inserted: boolean, touch: boolean) => {
+      drag = { index, start, moved: inserted, inserted, touch };
       map.on('mousemove', onMove);
       map.on('touchmove', onMove);
       map.on('mouseup', onUp);
       map.on('touchend', onUp);
+      map.on('touchcancel', onUp);
     };
 
     const onVertexDown = (e: LayerPointerEvent) => {
@@ -150,7 +174,7 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
       const index = Number(feature.properties.idx);
       if (index < 0) return;
       e.preventDefault();
-      beginDrag(index, e.point, false);
+      beginDrag(index, e.point, false, e.type === 'touchstart');
     };
 
     // Toucher un point milieu crée un sommet, que l'on peut aussitôt faire glisser.
@@ -161,7 +185,7 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
       e.preventDefault();
       const index = Number(feature.properties.index);
       store().insertPoint(index, toLngLat(e));
-      beginDrag(index, e.point, true);
+      beginDrag(index, e.point, true, e.type === 'touchstart');
     };
 
     const onClick = (e: MapMouseEvent) => {
@@ -169,7 +193,11 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
       if (map.queryRenderedFeatures(e.point, { layers: [ROUTE_LAYER.pointsHit, ROUTE_LAYER.midHit] }).length > 0) return;
       // Toucher le symbole d'un lieu l'ouvre : cela ne pose pas de point.
       if (map.queryRenderedFeatures(e.point, { layers: [POI_LAYER, POI_RESULTS_LAYER] }).length > 0) return;
-      if (!canAdd()) return;
+      if (!canAdd()) {
+        if (store().selected !== null) store().select(null);
+        else explainAdding();
+        return;
+      }
       store().addPoint(toLngLat(e));
     };
 
@@ -195,6 +223,7 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
       cancelPress();
       const origin = { x: e.point.x, y: e.point.y };
       const lngLat = toLngLat(e);
+      const touch = e.type === 'touchstart';
       const timer = window.setTimeout(() => {
         cancelPress();
         const index = insertionIndexAt(store().path.segments, lngLat);
@@ -204,7 +233,7 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
         store().insertPoint(index, lngLat);
         map.dragPan.disable();
         panLocked = true;
-        beginDrag(index, origin, true);
+        beginDrag(index, origin, true, touch);
       }, LONG_PRESS_MS);
       press = { timer, start: origin };
       map.on('mousemove', onPressMove);
@@ -255,6 +284,7 @@ export function useRouteMap(map: MapLibreMap | null, ready: boolean) {
       map.off('touchmove', onMove);
       map.off('mouseup', onUp);
       map.off('touchend', onUp);
+      map.off('touchcancel', onUp);
       if (panLocked) map.dragPan.enable();
       map.doubleClickZoom.enable();
       canvas.style.cursor = '';

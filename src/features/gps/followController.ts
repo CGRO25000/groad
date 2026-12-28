@@ -1,4 +1,5 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { getSheetHeight } from '@/app/useSheetHeight';
 import { activeVehicle, useGarageStore } from '@/features/garage/garageStore';
 import { ensureVehicleImage } from '@/features/garage/vehicleImages';
 import { SRC } from '@/features/map/style/sources';
@@ -39,8 +40,8 @@ interface Aim {
   speedMs: number;
 }
 
-// Hauteur de la feuille du bas (publiée par useSheetHeight), nulle sur grand écran.
-const sheetHeightPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-h')) || 0;
+// Hauteur de la feuille du bas (publiée par useSheetHeight), nulle sur grand écran : lue sans toucher au style, car appelée à chaque image.
+const sheetHeightPx = getSheetHeight;
 
 // Caméra et repère de position façon Maps : le véhicule reste à la même place à l'écran et glisse en continu
 // entre deux mesures (extrapolation de sa vitesse, projection sur le parcours en navigation).
@@ -55,6 +56,12 @@ export function nudgeZoom(delta: number): boolean {
 export function startFollowController(map: MapLibreMap): () => void {
   const container = map.getContainer();
   const now = () => performance.now();
+  // Hauteur du conteneur mémorisée : la relire à chaque image forcerait un calcul de mise en page.
+  let containerHeight = container.clientHeight;
+  const sizeObserver = new ResizeObserver(() => {
+    containerHeight = container.clientHeight;
+  });
+  sizeObserver.observe(container);
 
   let raf = 0;
   let lastFrame = 0;
@@ -116,7 +123,7 @@ export function startFollowController(map: MapLibreMap): () => void {
 
   function padding() {
     const rest = mode === 'heading' ? (useView3dStore.getState().on ? 0.75 : 0.7) : 0.5;
-    return { ...restPadding(container.clientHeight, sheetHeightPx(), rest), left: 0, right: 0 };
+    return { ...restPadding(containerHeight, sheetHeightPx(), rest), left: 0, right: 0 };
   }
 
   function releasePadding() {
@@ -243,6 +250,7 @@ export function startFollowController(map: MapLibreMap): () => void {
 
   return () => {
     nudgeHandler = null;
+    sizeObserver.disconnect();
     cancelAnimationFrame(raf);
     clearTimeout(returnTimer);
     unsubscribe();

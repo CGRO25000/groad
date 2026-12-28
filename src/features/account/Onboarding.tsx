@@ -91,7 +91,7 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
             consumption: parseAmount(consumption, 100),
             routingConsent: consents.routing,
             geocodingConsent: consents.geocoding,
-            geocodingConsentVersion: 1,
+            geocodingConsentVersion: 2,
             osmConsent: consents.osm,
             weatherConsent: consents.weather,
           };
@@ -316,7 +316,7 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
               checked={consents.geocoding}
               onChange={(geocoding) => setConsents({ ...consents, geocoding })}
               label="Recherche d'adresse"
-              description={`Envoie le texte saisi à ${SERVICE_HOSTS.geocoding} ou, en secours pour les villes, à ${SERVICE_HOSTS.geocodingFallback}.`}
+              description={`Envoie le texte saisi à ${SERVICE_HOSTS.geocoding}, ou à ${SERVICE_HOSTS.geocodingExact} pour une adresse exacte, et en dernier secours à ${SERVICE_HOSTS.geocodingFallback} pour les villes.`}
             />
             <Switch
               checked={consents.osm}

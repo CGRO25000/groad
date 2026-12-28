@@ -79,7 +79,7 @@ export function StepsEditor() {
       ) : (
         <p className="text-xs text-muted">Choisissez d'abord le départ et l'arrivée : vous pourrez ensuite ajouter des étapes.</p>
       )}
-      {ready && <p className="text-xs text-muted">Une étape peut aussi se poser en touchant la carte (option ci-dessous) ou par appui long sur le tracé.</p>}
+      {ready && <p className="text-xs text-muted">Une étape peut aussi se poser en touchant la carte (option ci-dessous), avec le viseur de la carte, ou par appui long sur le tracé. Un point se déplace en le faisant glisser.</p>}
     </div>
   );
 }

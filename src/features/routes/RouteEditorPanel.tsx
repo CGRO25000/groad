@@ -40,7 +40,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <div className="text-base leading-5 font-semibold tabular-nums break-words">{value}</div>
-      <div className="text-[10px] tracking-wide text-muted uppercase">{label}</div>
+      <div className="text-[11px] tracking-wide text-muted uppercase">{label}</div>
     </div>
   );
 }
@@ -64,12 +64,12 @@ function Tool({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={pressed}
-      className={`flex min-h-[calc(var(--btn)*0.95)] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[10px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 ${
+      className={`flex min-h-[calc(var(--btn)*0.95)] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 max-md:[@media(max-height:700px)]:min-h-11 ${
         pressed ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-fg hover:ring-1 hover:ring-line'
       }`}
     >
       <Icon className="size-5" aria-hidden="true" />
-      <span className="max-w-full truncate px-0.5">{label}</span>
+      <span className="max-w-full truncate px-0.5 max-md:[@media(max-height:700px)]:sr-only">{label}</span>
     </button>
   );
 }
@@ -103,6 +103,12 @@ export default function RouteEditorPanel() {
   const [saving, setSaving] = useState(false);
   // Réduit à la barre d'outils et à l'enregistrement (mobile) : la carte reste libre pour modifier le tracé à la main.
   const [minimized, setMinimized] = useState(false);
+  const aiming = useEditorStore((s) => s.aiming);
+
+  // Le viseur sert à viser sur la carte : sur téléphone la feuille se réduit pour la laisser libre.
+  useEffect(() => {
+    if (aiming && !window.matchMedia('(min-width: 768px)').matches) setMinimized(true);
+  }, [aiming]);
 
   const signature = path.signature;
 
@@ -184,7 +190,7 @@ export default function RouteEditorPanel() {
     <section
       ref={ref}
       aria-label="Édition du parcours"
-      className="animate-sheet fixed inset-x-0 bottom-0 z-30 flex max-h-[56dvh] flex-col rounded-t-3xl bg-surface text-fg shadow-2xl ring-1 ring-line md:inset-x-auto md:top-[calc(var(--safe-top)+var(--btn)+1.5rem)] md:bottom-auto md:left-4 md:max-h-[calc(100dvh-var(--safe-top)-var(--btn)-6rem)] md:w-96 md:rounded-3xl"
+      className="animate-sheet fixed inset-x-0 bottom-0 z-30 flex max-h-[50dvh] flex-col rounded-t-3xl bg-surface text-fg shadow-2xl ring-1 ring-line max-md:[@media(max-height:700px)]:max-h-[60dvh] md:inset-x-auto md:top-[calc(var(--safe-top)+var(--btn)+1.5rem)] md:bottom-auto md:left-4 md:max-h-[calc(100dvh-var(--safe-top)-var(--btn)-6rem)] md:w-96 md:rounded-3xl"
     >
       <SheetHandle collapsed={minimized} onToggle={() => setMinimized((v) => !v)} what="le menu du parcours" />
       <header className="flex items-center gap-2 px-4 pb-2 max-md:pt-0 md:pt-3">
@@ -215,6 +221,18 @@ export default function RouteEditorPanel() {
           <X className="size-5" />
         </button>
       </header>
+
+      {/* Chiffres clés toujours visibles, même feuille réduite : on les garde sous les yeux pendant que l'on modifie le tracé. */}
+      <div aria-label="Résumé du parcours" role="group" className="grid shrink-0 grid-cols-4 gap-x-3 px-4 pb-2">
+        <Stat label="Distance" value={formatDistance(stats.distanceM)} />
+        <Stat label="Dénivelé +" value={elevationStat(stats.ascentM)} />
+        <Stat label="Durée ≈" value={hasRoute ? formatDuration(stats.durationS) : dash} />
+        {routed ? (
+          <Stat label="Difficulté" value={RATING_LABEL[applyShift(analysis.rating, ratingShift)]} />
+        ) : (
+          share !== null && <Stat label="Terrain" value={`${Math.round(share * 100)} %`} />
+        )}
+      </div>
 
       <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-2 ${minimized ? 'max-md:hidden' : ''}`}>
         <RouteSettings />
@@ -248,20 +266,18 @@ export default function RouteEditorPanel() {
           </button>
         </div>
 
-        <div className="grid grid-cols-4 gap-x-3 gap-y-2">
-          <Stat label="Distance" value={formatDistance(stats.distanceM)} />
-          <Stat label="Dénivelé +" value={elevationStat(stats.ascentM)} />
-          <Stat label="Durée ≈" value={hasRoute ? formatDuration(stats.durationS) : dash} />
-          {share !== null && <Stat label="Terrain" value={`${Math.round(share * 100)} %`} />}
-          {routed && <Stat label="Difficulté" value={RATING_LABEL[applyShift(analysis.rating, ratingShift)]} />}
-          {expanded && (
-            <>
-              <Stat label="Dénivelé −" value={elevationStat(stats.descentM)} />
-              <Stat label="Alt. min" value={elevationStat(stats.minEleM)} />
-              <Stat label="Alt. max" value={elevationStat(stats.maxEleM)} />
-            </>
-          )}
-        </div>
+        {(expanded || (routed && share !== null)) && (
+          <div className="grid grid-cols-4 gap-x-3 gap-y-2">
+            {routed && share !== null && <Stat label="Terrain" value={`${Math.round(share * 100)} %`} />}
+            {expanded && (
+              <>
+                <Stat label="Dénivelé −" value={elevationStat(stats.descentM)} />
+                <Stat label="Alt. min" value={elevationStat(stats.minEleM)} />
+                <Stat label="Alt. max" value={elevationStat(stats.maxEleM)} />
+              </>
+            )}
+          </div>
+        )}
 
         {expanded && hasRoute && (
           dense && smoothed ? (

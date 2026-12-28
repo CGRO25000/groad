@@ -59,6 +59,25 @@ describe('editorStore', () => {
     expect(store().closed).toBe(false);
   });
 
+  it('place un point sous le viseur d’un coup, annulable, en le gardant sélectionné', () => {
+    for (const p of [A, B, C]) store().addPoint(p);
+    store().relocatePoint(1, D);
+    expect(store().points).toEqual([A, D, C]);
+    expect(store().selected).toBe(1);
+    store().undo();
+    expect(store().points).toEqual([A, B, C]);
+  });
+
+  it('active le viseur sans toucher au tracé, et le coupe à la fermeture', () => {
+    store().addPoint(A);
+    store().setAiming(true);
+    expect(store().aiming).toBe(true);
+    expect(store().dirty).toBe(true);
+    expect(store().past).toHaveLength(1);
+    store().close();
+    expect(store().aiming).toBe(false);
+  });
+
   it('refuse de fermer une boucle avec moins de trois points', () => {
     store().addPoint(A);
     store().addPoint(B);

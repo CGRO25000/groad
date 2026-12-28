@@ -161,11 +161,13 @@ describe('registre des profils', () => {
     const storage = new MemoryStorage();
     storage.setItem(ACCOUNTS_KEY, JSON.stringify([
       { id: 'old', ns: 'groad-old', name: 'Ancien', setup: { geocodingConsent: true } },
-      { id: 'new', ns: 'groad-new', name: 'Nouveau', setup: { geocodingConsent: true, geocodingConsentVersion: 1 } },
+      { id: 'v1', ns: 'groad-v1', name: 'Version 1', setup: { geocodingConsent: true, geocodingConsentVersion: 1 } },
+      { id: 'new', ns: 'groad-new', name: 'Nouveau', setup: { geocodingConsent: true, geocodingConsentVersion: 2 } },
     ]));
-    const [oldProfile, newProfile] = loadProfiles(storage);
+    const [oldProfile, v1Profile, newProfile] = loadProfiles(storage);
     expect(oldProfile.setup?.geocodingConsentVersion).toBeUndefined();
-    expect(newProfile.setup?.geocodingConsentVersion).toBe(1);
+    expect(v1Profile.setup?.geocodingConsentVersion).toBeUndefined();
+    expect(newProfile.setup?.geocodingConsentVersion).toBe(2);
   });
 
   it("lève une erreur claire quand le stockage refuse l'écriture", () => {

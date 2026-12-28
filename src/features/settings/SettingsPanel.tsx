@@ -6,7 +6,7 @@ import { useUiStore } from '@/app/uiStore';
 import { activeVehicle, useGarageStore } from '@/features/garage/garageStore';
 import { DEFAULT_ROUTER_URL, isValidRouterUrl, normalizeRouterUrl } from '@/features/routing/brouter';
 import { OVERPASS_HOST } from '@/features/analysis/endpoint';
-import { FALLBACK_GEOCODER_HOST, GEOCODER_HOST } from '@/features/geocoding/photon';
+import { EXACT_GEOCODER_HOST, FALLBACK_GEOCODER_HOST, GEOCODER_HOST } from '@/features/geocoding/photon';
 import { WEATHER_HOST } from '@/features/weather/openMeteo';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
 import { ACTIVITIES } from '@/features/routes/types';
@@ -220,7 +220,7 @@ export default function SettingsPanel() {
           checked={geocodingConsent}
           onChange={setGeocodingConsent}
           label="Recherche d'adresse en ligne"
-          description={`Envoie le texte saisi à ${GEOCODER_HOST} ou, en secours pour les villes, à ${FALLBACK_GEOCODER_HOST}.`}
+          description={`Envoie le texte saisi à ${GEOCODER_HOST}, ou à ${EXACT_GEOCODER_HOST} pour une adresse exacte, et en dernier secours à ${FALLBACK_GEOCODER_HOST} pour les villes.`}
         />
         <div className="mt-2">
           <Switch

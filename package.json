@@ -10,6 +10,8 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "phone": "vite --open /phone.html",
+    "phone:touch": "node scripts/phone-touch.mjs",
     "icons": "pwa-assets-generator"
   },
   "dependencies": {

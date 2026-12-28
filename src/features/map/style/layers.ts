@@ -553,6 +553,9 @@ export const ROUTE_LAYER = {
   savedLine: 'routes-saved-line',
 } as const;
 
+// Écran tactile (pointeur « grossier ») : l'édition du tracé se fait au doigt.
+const touchScreen = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
 // Repères des lieux : points d'intérêt du parcours (et photos) et résultats de recherche, touchables.
 export const POI_LAYER = 'route-pois';
 export const POI_RESULTS_LAYER = 'poi-results';
@@ -581,6 +584,8 @@ function routeLayers(p: Palette): LayerSpecification[] {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
   const vertexColor = expr(['match', ['get', 'role'], 'start', p.routeStart, 'end', p.routeEnd, '#ffffff']);
   const lineColor = surfaceColor(p);
+  // Doigt : poignées d'édition plus grosses, zones de saisie plus larges.
+  const touch = touchScreen();
   return [
     {
       id: 'routes-saved-halo',
@@ -652,7 +657,7 @@ function routeLayers(p: Palette): LayerSpecification[] {
       type: 'circle',
       source: SRC.routeMid,
       paint: {
-        'circle-radius': 5,
+        'circle-radius': touch ? 7 : 5,
         'circle-color': '#ffffff',
         'circle-opacity': 0.8,
         'circle-stroke-color': p.route,
@@ -664,7 +669,7 @@ function routeLayers(p: Palette): LayerSpecification[] {
       type: 'circle',
       source: SRC.routePoints,
       paint: {
-        'circle-radius': expr(['case', ['get', 'selected'], 11, 8]),
+        'circle-radius': expr(['case', ['get', 'selected'], touch ? 15 : 11, touch ? 11 : 8]),
         'circle-color': vertexColor,
         'circle-stroke-color': expr(['case', ['get', 'selected'], p.route, p.routeCasing]),
         'circle-stroke-width': expr(['case', ['get', 'selected'], 4, 2.5]),
@@ -674,13 +679,13 @@ function routeLayers(p: Palette): LayerSpecification[] {
       id: ROUTE_LAYER.midHit,
       type: 'circle',
       source: SRC.routeMid,
-      paint: { 'circle-radius': 16, 'circle-opacity': 0, 'circle-stroke-opacity': 0 },
+      paint: { 'circle-radius': touch ? 24 : 16, 'circle-opacity': 0, 'circle-stroke-opacity': 0 },
     },
     {
       id: ROUTE_LAYER.pointsHit,
       type: 'circle',
       source: SRC.routePoints,
-      paint: { 'circle-radius': 20, 'circle-opacity': 0, 'circle-stroke-opacity': 0 },
+      paint: { 'circle-radius': touch ? 28 : 20, 'circle-opacity': 0, 'circle-stroke-opacity': 0 },
     },
     {
       id: 'profile-cursor',

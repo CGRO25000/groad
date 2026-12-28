@@ -58,17 +58,24 @@ export default function QuickNavSheet() {
       return;
     }
     const visualViewport = window.visualViewport;
-    const update = () => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
       setViewport({
         bottom: Math.max(0, Math.max(window.innerHeight, document.documentElement.clientHeight) - visualViewport.height - visualViewport.offsetTop),
         height: visualViewport.height,
       });
     };
-    update();
+    // Le clavier fait émettre ces événements en rafale : une seule mise à jour par image.
+    const update = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
     visualViewport.addEventListener('resize', update);
     visualViewport.addEventListener('scroll', update);
     window.addEventListener('resize', update);
     return () => {
+      cancelAnimationFrame(frame);
       visualViewport.removeEventListener('resize', update);
       visualViewport.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
@@ -82,10 +89,14 @@ export default function QuickNavSheet() {
 
   const dismissKeyboard = () => ref.current?.querySelector<HTMLInputElement>('input[aria-label="Destination"]')?.blur();
 
-  // L'itinéraire se recalcule dès que la destination, le véhicule ou le terrain changent.
+  // L'itinéraire se recalcule dès que la destination, le véhicule ou le terrain changent : sans attendre pour une nouvelle destination,
+  // avec un court délai pour un changement de véhicule ou de terrain (plusieurs touches de suite ne donnent qu'un calcul).
+  const lastDestination = useRef(destination);
   useEffect(() => {
+    const sameDestination = lastDestination.current === destination;
+    lastDestination.current = destination;
     if (!destination) return;
-    const timer = setTimeout(() => void computeQuickRoute(), 250);
+    const timer = setTimeout(() => void computeQuickRoute(), sameDestination ? 250 : 0);
     return () => clearTimeout(timer);
   }, [destination, activity, terrain, consent]);
 
@@ -224,37 +235,37 @@ export default function QuickNavSheet() {
             {error}
           </p>
         )}
+      </div>
+
+      <footer className={`${compact && (editing || collapsed) ? 'hidden' : ''} shrink-0 space-y-2 px-4 pt-1 pb-[calc(var(--safe-bottom)+0.75rem)]`}>
         {route && status === 'ready' && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 p-3">
-            <div>
-              <div className="text-xl font-semibold tabular-nums">{formatDuration(route.stats.durationS)}</div>
-              <div className="text-sm text-muted tabular-nums">{formatDistance(route.stats.distanceM)}</div>
-            </div>
+          <div role="status" aria-label="Itinéraire calculé" className="flex items-center gap-3 px-1">
+            <span className="text-xl font-semibold tabular-nums">{formatDuration(route.stats.durationS)}</span>
+            <span className="min-w-0 flex-1 text-sm text-muted tabular-nums">{formatDistance(route.stats.distanceM)}</span>
             {route.rating && <RatingBadge rating={route.rating} activity={route.activity} />}
           </div>
         )}
-      </div>
-
-      <footer className={`${compact && (editing || collapsed) ? 'hidden' : ''} flex shrink-0 gap-2 px-4 pt-1 pb-[calc(var(--safe-bottom)+0.75rem)]`}>
-        <button
-          type="button"
-          aria-label="Enregistrer le parcours"
-          title="Enregistrer le parcours"
-          disabled={status !== 'ready'}
-          onClick={() => void saveQuickRoute()}
-          className="grid min-h-[calc(var(--btn)*0.95)] w-[calc(var(--btn)*0.95)] shrink-0 place-items-center rounded-2xl bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
-        >
-          <Save className="size-5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          disabled={status !== 'ready'}
-          onClick={() => startQuickNavigation()}
-          className="flex min-h-[calc(var(--btn)*1.05)] flex-1 items-center justify-center gap-2 rounded-2xl bg-accent px-3 text-lg font-bold text-accent-fg shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
-        >
-          <Play className="size-6 fill-current" aria-hidden="true" />
-          Démarrer la navigation
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            aria-label="Enregistrer le parcours"
+            title="Enregistrer le parcours"
+            disabled={status !== 'ready'}
+            onClick={() => void saveQuickRoute()}
+            className="grid min-h-[calc(var(--btn)*0.95)] w-[calc(var(--btn)*0.95)] shrink-0 place-items-center rounded-2xl bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+          >
+            <Save className="size-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            disabled={status !== 'ready'}
+            onClick={() => startQuickNavigation()}
+            className="flex min-h-[calc(var(--btn)*1.05)] flex-1 items-center justify-center gap-2 rounded-2xl bg-accent px-3 text-lg font-bold text-accent-fg shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
+          >
+            <Play className="size-6 fill-current" aria-hidden="true" />
+            Démarrer la navigation
+          </button>
+        </div>
       </footer>
     </section>
   );

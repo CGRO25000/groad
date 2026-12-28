@@ -30,7 +30,7 @@ import { buildInstructions } from './instructions';
 import { duskWarning, nightNote, weatherNote } from './liveAlerts';
 import { useNavStore, type NavProfile } from './navStore';
 import { buildRoutePath, buildTrackPath, cumulative, pointAt, snapToPath } from './path';
-import { rejoinPoint, spliceDetour } from './reroute';
+import { detourIsPoor, fartherRejoin, rejoinPoint, remainingVia, spliceDetour } from './reroute';
 import type { NavPath } from './types';
 
 export type NavTarget = { kind: 'route'; route: Route } | { kind: 'track'; track: Track };
@@ -54,6 +54,10 @@ let rerouteAbort: AbortController | null = null;
 let lastRerouteFailAt = 0;
 // Après un échec, le recalcul automatique ne réessaie pas avant ce délai.
 const REROUTE_RETRY_MS = 30_000;
+// Un recalcul sans réponse au bout de ce délai est abandonné (le service est réessayé une fois) : la navigation ne reste pas bloquée sur « Recalcul… ».
+const REROUTE_TIMEOUT_MS = 12_000;
+// Au-delà, la dernière position connue est trop ancienne pour y faire partir un itinéraire.
+const MAX_FIX_AGE_MS = 30_000;
 // État de la vue 3D avant la navigation, à rétablir à son arrêt ; null si la navigation ne l'a pas touchée.
 let restore3d: boolean | null = null;
 
@@ -194,7 +198,9 @@ function warnAhead(list: Attention[], distanceM: number, activity: Activity) {
 function handleReroute(offRoute: boolean) {
   const { reroute, setReroute } = nav.getState();
   if (!offRoute) {
-    if (reroute.status !== 'idle' && reroute.status !== 'computing') setReroute({ status: 'idle', message: null });
+    // De retour sur le parcours : un calcul en cours ne sert plus, on l'abandonne.
+    if (reroute.status === 'computing') rerouteAbort?.abort();
+    if (reroute.status !== 'idle') setReroute({ status: 'idle', message: null });
     return;
   }
   const mode = useSettingsStore.getState().rerouteMode;
@@ -210,54 +216,97 @@ export function dismissReroute(): void {
   nav.getState().setReroute({ status: 'dismissed', message: null });
 }
 
-// Calcule un itinéraire de la position actuelle jusqu'à un point du parcours situé un peu plus loin, puis suit ce nouveau tracé.
+interface DetourLeg {
+  coords: LngLat[];
+  surface: SurfaceRun[];
+  distanceM: number;
+  maneuvers?: RouterManeuver[];
+}
+
+// Calcule un itinéraire de la position actuelle jusqu'à un point du parcours situé devant, puis suit ce nouveau tracé.
 export async function rerouteNow(): Promise<void> {
   const state = nav.getState();
-  const fix = useGpsStore.getState().fix;
-  if (state.status !== 'running' || !state.path || !fix || state.reroute.status === 'computing') return;
+  const first = useGpsStore.getState().fix;
+  if (state.status !== 'running' || !state.path || !first || state.reroute.status === 'computing') return;
 
   const fail = (message: string) => {
     lastRerouteFailAt = Date.now();
     nav.getState().setReroute({ status: 'failed', message });
   };
+  if (Date.now() - first.timestamp > MAX_FIX_AGE_MS) {
+    fail('Position GPS trop ancienne : le recalcul reprendra avec le prochain signal.');
+    return;
+  }
   const settings = useSettingsStore.getState();
   // Hors ligne, ou sans accord pour le calcul en ligne : calcul sur l'appareil, d'après les voies des tuiles de la carte (approximatif).
   const local = isOffline() || !settings.routingConsent;
 
-  const origin: LngLat = [fix.lng, fix.lat];
   const basePath = state.path;
-  const rejoin = rejoinPoint(basePath, snapToPath(basePath, origin, null).distanceM);
+  // La progression connue lève l'ambiguïté d'un parcours qui repasse au même endroit (boucle, aller-retour).
+  const hintM = state.progress?.distanceM ?? null;
   rerouteAbort?.abort();
   const abort = new AbortController();
   rerouteAbort = abort;
   nav.getState().setReroute({ status: 'computing', message: null });
 
+  const spec = profileSpec(state.activity, state.profile.terrain, state.profile.difficulty);
+  const route = (from: LngLat, to: LngLat): Promise<DetourLeg> =>
+    local
+      ? import('./localRoute').then(({ routeLocally }) => routeLocally(from, to, state.activity, abort.signal))
+      : fetchLeg(from, to, spec, settings.routerUrl, abort.signal, state.activity, { timeoutMs: REROUTE_TIMEOUT_MS });
+
   try {
-    let leg: { coords: LngLat[]; surface: SurfaceRun[]; maneuvers?: RouterManeuver[] };
-    if (local) {
-      const { routeLocally } = await import('./localRoute');
-      leg = await routeLocally(origin, rejoin.lngLat, state.activity, abort.signal);
-    } else {
-      const spec = profileSpec(state.activity, state.profile.terrain, state.profile.difficulty);
-      leg = await fetchLeg(origin, rejoin.lngLat, spec, settings.routerUrl, abort.signal, state.activity);
-    }
-    const now = nav.getState();
-    if (abort.signal.aborted || now.status !== 'running' || now.path !== basePath) return;
-    // De retour sur le parcours pendant le calcul : le nouvel itinéraire ne sert plus.
-    if (!now.offRoute) {
-      now.setReroute({ status: 'idle', message: null });
+    let fix = first;
+    for (let attempt = 0; ; attempt++) {
+      const origin: LngLat = [fix.lng, fix.lat];
+      const here = snapToPath(basePath, origin, hintM);
+      let rejoin = rejoinPoint(basePath, here.distanceM, here.offRouteM);
+      let leg = await route(origin, rejoin.lngLat);
+      // Détour démesuré pour rejoindre ce point : une jonction plus loin donne parfois un trajet restant plus court.
+      if (detourIsPoor(leg.distanceM, haversineM(origin, rejoin.lngLat)) && rejoin.distanceM < basePath.totalM) {
+        const far = fartherRejoin(basePath, rejoin);
+        const farLeg = await route(origin, far.lngLat).catch((error: unknown) => {
+          if (abort.signal.aborted) throw error;
+          return null;
+        });
+        if (farLeg && remainingVia(farLeg.distanceM, basePath, far) < remainingVia(leg.distanceM, basePath, rejoin)) {
+          leg = farLeg;
+          rejoin = far;
+        }
+      }
+
+      const now = nav.getState();
+      if (abort.signal.aborted || now.status !== 'running' || now.path !== basePath) return;
+      // De retour sur le parcours pendant le calcul : le nouvel itinéraire ne sert plus.
+      if (!now.offRoute) {
+        now.setReroute({ status: 'idle', message: null });
+        return;
+      }
+      const prefixM = haversineM(origin, leg.coords[0]);
+      const maneuvers = leg.maneuvers?.map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + prefixM }));
+      const path = spliceDetour(basePath, { coords: [origin, ...leg.coords], surface: leg.surface, maneuvers }, rejoin);
+
+      // Le véhicule a roulé pendant le calcul : s'il n'est plus près du nouveau tracé, on recalcule depuis sa position actuelle.
+      const latest = useGpsStore.getState().fix;
+      const moved = latest !== null && latest !== fix && latest.accuracy <= MAX_ACCURACY_M;
+      if (attempt === 0 && moved && snapToPath(path, [latest.lng, latest.lat], null).offRouteM > Math.max(settings.offRouteM, 60)) {
+        fix = latest;
+        continue;
+      }
+
+      said = new Set();
+      offCount = 0;
+      now.replacePath(path, buildInstructions(path), attentionFor(navEvents, path));
+      // Position déjà connue sur le nouveau tracé : le bandeau ne repasse pas par « Recherche de votre position ».
+      const at = moved ? latest : fix;
+      const progress = snapToPath(path, [at.lng, at.lat], null);
+      nav.getState().update({ progress, nextIndex: nextInstructionIndex(nav.getState().instructions, progress.distanceM) });
+      buzz([150, 80, 150]);
+      speak(local ? 'Itinéraire approximatif calculé sur la carte' : 'Nouvel itinéraire calculé');
+      if (local) {
+        useToastStore.getState().push({ id: 'reroute-local', kind: 'info', message: "Itinéraire approximatif calculé sur l'appareil, d'après les voies de la carte : gardez un œil sur la signalisation." });
+      }
       return;
-    }
-    const prefixM = haversineM(origin, leg.coords[0]);
-    const maneuvers = leg.maneuvers?.map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + prefixM }));
-    const path = spliceDetour(basePath, { coords: [origin, ...leg.coords], surface: leg.surface, maneuvers }, rejoin);
-    said = new Set();
-    offCount = 0;
-    now.replacePath(path, buildInstructions(path), attentionFor(navEvents, path));
-    buzz([150, 80, 150]);
-    speak(local ? 'Itinéraire approximatif calculé sur la carte' : 'Nouvel itinéraire calculé');
-    if (local) {
-      useToastStore.getState().push({ id: 'reroute-local', kind: 'info', message: "Itinéraire approximatif calculé sur l'appareil, d'après les voies de la carte : gardez un œil sur la signalisation." });
     }
   } catch (error) {
     if (abort.signal.aborted) return;
@@ -320,12 +369,14 @@ export async function detourVia(target: LngLat, name: string): Promise<string | 
 
   const origin: LngLat = [fix.lng, fix.lat];
   const basePath = state.path;
-  const here = snapToPath(basePath, origin, null).distanceM;
+  const here = snapToPath(basePath, origin, state.progress?.distanceM ?? null).distanceM;
   const along = snapToPath(basePath, target, null).distanceM;
   const rejoinM = Math.min(basePath.totalM, Math.max(along + DETOUR_REJOIN_M, here + MIN_REJOIN_M));
   const rejoin = { distanceM: rejoinM, lngLat: pointAt(basePath, rejoinM) };
 
   rerouteAbort?.abort();
+  // Un recalcul interrompu par ce détour ne doit pas laisser l'état sur « calcul en cours ».
+  if (state.reroute.status === 'computing') nav.getState().setReroute({ status: 'idle', message: null });
   const abort = new AbortController();
   rerouteAbort = abort;
   try {
@@ -339,8 +390,8 @@ export async function detourVia(target: LngLat, name: string): Promise<string | 
     } else {
       const spec = profileSpec(state.activity, state.profile.terrain, state.profile.difficulty);
       [to, back] = await Promise.all([
-        fetchLeg(origin, target, spec, settings.routerUrl, abort.signal, state.activity),
-        fetchLeg(target, rejoin.lngLat, spec, settings.routerUrl, abort.signal, state.activity),
+        fetchLeg(origin, target, spec, settings.routerUrl, abort.signal, state.activity, { timeoutMs: REROUTE_TIMEOUT_MS }),
+        fetchLeg(target, rejoin.lngLat, spec, settings.routerUrl, abort.signal, state.activity, { timeoutMs: REROUTE_TIMEOUT_MS }),
       ]);
     }
     const now = nav.getState();

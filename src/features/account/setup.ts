@@ -13,7 +13,7 @@ export function applyProfileSetup(): void {
   const settings = useSettingsStore.getState();
   settings.setDefaultActivity(setup.activity);
   settings.setRoutingConsent(setup.routingConsent);
-  settings.setGeocodingConsent(setup.geocodingConsent && setup.geocodingConsentVersion === 1);
+  settings.setGeocodingConsent(setup.geocodingConsent && setup.geocodingConsentVersion === 2);
   settings.setOsmConsent(setup.osmConsent);
   settings.setWeatherConsent(setup.weatherConsent);
 

@@ -1,4 +1,4 @@
-import { MapPin, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { parseCoordinates, SYSTEM_LABEL } from '@/features/coords/parse';
 import { formatDecimal } from '@/features/coords/projections';
@@ -7,17 +7,20 @@ import { isCompactLayout } from '@/app/useCompactLayout';
 import { useMapStore } from '@/features/map/mapStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import type { LngLat } from '@/lib/geo';
-import { FALLBACK_GEOCODER_HOST, GEOCODER_HOST, searchPlaces, type Place } from './photon';
+import { EXACT_GEOCODER_HOST, FALLBACK_GEOCODER_HOST, GEOCODER_HOST, type Place } from './photon';
+import { PlaceResults } from './PlaceResults';
+import { usePlaceLookup } from './usePlaceLookup';
 
 const MIN_QUERY = 3;
-const DEBOUNCE_MS = 350;
+export const NO_RESULT = "Aucun résultat, même approchant. Vérifiez l'orthographe ou essayez le nom de la commune.";
 
-export function GeocodingConsent() {
+export function GeocodingConsent({ extra }: { extra?: string }) {
   const setGeocodingConsent = useSettingsStore((s) => s.setGeocodingConsent);
   return (
     <div className="space-y-3 rounded-2xl bg-surface-2 p-3 text-sm" onMouseDown={(e) => e.preventDefault()}>
       <p>
-        La recherche d'adresse envoie le texte saisi et la zone affichée à <strong>{GEOCODER_HOST}</strong>. En secours, le texte est envoyé à <strong>{FALLBACK_GEOCODER_HOST}</strong> pour trouver des villes.
+        La recherche d'adresse envoie le texte saisi et la zone affichée à <strong>{GEOCODER_HOST}</strong> (Komoot, données OpenStreetMap). Si ce service ne répond pas, ou si vous demandez l'adresse exacte, le texte est envoyé à{' '}
+        <strong>{EXACT_GEOCODER_HOST}</strong> (OpenStreetMap), puis en dernier secours à <strong>{FALLBACK_GEOCODER_HOST}</strong> pour trouver des villes. {extra}
       </p>
       <button
         type="button"
@@ -33,7 +36,7 @@ export function GeocodingConsent() {
 export function GeocodingAttribution() {
   return (
     <p className="mt-1 px-2 text-xs text-muted" onMouseDown={(event) => event.preventDefault()}>
-      Villes de secours : <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> et <a className="underline" href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>, <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.
+      Adresses : © contributeurs <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>. Villes de secours : <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> et <a className="underline" href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>, <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.
     </p>
   );
 }
@@ -57,7 +60,6 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
   const online = useOnlineStatus();
   const consent = useSettingsStore((s) => s.geocodingConsent);
   const [draft, setDraft] = useState<string | null>(null);
-  const [lookup, setLookup] = useState<{ query: string; places: Place[]; error: string | null } | null>(null);
   const [active, setActive] = useState(0);
 
   useEffect(() => {
@@ -74,28 +76,12 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
     return hit ? { id: 'coords', label: formatDecimal(hit.lngLat), detail: SYSTEM_LABEL[hit.system], lngLat: hit.lngLat } : null;
   }, [edited, query]);
   const searchable = edited && query.length >= MIN_QUERY && consent && online && !coordPlace;
-  const current = lookup && lookup.query === query ? lookup : null;
-  const places = [...(coordPlace ? [coordPlace] : []), ...(searchable ? (current?.places ?? []) : [])];
+  const lookup = usePlaceLookup(query, searchable);
+  const places = useMemo(() => [...(coordPlace ? [coordPlace] : []), ...lookup.places], [coordPlace, lookup.places]);
 
   useEffect(() => {
-    if (!searchable) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      const center = useMapStore.getState().map?.getCenter();
-      const near: LngLat | null = center ? [center.lng, center.lat] : null;
-      try {
-        const found = await searchPlaces(query, near, controller.signal);
-        setLookup({ query, places: found, error: null });
-        setActive(0);
-      } catch (error) {
-        if (!controller.signal.aborted) setLookup({ query, places: [], error: error instanceof Error ? error.message : 'Recherche impossible.' });
-      }
-    }, DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [searchable, query]);
+    setActive(0);
+  }, [lookup.places]);
 
   const choose = (place: Place) => {
     onChoose({ lngLat: place.lngLat, label: place.detail ? `${place.label}, ${place.detail}` : place.label });
@@ -111,9 +97,10 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
     } else if (e.key === 'ArrowUp' && places.length > 0) {
       e.preventDefault();
       setActive((i) => (i - 1 + places.length) % places.length);
-    } else if (e.key === 'Enter' && places[active]) {
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      choose(places[active]);
+      if (places[active]) choose(places[active]);
+      else if (searchable && !lookup.exact && !lookup.loading) lookup.searchExact();
     }
   };
 
@@ -121,11 +108,11 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
     ? null
     : !online
       ? 'Hors connexion.'
-      : !current
+      : lookup.loading
         ? places.length === 0
-          ? 'Recherche…'
+          ? lookup.exact ? "Recherche de l'adresse exacte…" : 'Recherche…'
           : null
-        : (current.error ?? (places.length === 0 ? 'Aucun résultat.' : null));
+        : (lookup.error ?? (places.length === 0 ? NO_RESULT : null));
 
   return (
     <div>
@@ -177,33 +164,21 @@ export function PlaceSearch({ placeholder, value, onChoose, onClear, actions, ar
           <GeocodingConsent />
         </div>
       )}
-      {places.length > 0 && (
-        <ul id={listId} role="listbox" aria-label="Résultats" className="mt-1 overflow-hidden rounded-2xl bg-surface-2">
-          {places.map((place, i) => (
-            <li
-              key={place.id}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => choose(place)}
-              className={`flex min-h-11 cursor-pointer items-start gap-2 px-3 py-2 text-sm ${i === active ? 'bg-accent/15' : ''}`}
-            >
-              <MapPin className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{place.label}</span>
-                {place.detail && <span className="block truncate text-xs text-muted">{place.detail}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PlaceResults
+        listId={listId}
+        label="Résultats"
+        places={places}
+        active={active}
+        onChoose={choose}
+        askExact={lookup.canAskExact ? { query, run: lookup.searchExact } : null}
+        hint={lookup.approximate ? `Pas de nom identique à « ${query} » : noms proches.` : null}
+      />
       {status && (
         <p className="mt-1 px-2 text-xs text-muted" role="status">
           {status}
         </p>
       )}
-      {consent && <GeocodingAttribution />}
+      {consent && places.length > 0 && <GeocodingAttribution />}
     </div>
   );
 }

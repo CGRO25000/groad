@@ -7,7 +7,7 @@ export interface CoordTarget {
 }
 
 interface CoordsState {
-  // Point trouvé par ses coordonnées, affiché sur la carte.
+  // Point choisi en touchant la carte, ou trouvé par ses coordonnées, affiché sur la carte.
   target: CoordTarget | null;
   setTarget: (target: CoordTarget | null) => void;
 }

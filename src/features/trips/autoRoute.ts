@@ -35,7 +35,7 @@ export class AutoPlanError extends Error {}
 const PLACE_RADIUS_M = 2500;
 const BREAK_REACH_M = 6000;
 const STAY_REACH_M = 12_000;
-const MAX_PARALLEL = 3;
+const MAX_PARALLEL = 4;
 
 export interface PlacePick {
   id: string;
@@ -278,12 +278,15 @@ export async function computeAutoPlan(input: AutoInput, signal: AbortSignal, onP
     const driveS = timeAt(timeline, toM) - timeAt(timeline, fromM);
 
     const stops: StopPlan[] = [];
-    for (const target of planBreakTargets(timeline, fromM, toM, breakMin, minutesOfClock(baseStart))) {
-      const { place, ok } = await chooseBreak(joined, target, signal);
+    // Les lieux de pause d'une journée se cherchent ensemble : leurs zones sont indépendantes.
+    const targets = planBreakTargets(timeline, fromM, toM, breakMin, minutesOfClock(baseStart));
+    const chosen = await Promise.all(targets.map((target) => chooseBreak(joined, target, signal)));
+    targets.forEach((target, i) => {
+      const { place, ok } = chosen[i];
       if (!ok) places = false;
       const alongM = place ? Math.min(Math.max(place.alongM, fromM), toM) : target.m;
       stops.push({ kind: target.kind, alongM, minutes: target.minutes, lngLat: place?.lngLat ?? interpolateAlong(joined.coords, joined.cum, target.m), place, at: '' });
-    }
+    });
 
     if (usableFuel && toM - fromM > usableFuel) {
       let cur = fromM;

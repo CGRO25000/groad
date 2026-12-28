@@ -14,7 +14,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <div className="truncate text-lg leading-6 font-semibold tabular-nums">{value}</div>
-      <div className="text-[10px] tracking-wide text-muted uppercase">{label}</div>
+      <div className="text-[11px] tracking-wide text-muted uppercase">{label}</div>
     </div>
   );
 }
@@ -52,7 +52,7 @@ export function MeasureCard() {
   const grade = summary ? averageGradePct(distanceM, summary.startM, summary.endM) : null;
 
   return (
-    <section aria-label="Mesure sur la carte" className="pointer-events-auto w-full space-y-2 rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line backdrop-blur-md">
+    <section aria-label="Mesure sur la carte" className="pointer-events-auto w-full space-y-2 rounded-3xl bg-surface/95 p-3 shadow-lg ring-1 ring-line">
       <div className="flex items-center gap-2">
         <Ruler className="size-5 shrink-0 text-accent" aria-hidden="true" />
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">Mesure</h2>

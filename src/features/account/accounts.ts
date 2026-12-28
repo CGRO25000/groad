@@ -20,7 +20,7 @@ export interface ProfileSetup {
   consumption?: number;
   routingConsent: boolean;
   geocodingConsent: boolean;
-  geocodingConsentVersion?: 1;
+  geocodingConsentVersion?: 2;
   osmConsent: boolean;
   weatherConsent: boolean;
 }
@@ -89,7 +89,7 @@ function readSetup(raw: unknown): ProfileSetup | undefined {
     consumption: num(raw.consumption, 0.1, 100),
     routingConsent: raw.routingConsent === true,
     geocodingConsent: raw.geocodingConsent === true,
-    geocodingConsentVersion: raw.geocodingConsentVersion === 1 ? 1 : undefined,
+    geocodingConsentVersion: raw.geocodingConsentVersion === 2 ? 2 : undefined,
     osmConsent: raw.osmConsent === true,
     weatherConsent: raw.weatherConsent === true,
   };

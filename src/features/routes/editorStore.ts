@@ -55,6 +55,8 @@ interface EditorState {
   path: PathInfo;
   routingError: string | null;
   selected: number | null;
+  // Viseur : repère au centre de la carte pour poser ou déplacer un point sans que le doigt le cache.
+  aiming: boolean;
   past: Snapshot[];
   future: Snapshot[];
   dirty: boolean;
@@ -83,6 +85,9 @@ interface EditorState {
   clearEndpoint: (which: Endpoint) => void;
   beginMove: () => void;
   movePoint: (index: number, point: LngLat) => void;
+  // Déplace un point d'un coup (annulable) : le viseur y place le point sélectionné.
+  relocatePoint: (index: number, point: LngLat) => void;
+  setAiming: (aiming: boolean) => void;
   removePoint: (index: number) => void;
   // Remplace tout le tracé (boucle générée) ; annulable.
   replacePoints: (points: LngLat[], closed: boolean) => void;
@@ -115,6 +120,7 @@ const fresh = {
   path: EMPTY_PATH,
   routingError: null,
   selected: null,
+  aiming: false,
   past: [] as Snapshot[],
   future: [] as Snapshot[],
   dirty: false,
@@ -260,6 +266,8 @@ export const useEditorStore = create<EditorState>()((rawSet, get) => {
     },
     beginMove: () => edit({}),
     movePoint: (index, point) => set({ points: get().points.map((p, i) => (i === index ? point : p)) }),
+    relocatePoint: (index, point) => edit({ points: get().points.map((p, i) => (i === index ? point : p)) }, index),
+    setAiming: (aiming) => set({ aiming }),
     removePoint: (index) => {
       const points = get().points.filter((_, i) => i !== index);
       edit({ points, closed: points.length >= 3 ? get().closed : false }, null);

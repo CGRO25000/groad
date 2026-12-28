@@ -4,7 +4,7 @@ import type { LngLat } from '@/lib/geo';
 import { attentionAhead, attentionFor } from './attention';
 import { buildInstructions } from './instructions';
 import { cumulative, pathBearing, pointAt, snapToPath } from './path';
-import { REJOIN_AHEAD_M, rejoinPoint, spliceDetour } from './reroute';
+import { detourIsPoor, fartherRejoin, REJOIN_AHEAD_M, rejoinAheadM, rejoinPoint, remainingVia, spliceDetour } from './reroute';
 import type { NavPath } from './types';
 
 const KM = 1 / 111.195;
@@ -54,6 +54,43 @@ describe('rejoinPoint', () => {
     const rejoin = rejoinPoint(path, path.totalM - 50);
     expect(rejoin.distanceM).toBeCloseTo(path.totalM, 6);
     expect(rejoin.lngLat).toEqual(path.coords.at(-1));
+  });
+
+  it('rejoint plus loin quand on est loin du parcours', () => {
+    const path = northPath();
+    expect(rejoinPoint(path, 500, 400).distanceM).toBeCloseTo(500 + 600, 6);
+    expect(rejoinPoint(path, 500, 30).distanceM).toBeCloseTo(500 + REJOIN_AHEAD_M, 6);
+  });
+});
+
+describe('choix de la jonction', () => {
+  it('recule de 300 m à 2 km selon l’écart au parcours', () => {
+    expect(rejoinAheadM(0)).toBe(300);
+    expect(rejoinAheadM(150)).toBe(300);
+    expect(rejoinAheadM(600)).toBe(900);
+    expect(rejoinAheadM(10_000)).toBe(2000);
+  });
+
+  it('juge suspect un détour sans commune mesure avec la distance à vol d’oiseau', () => {
+    expect(detourIsPoor(400, 300)).toBe(false);
+    expect(detourIsPoor(1300, 300)).toBe(false);
+    expect(detourIsPoor(2500, 300)).toBe(true);
+  });
+
+  it('propose une jonction plus lointaine, bornée par l’arrivée', () => {
+    const path = northPath();
+    const near = rejoinPoint(path, 500);
+    const far = fartherRejoin(path, near);
+    expect(far.distanceM).toBeCloseTo(near.distanceM + 1500, 6);
+    expect(fartherRejoin(path, rejoinPoint(path, path.totalM - 10)).distanceM).toBeCloseTo(path.totalM, 6);
+  });
+
+  it('compare les trajets par la distance qu’il restera à parcourir', () => {
+    const path = northPath();
+    const near = rejoinPoint(path, 500);
+    const far = fartherRejoin(path, near);
+    expect(remainingVia(1000, path, far)).toBeLessThan(remainingVia(1000, path, near));
+    expect(remainingVia(500, path, near)).toBeCloseTo(500 + path.totalM - near.distanceM, 6);
   });
 });
 
