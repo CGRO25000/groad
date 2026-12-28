@@ -47,7 +47,8 @@ for (const theme of THEMES) {
       await expect(page.getByRole('dialog', { name: 'Statistiques et entretien' })).toBeVisible();
       expect(await violations(page)).toEqual([]);
       await page.getByRole('button', { name: 'Fermer', exact: true }).click();
-      await page.getByRole('button', { name: 'Coordonnées GPS' }).click();
+      await page.getByRole('button', { name: 'Outils', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Outils' }).getByRole('button', { name: /^Coordonnées/ }).click();
       const coords = page.getByRole('dialog', { name: 'Coordonnées' });
       await expect(coords).toBeVisible();
       await coords.getByLabel('Coordonnées à chercher').fill('46.9511, 7.4386');

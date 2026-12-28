@@ -1,4 +1,4 @@
-import { CircleDot, Crosshair, Ellipsis, FolderOpen, Layers, Luggage, MapPinPlus, Maximize, Minimize, Navigation, Settings, Waypoints, WifiOff, Wrench, type LucideIcon } from 'lucide-react';
+import { CircleDot, Ellipsis, FolderOpen, Layers, Luggage, MapPinPlus, Maximize, Minimize, Navigation, Settings, Waypoints, WifiOff, Wrench, type LucideIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { IconButton } from '@/components/IconButton';
 import { Splash } from '@/components/Splash';
@@ -221,9 +221,6 @@ export default function App() {
         <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}>
           <Settings />
         </IconButton>
-        <IconButton label="Coordonnées GPS" active={panel === 'coords'} onClick={() => togglePanel('coords')}>
-          <Crosshair />
-        </IconButton>
         <IconButton label="Outils" active={panel === 'tools'} onClick={() => togglePanel('tools')}>
           <Wrench />
         </IconButton>
@@ -296,7 +293,6 @@ export default function App() {
           {mapToolsOpen && (
             <div role="group" aria-label="Outils de la carte" className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto rounded-lg bg-surface p-2 shadow-xl ring-1 ring-line" onClick={() => setMapToolsOpen(false)}>
               <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}><Settings /></IconButton>
-              <IconButton label="Coordonnées GPS" active={panel === 'coords'} onClick={() => togglePanel('coords')}><Crosshair /></IconButton>
               <IconButton label="Outils" active={panel === 'tools'} onClick={() => togglePanel('tools')}><Wrench /></IconButton>
               <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')}><Layers /></IconButton>
               <IconButton label="Vue 3D" disabled={!map} active={view3d} onClick={toggle3d}><span className="text-[calc(var(--btn)*0.3)] leading-none font-bold">3D</span></IconButton>

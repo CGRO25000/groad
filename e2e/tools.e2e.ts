@@ -24,6 +24,11 @@ async function openTools(page: Page): Promise<void> {
   await expect(page.getByRole('dialog', { name: 'Outils' })).toBeVisible();
 }
 
+async function openCoords(page: Page): Promise<void> {
+  await openTools(page);
+  await page.getByRole('dialog', { name: 'Outils' }).getByRole('button', { name: /^Coordonnées/ }).click();
+}
+
 test.describe('outils de terrain', () => {
   test("le panneau Outils propose les six fonctions, le retour au départ attend un trajet", async ({ page }) => {
     await page.goto('/');
@@ -38,7 +43,7 @@ test.describe('outils de terrain', () => {
   test('les coordonnées de la position sont affichées en WGS84, LV95 et plus code, et copiables', async ({ page }) => {
     await mockGps(page);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Coordonnées GPS' }).click();
+    await openCoords(page);
     const dialog = page.getByRole('dialog', { name: 'Coordonnées' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId('coord-wgs84')).toHaveText('46.95108, 7.43863');
@@ -54,7 +59,7 @@ test.describe('outils de terrain', () => {
 
   test('la recherche par coordonnées reconnaît les systèmes et pose le point sur la carte', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Coordonnées GPS' }).click();
+    await openCoords(page);
     const dialog = page.getByRole('dialog', { name: 'Coordonnées' });
     const field = dialog.getByLabel('Coordonnées à chercher');
 
@@ -196,7 +201,7 @@ test.describe('outils de terrain', () => {
       navigator.geolocation.clearWatch = () => {};
     }, FIX);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Coordonnées GPS' }).click(); // demande le GPS
+    await openCoords(page); // demande le GPS
     await page.getByRole('button', { name: 'Fermer', exact: true }).click();
     await page.waitForTimeout(3500);
     await openTools(page);
