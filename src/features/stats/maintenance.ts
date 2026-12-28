@@ -1,18 +1,22 @@
 import type { Activity } from '@/features/routes/types';
 
-// Un entretien à faire tous les N kilomètres (et/ou tous les N mois), à partir de la date du dernier entretien.
+// Un entretien à faire tous les N kilomètres, N heures de moteur ou N mois (le premier atteint), à partir de la date du dernier entretien.
 export interface MaintenanceItem {
   id: string;
   name: string;
-  intervalKm: number;
+  intervalKm?: number;
+  intervalHours?: number;
   intervalMonths?: number;
-  // Date (ms) du dernier entretien : les kilomètres des traces enregistrées depuis comptent dans l'usure.
+  // Date (ms) du dernier entretien : les kilomètres et les heures des traces enregistrées depuis comptent dans l'usure.
   doneAt: number;
-  // Kilomètres déjà faits depuis cet entretien avant l'usage de Groad (pièce déjà usée au moment de l'ajout).
+  // Kilomètres et heures déjà faits depuis cet entretien avant l'usage de Groad (pièce déjà usée au moment de l'ajout).
   baseKm?: number;
+  baseHours?: number;
+  // Tâche du manuel d'entretien du véhicule dont vient cet intervalle.
+  taskId?: string;
 }
 
-export const MAX_MAINTENANCE_ITEMS = 24;
+export const MAX_MAINTENANCE_ITEMS = 40;
 const ID = /^[\w-]{1,80}$/;
 const MONTH_MS = 30.4375 * 86_400_000;
 
@@ -26,7 +30,10 @@ export function sanitizeMaintenance(v: unknown): MaintenanceItem[] {
     if (typeof raw !== 'object' || raw === null) continue;
     const r = raw as Record<string, unknown>;
     const intervalKm = num(r.intervalKm, 1, 500_000);
-    if (typeof r.id !== 'string' || !ID.test(r.id) || seen.has(r.id) || intervalKm === undefined) continue;
+    const intervalHours = num(r.intervalHours, 0.5, 20_000);
+    const intervalMonths = num(r.intervalMonths, 1, 240);
+    if (typeof r.id !== 'string' || !ID.test(r.id) || seen.has(r.id)) continue;
+    if (intervalKm === undefined && intervalHours === undefined && intervalMonths === undefined) continue;
     const name = typeof r.name === 'string' ? r.name.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
     if (!name) continue;
     seen.add(r.id);
@@ -34,9 +41,12 @@ export function sanitizeMaintenance(v: unknown): MaintenanceItem[] {
       id: r.id,
       name,
       intervalKm,
-      intervalMonths: num(r.intervalMonths, 1, 240),
+      intervalHours,
+      intervalMonths,
       doneAt: num(r.doneAt, 0, 1e15) ?? 0,
       baseKm: num(r.baseKm, 0, 500_000),
+      baseHours: num(r.baseHours, 0, 20_000),
+      taskId: typeof r.taskId === 'string' && ID.test(r.taskId) ? r.taskId : undefined,
     });
   }
   return out;
@@ -44,7 +54,8 @@ export function sanitizeMaintenance(v: unknown): MaintenanceItem[] {
 
 export interface Template {
   name: string;
-  intervalKm: number;
+  intervalKm?: number;
+  intervalHours?: number;
   intervalMonths?: number;
 }
 
@@ -65,8 +76,15 @@ export const MAINTENANCE_TEMPLATES: Record<Activity, Template[]> = {
     { name: 'Plaquettes de frein', intervalKm: 10000 },
     { name: 'Filtre à air', intervalKm: 12000, intervalMonths: 24 },
   ],
-  vtt: [
-    { name: 'Chaîne', intervalKm: 2500 },
+  quad: [
+    { name: 'Vidange moteur', intervalKm: 3000, intervalMonths: 12 },
+    { name: 'Chaîne ou cardan : graissage', intervalKm: 500 },
+    { name: 'Pneus', intervalKm: 8000 },
+    { name: 'Plaquettes de frein', intervalKm: 5000 },
+    { name: 'Filtre à air', intervalKm: 3000, intervalMonths: 12 },
+    { name: 'Soufflets de transmission', intervalKm: 5000 },
+  ],
+  vtt: [    { name: 'Chaîne', intervalKm: 2500 },
     { name: 'Plaquettes de frein', intervalKm: 3000 },
     { name: 'Pneus', intervalKm: 4000 },
     { name: 'Révision fourche et amortisseur', intervalKm: 1500, intervalMonths: 12 },
@@ -78,30 +96,42 @@ export type DueState = 'ok' | 'soon' | 'overdue';
 
 export interface MaintenanceStatus {
   usedKm: number;
-  remainingKm: number;
+  usedHours: number;
+  // Reste avant l'échéance sur chaque axe suivi (négatif : dépassé) ; null si l'entretien n'a pas d'intervalle sur cet axe.
+  remainingKm: number | null;
+  remainingHours: number | null;
   monthsSince: number;
   remainingMonths: number | null;
   state: DueState;
-  // Avancement vers l'échéance, de 0 à 1 (plafonné).
+  // Avancement vers l'échéance, de 0 à 1 (plafonné), sur l'axe le plus avancé.
   ratio: number;
 }
 
-// tracksKm : kilomètres des traces du véhicule enregistrées depuis le dernier entretien.
-export function maintenanceStatus(item: MaintenanceItem, tracksKm: number, now: number): MaintenanceStatus {
+// tracksKm, tracksHours : kilomètres et heures des traces du véhicule enregistrées depuis le dernier entretien.
+export function maintenanceStatus(item: MaintenanceItem, tracksKm: number, now: number, tracksHours = 0): MaintenanceStatus {
   const usedKm = (item.baseKm ?? 0) + tracksKm;
-  const remainingKm = item.intervalKm - usedKm;
+  const usedHours = (item.baseHours ?? 0) + tracksHours;
+  const remainingKm = item.intervalKm === undefined ? null : item.intervalKm - usedKm;
+  const remainingHours = item.intervalHours === undefined ? null : item.intervalHours - usedHours;
   const monthsSince = Math.max(0, (now - item.doneAt) / MONTH_MS);
   const remainingMonths = item.intervalMonths === undefined ? null : item.intervalMonths - monthsSince;
-  const overdue = remainingKm <= 0 || (remainingMonths !== null && remainingMonths <= 0);
-  const soon = remainingKm <= Math.max(100, item.intervalKm * 0.1) || (remainingMonths !== null && remainingMonths <= 1);
-  const ratio = Math.min(1, Math.max(usedKm / item.intervalKm, item.intervalMonths ? monthsSince / item.intervalMonths : 0));
-  return { usedKm, remainingKm, monthsSince, remainingMonths, state: overdue ? 'overdue' : soon ? 'soon' : 'ok', ratio };
+  const overdue = [remainingKm, remainingHours, remainingMonths].some((remaining) => remaining !== null && remaining <= 0);
+  const soon =
+    (remainingKm !== null && remainingKm <= Math.max(100, (item.intervalKm ?? 0) * 0.1)) ||
+    (remainingHours !== null && remainingHours <= Math.max(1, (item.intervalHours ?? 0) * 0.1)) ||
+    (remainingMonths !== null && remainingMonths <= 1);
+  const ratio = Math.min(
+    1,
+    Math.max(item.intervalKm ? usedKm / item.intervalKm : 0, item.intervalHours ? usedHours / item.intervalHours : 0, item.intervalMonths ? monthsSince / item.intervalMonths : 0),
+  );
+  return { usedKm, usedHours, remainingKm, remainingHours, monthsSince, remainingMonths, state: overdue ? 'overdue' : soon ? 'soon' : 'ok', ratio };
 }
 
 export const newMaintenanceItem = (template: Template, id: string, now: number): MaintenanceItem => ({
   id,
   name: template.name,
   intervalKm: template.intervalKm,
+  intervalHours: template.intervalHours,
   intervalMonths: template.intervalMonths,
   doneAt: now,
 });

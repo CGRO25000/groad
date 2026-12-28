@@ -12,7 +12,7 @@ import { DifficultyChoice, DifficultyReport } from './DifficultyReport';
 import { useEditorStore } from './editorStore';
 import { SurfaceBar } from './SurfaceBar';
 import { StepsEditor } from './StepsEditor';
-import { ACTIVITIES } from './types';
+import { ACTIVITY_ORDER } from './types';
 
 function routerHost(url: string): string {
   try {
@@ -115,7 +115,7 @@ export function RouteSettings() {
 
       <Disclosure title="Véhicule et terrain" summary={summary}>
         <div role="radiogroup" aria-label="Véhicule" className="no-scrollbar flex gap-2 overflow-x-auto">
-          {ACTIVITIES.map((id) => (
+          {ACTIVITY_ORDER.map((id) => (
             <button
               key={id}
               type="button"

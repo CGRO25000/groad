@@ -17,7 +17,7 @@ export function snapTerrain(percent: number): number {
 // Profils BRouter prédéfinis du plus routier au plus tout-terrain.
 const BIKE_PROFILES = ['fastbike', 'trekking', 'gravel', 'mtb'] as const;
 
-const motorKind = (activity: Activity): MotorKind => (activity === 'moto' ? 'moto' : 'car');
+const motorKind = (activity: Activity): MotorKind => (activity === 'moto' ? 'moto' : activity === 'quad' ? 'quad' : 'car');
 
 const bikeProfile = (terrain: number) => BIKE_PROFILES[Math.min(BIKE_PROFILES.length - 1, Math.floor(terrain / 25))];
 

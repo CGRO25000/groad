@@ -74,7 +74,7 @@ export default defineConfig(({ mode }) => {
           id: '/',
           name: 'Groad',
           short_name: 'Groad',
-          description: 'Navigation GPS off-road, hors ligne : voiture, moto, vélo, randonnée.',
+          description: 'Navigation GPS off-road, hors ligne : voiture, moto, quad, vélo, randonnée.',
           lang: 'fr',
           start_url: '/',
           scope: '/',

@@ -71,7 +71,7 @@ export function wayUsage(w: RawWay, activity: Activity): Usage | null {
   const kind = surfaceKind(w);
   const sub = w.subclass ?? '';
 
-  if (activity === '4x4' || activity === 'moto') {
+  if (activity === '4x4' || activity === 'moto' || activity === 'quad') {
     const factor = MOTOR_FACTOR[w.cls];
     if (factor === undefined) return null;
     return { factor, oneway: w.oneway === 1 ? 1 : w.oneway === -1 ? -1 : 0, kind };

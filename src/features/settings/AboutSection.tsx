@@ -15,7 +15,7 @@ export function AboutSection() {
   const toast = useToastStore.getState().push;
 
   const share = async () => {
-    const data = { title: 'Groad', text: 'Groad : navigation GPS off-road, hors ligne (voiture, moto, vélo, randonnée).', url: appUrl() };
+    const data = { title: 'Groad', text: 'Groad : navigation GPS off-road, hors ligne (voiture, moto, quad, vélo, randonnée).', url: appUrl() };
     try {
       if (typeof navigator.share === 'function') await navigator.share(data);
       else {

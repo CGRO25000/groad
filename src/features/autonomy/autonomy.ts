@@ -5,7 +5,7 @@ import type { Activity } from '@/features/routes/types';
 // Carburant pour les véhicules à moteur, eau à pied et à vélo.
 export type Resource = 'fuel' | 'water';
 
-export const resourceOf = (activity: Activity): Resource => (activity === '4x4' || activity === 'moto' ? 'fuel' : 'water');
+export const resourceOf = (activity: Activity): Resource => (activity === 'vtt' || activity === 'rando' ? 'water' : 'fuel');
 
 export const POI_OF: Record<Resource, PoiKind> = { fuel: 'fuel', water: 'water' };
 

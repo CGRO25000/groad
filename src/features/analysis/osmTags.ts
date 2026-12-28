@@ -63,12 +63,13 @@ export function classifyWayTags(text: string): SurfaceKind {
   return 'road';
 }
 
-const MOTORIZED = new Set<Activity>(['4x4', 'moto']);
+const MOTORIZED = new Set<Activity>(['4x4', 'moto', 'quad']);
 
 // Du tag le plus précis au plus général : le premier présent décide.
 const ACCESS_KEYS: Record<Activity, string[]> = {
   '4x4': ['motorcar', 'motor_vehicle', 'vehicle', 'access'],
   moto: ['motorcycle', 'motor_vehicle', 'vehicle', 'access'],
+  quad: ['atv', 'motor_vehicle', 'vehicle', 'access'],
   vtt: ['bicycle', 'vehicle', 'access'],
   rando: ['foot', 'access'],
 };
@@ -145,6 +146,11 @@ export function assessWay(tags: Tags, activity: Activity): Finding[] {
     }
     const limit = ['maxwidth', 'maxheight', 'maxweight', 'maxlength'].find((key) => tags[key] !== undefined);
     if (limit) findings.push({ kind: 'limit', level: 1, label: `Limite de gabarit (${limit}=${tags[limit]})` });
+  }
+
+  // Un quad passe là où passe une moto, sauf sur un sentier trop étroit pour lui.
+  if (activity === 'quad' && PATH_CLASSES.has(tags.highway ?? '') && tags.highway !== 'cycleway') {
+    findings.push({ kind: 'narrow', level: 1, label: `Sentier étroit pour un quad (highway=${tags.highway})` });
   }
 
   if (tags.ford === 'yes' || tags.highway === 'ford') findings.push({ kind: 'ford', level: 2, label: 'Gué' });

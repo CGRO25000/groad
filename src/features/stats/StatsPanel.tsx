@@ -7,7 +7,7 @@ import { ACTIVITY_INFO } from '@/features/routes/activities';
 import { newId } from '@/features/routes/routesStore';
 import { formatDistance, formatDuration, formatElevation, formatSpeedKmh } from '@/lib/format';
 import { MAINTENANCE_TEMPLATES, MAX_MAINTENANCE_ITEMS, newMaintenanceItem, type DueState, type MaintenanceItem } from './maintenance';
-import { describeStatus, dueMaintenance, maintenanceViews } from './maintenanceView';
+import { describeStatus, dueMaintenance, maintenanceViews, usageLabel } from './maintenanceView';
 import { aggregate, yearsOf, type Group, type Totals } from './stats';
 
 const FIELD = 'min-h-11 w-full rounded-2xl bg-surface-2 px-4 text-base outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent';
@@ -48,20 +48,32 @@ const fromDateInput = (text: string): number | null => {
 
 function ItemForm({ initial, onSave, onCancel }: { initial: MaintenanceItem; onSave: (item: MaintenanceItem) => void; onCancel: () => void }) {
   const [name, setName] = useState(initial.name);
-  const [km, setKm] = useState(String(initial.intervalKm));
+  const [km, setKm] = useState(initial.intervalKm ? String(initial.intervalKm) : '');
+  const [hours, setHours] = useState(initial.intervalHours ? String(initial.intervalHours) : '');
+  const [baseH, setBaseH] = useState(initial.baseHours ? String(initial.baseHours) : '');
   const [months, setMonths] = useState(initial.intervalMonths ? String(initial.intervalMonths) : '');
   const [date, setDate] = useState(toDateInput(initial.doneAt || Date.now()));
   const [base, setBase] = useState(initial.baseKm ? String(initial.baseKm) : '');
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const intervalKm = Number(km.replace(',', '.'));
-    const intervalMonths = months.trim() === '' ? undefined : Number(months.replace(',', '.'));
-    const baseKm = base.trim() === '' ? undefined : Number(base.replace(',', '.'));
+    const read = (text: string) => (text.trim() === '' ? undefined : Number(text.replace(',', '.')));
+    const positive = (v: number | undefined, digits = 0) => (v !== undefined && v > 0 ? Math.round(v * 10 ** digits) / 10 ** digits : undefined);
+    const values = { intervalKm: read(km), intervalHours: read(hours), intervalMonths: read(months), baseKm: read(base), baseHours: read(baseH) };
     const doneAt = fromDateInput(date);
-    if (!name.trim() || !Number.isFinite(intervalKm) || intervalKm < 1 || doneAt === null) return;
-    if ((intervalMonths !== undefined && !(intervalMonths >= 1)) || (baseKm !== undefined && !(baseKm >= 0))) return;
-    onSave({ ...initial, name: name.trim().slice(0, 60), intervalKm: Math.round(intervalKm), intervalMonths: intervalMonths && Math.round(intervalMonths), doneAt, baseKm: baseKm && Math.round(baseKm) });
+    const invalid = Object.values(values).some((v) => v !== undefined && !(v >= 0));
+    const hasInterval = [values.intervalKm, values.intervalHours, values.intervalMonths].some((v) => v !== undefined && v > 0);
+    if (!name.trim() || doneAt === null || invalid || !hasInterval) return;
+    onSave({
+      ...initial,
+      name: name.trim().slice(0, 60),
+      intervalKm: positive(values.intervalKm),
+      intervalHours: positive(values.intervalHours, 1),
+      intervalMonths: positive(values.intervalMonths),
+      doneAt,
+      baseKm: positive(values.baseKm),
+      baseHours: positive(values.baseHours, 1),
+    });
   };
 
   return (
@@ -73,7 +85,11 @@ function ItemForm({ initial, onSave, onCancel }: { initial: MaintenanceItem; onS
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-sm font-medium">
           Tous les (km)
-          <input inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value)} className={`${FIELD} mt-1 bg-surface`} />
+          <input inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value)} placeholder="facultatif" className={`${FIELD} mt-1 bg-surface`} />
+        </label>
+        <label className="block text-sm font-medium">
+          ou tous les (heures)
+          <input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} placeholder="facultatif" className={`${FIELD} mt-1 bg-surface`} />
         </label>
         <label className="block text-sm font-medium">
           ou tous les (mois)
@@ -86,6 +102,10 @@ function ItemForm({ initial, onSave, onCancel }: { initial: MaintenanceItem; onS
         <label className="block text-sm font-medium">
           Déjà parcouru (km)
           <input inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} placeholder="facultatif" className={`${FIELD} mt-1 bg-surface`} />
+        </label>
+        <label className="block text-sm font-medium">
+          Déjà fait (heures)
+          <input inputMode="decimal" value={baseH} onChange={(e) => setBaseH(e.target.value)} placeholder="facultatif" className={`${FIELD} mt-1 bg-surface`} />
         </label>
       </div>
       <div className="flex gap-2">
@@ -143,12 +163,12 @@ function VehicleMaintenance({ vehicle, vehicles }: { vehicle: Vehicle; vehicles:
                 <div className={`h-full rounded-full ${STATE_BAR[status.state]}`} style={{ width: `${Math.max(3, Math.round(status.ratio * 100))}%` }} />
               </div>
               <p className="text-xs text-muted">
-                {Math.round(status.usedKm).toLocaleString('fr-FR')} / {item.intervalKm.toLocaleString('fr-FR')} km · {describeStatus(status)}
+                {usageLabel(item, status)} · {describeStatus(status)}
               </p>
               <div className="flex gap-1.5">
                 <button
                   type="button"
-                  onClick={() => replace({ ...item, doneAt: now, baseKm: undefined })}
+                  onClick={() => replace({ ...item, doneAt: now, baseKm: undefined, baseHours: undefined })}
                   className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-surface-2 px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <Check className="size-3.5" aria-hidden="true" />

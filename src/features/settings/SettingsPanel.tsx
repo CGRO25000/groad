@@ -9,7 +9,7 @@ import { OVERPASS_HOST } from '@/features/analysis/endpoint';
 import { EXACT_GEOCODER_HOST, FALLBACK_GEOCODER_HOST, GEOCODER_HOST } from '@/features/geocoding/photon';
 import { WEATHER_HOST } from '@/features/weather/openMeteo';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
-import { ACTIVITIES } from '@/features/routes/types';
+import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { useOfflineModeStore } from '@/features/offline/offlineMode';
 import { BackupSection } from '@/features/backup/BackupSection';
 import { AccountSection } from '@/features/account/AccountSection';
@@ -206,7 +206,7 @@ export default function SettingsPanel() {
         <Choices
           label="Véhicule par défaut"
           value={defaultActivity}
-          options={ACTIVITIES}
+          options={ACTIVITY_ORDER}
           onChange={setDefaultActivity}
           format={(id) => ACTIVITY_INFO[id].label}
         />

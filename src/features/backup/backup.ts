@@ -7,7 +7,7 @@ import {
   restoreRoute,
   restoreTrack,
 } from '@/features/exchange/groadFile';
-import { DEFAULT_ICON, VEHICLE_ICONS, useGarageStore, type Vehicle } from '@/features/garage/garageStore';
+import { DEFAULT_ICON, MAX_YEAR, MIN_YEAR, VEHICLE_ICONS, useGarageStore, type Vehicle } from '@/features/garage/garageStore';
 import type { Feedback } from '@/features/calibration/calibration';
 import { useCalibrationStore } from '@/features/calibration/calibrationStore';
 import type { Photo } from '@/features/photos/types';
@@ -245,6 +245,7 @@ export function sanitizeVehicle(v: unknown): Vehicle {
   };
   const tank = range(v.tankL, 0.1, 2000);
   const consumption = range(v.consumption, 0.1, 100);
+  if (isNum(v.year) && Number.isInteger(v.year) && v.year >= MIN_YEAR && v.year <= MAX_YEAR) vehicle.year = v.year;
   if (tank !== undefined) vehicle.tankL = tank;
   if (consumption !== undefined) vehicle.consumption = consumption;
   const maintenance = sanitizeMaintenance(v.maintenance);

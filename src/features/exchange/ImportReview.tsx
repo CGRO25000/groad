@@ -10,7 +10,7 @@ import { ACTIVITY_INFO } from '@/features/routes/activities';
 import { pathLengthM } from '@/features/routes/geometry';
 import { showRoute } from '@/features/routes/routeActions';
 import { newId, useRoutesStore } from '@/features/routes/routesStore';
-import { ACTIVITIES, type Activity } from '@/features/routes/types';
+import { ACTIVITY_ORDER, type Activity } from '@/features/routes/types';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatDistance } from '@/lib/format';
 import { guessActivity, toRoute, toTrack } from './geoImport';
@@ -127,7 +127,7 @@ export default function ImportReview() {
         <div>
           <div className="mb-1.5 text-xs font-semibold tracking-wider text-muted uppercase">Véhicule</div>
           <div role="radiogroup" aria-label="Véhicule" className="flex flex-wrap gap-2">
-            {ACTIVITIES.map((id) => (
+            {ACTIVITY_ORDER.map((id) => (
               <button
                 key={id}
                 type="button"

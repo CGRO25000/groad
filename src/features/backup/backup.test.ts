@@ -153,15 +153,34 @@ describe('sauvegarde', () => {
   });
 
   it('borne les véhicules et refuse un identifiant dangereux', () => {
-    expect(sanitizeVehicle({ id: 'a', name: 'x'.repeat(200), activity: 'quad', icon: 'ufo', color: 'red', tankL: -3, consumption: 9999 })).toEqual({
+    expect(sanitizeVehicle({ id: 'a', name: 'x'.repeat(200), activity: 'ssv', icon: 'ufo', color: 'red', tankL: -3, consumption: 9999 })).toEqual({
       id: 'a',
       name: 'x'.repeat(60),
-      activity: 'moto',
+      activity: '4x4',
       make: '',
       model: '',
-      icon: 'moto',
+      icon: 'suv',
       color: '#3b82f6',
     });
+    expect(sanitizeVehicle({ id: 'q', name: 'Quad', activity: 'quad', icon: 'quad', color: '#3b82f6' })).toMatchObject({ activity: 'quad', icon: 'quad' });
     expect(() => sanitizeVehicle({ id: 'a b', name: 'x' })).toThrow(BackupError);
+  });
+
+  it('garde l’année du véhicule et les rappels en heures, et écarte les valeurs aberrantes', () => {
+    const vehicle = sanitizeVehicle({
+      id: 'fe',
+      name: 'FE 350',
+      activity: 'moto',
+      year: 2023,
+      maintenance: [
+        { id: 'm1', name: 'Vidange', intervalHours: 15, intervalKm: 750, doneAt: 5, baseHours: 2, taskId: 'fe350-oil' },
+        { id: 'm2', name: 'Sans fréquence' },
+      ],
+    });
+    expect(vehicle.year).toBe(2023);
+    expect(vehicle.maintenance).toEqual([{ id: 'm1', name: 'Vidange', intervalHours: 15, intervalKm: 750, doneAt: 5, baseHours: 2, taskId: 'fe350-oil' }]);
+    expect(sanitizeVehicle({ id: 'a', name: 'x', year: 1700 }).year).toBeUndefined();
+    expect(sanitizeVehicle({ id: 'a', name: 'x', year: 2023.5 }).year).toBeUndefined();
+    expect(sanitizeVehicle({ id: 'a', name: 'x', year: '2023' }).year).toBeUndefined();
   });
 });

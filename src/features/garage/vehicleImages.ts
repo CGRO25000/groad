@@ -78,6 +78,21 @@ const PAINT: Record<VehicleIcon, Paint> = {
     ctx.fillStyle = '#ffffff';
     ctx.fill();
   },
+  quad: (ctx, color) => {
+    for (const [x, y] of [[16, 10], [54, 10], [16, 46], [54, 46]]) wheel(ctx, x, y, 10, 22);
+    line(ctx, [[26, 20], [54, 20]], 4, DARK);
+    line(ctx, [[26, 56], [54, 56]], 4, DARK);
+    rounded(ctx, 29, 12, 22, 56, 9);
+    solid(ctx, color);
+    rounded(ctx, 33, 38, 14, 20, 4);
+    ctx.fillStyle = DARK;
+    ctx.fill();
+    line(ctx, [[22, 26], [58, 26]], 5, DARK);
+    ctx.beginPath();
+    ctx.arc(40, 30, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  },
   bike: (ctx, color) => {
     wheel(ctx, 38, 6, 4, 22);
     wheel(ctx, 38, 52, 4, 22);

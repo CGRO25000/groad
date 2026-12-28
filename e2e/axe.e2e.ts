@@ -56,6 +56,30 @@ for (const theme of THEMES) {
       expect(await violations(page)).toEqual([]);
     });
 
+    test('garage : formulaire, vue 3D, manuel et rappels', async ({ page }) => {
+      await page.getByRole('button', { name: 'Paramètres' }).click();
+      await page.getByRole('button', { name: /Ajouter mon véhicule|Gérer mes véhicules|Actif :/ }).click();
+      const garage = page.getByRole('dialog', { name: 'Mon garage' });
+      await garage.getByRole('button', { name: 'Ajouter un véhicule' }).click();
+      await garage.getByRole('radiogroup', { name: 'Type de véhicule' }).getByRole('radio', { name: 'Moto' }).click();
+      await garage.getByRole('combobox', { name: 'Marque' }).fill('hus');
+      await expect(garage.getByRole('option', { name: 'Husqvarna' })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+      await garage.getByRole('button', { name: 'Annuler' }).click();
+      await garage.getByRole('button', { name: 'Exemple : Husqvarna FE 350 Enduro' }).click();
+      const fiche = page.getByRole('dialog', { name: 'Husqvarna FE 350' });
+      await expect(fiche.getByTestId('vehicle-3d')).toBeVisible({ timeout: 30_000 });
+      await fiche.getByRole('group', { name: 'Organes à entretenir' }).getByRole('button', { name: /^Chaîne/ }).click();
+      await expect(fiche.getByText('Instructions')).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+      await fiche.getByRole('tab', { name: 'Manuel' }).click();
+      await fiche.getByRole('searchbox', { name: 'Rechercher dans le manuel' }).fill('vidange');
+      await fiche.getByRole('button', { name: /Vidange moteur, filtre/ }).click();
+      expect(await violations(page)).toEqual([]);
+      await fiche.getByRole('tab', { name: 'Rappels' }).click();
+      expect(await violations(page)).toEqual([]);
+    });
+
     test('mesure et inclinomètre', async ({ page }) => {
       await page.getByRole('button', { name: 'Outils', exact: true }).click();
       await page.getByRole('dialog', { name: 'Outils' }).getByRole('button', { name: /^Mesurer/ }).click();

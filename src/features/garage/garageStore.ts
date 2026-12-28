@@ -5,14 +5,19 @@ import type { Activity } from '@/features/routes/types';
 import { normalizeActivity } from '@/features/routes/activities';
 import type { MaintenanceItem } from '@/features/stats/maintenance';
 
-export const VEHICLE_ICONS = ['arrow', 'car', 'suv', 'moto', 'bike'] as const;
+export const VEHICLE_ICONS = ['arrow', 'car', 'suv', 'moto', 'quad', 'bike'] as const;
 export type VehicleIcon = (typeof VEHICLE_ICONS)[number];
+
+// Bornes de l'année modèle saisie.
+export const MIN_YEAR = 1950;
+export const MAX_YEAR = 2100;
 
 export const VEHICLE_ICON_LABEL: Record<VehicleIcon, string> = {
   arrow: 'Flèche',
   car: 'Voiture',
   suv: '4x4',
   moto: 'Moto',
+  quad: 'Quad',
   bike: 'Vélo',
 };
 
@@ -20,6 +25,7 @@ export const VEHICLE_ICON_LABEL: Record<VehicleIcon, string> = {
 export const DEFAULT_ICON: Record<Activity, VehicleIcon> = {
   '4x4': 'suv',
   moto: 'moto',
+  quad: 'quad',
   vtt: 'bike',
   rando: 'arrow',
 };
@@ -30,6 +36,8 @@ export interface Vehicle {
   activity: Activity;
   make: string;
   model: string;
+  // Année modèle : les intervalles d'entretien du constructeur en dépendent parfois.
+  year?: number;
   // Aspect du véhicule sur la carte.
   icon: VehicleIcon;
   color: string;
@@ -75,7 +83,7 @@ export const useGarageStore = create<GarageState>()(
     {
       name: storageKey('garage'),
       version: 2,
-      // v2 : quad et SSV supprimés ; les véhicules existants passent au type et à l'icône les plus proches.
+      // v2 : le SSV est supprimé ; les véhicules existants passent au type et à l'icône les plus proches.
       migrate: (stored) => {
         const state = stored as { vehicles?: Vehicle[]; activeId?: string | null };
         const vehicles = (state.vehicles ?? []).map((v) => {
@@ -92,41 +100,3 @@ export const useGarageStore = create<GarageState>()(
 export function activeVehicle(state: Pick<GarageState, 'vehicles' | 'activeId'>): Vehicle | null {
   return state.vehicles.find((v) => v.id === state.activeId) ?? null;
 }
-
-// Marques courantes par type de véhicule : suggestions de saisie, le modèle reste libre.
-export const MAKES: Record<Activity, string[]> = {
-  '4x4': [
-    'Dacia',
-    'Ford',
-    'Ineos',
-    'Isuzu',
-    'Jeep',
-    'Lada',
-    'Land Rover',
-    'Mahindra',
-    'Mercedes-Benz',
-    'Mitsubishi',
-    'Nissan',
-    'Suzuki',
-    'Toyota',
-    'Volkswagen',
-  ],
-  moto: [
-    'Beta',
-    'BMW',
-    'Ducati',
-    'Fantic',
-    'GasGas',
-    'Honda',
-    'Husqvarna',
-    'Kawasaki',
-    'KTM',
-    'Royal Enfield',
-    'Sherco',
-    'Suzuki',
-    'Triumph',
-    'Yamaha',
-  ],
-  vtt: ['BH', 'Canyon', 'Cannondale', 'Commencal', 'Cube', 'Giant', 'Lapierre', 'Orbea', 'Santa Cruz', 'Scott', 'Specialized', 'Trek'],
-  rando: [],
-};

@@ -4,7 +4,7 @@
 
 import type { Difficulty } from '@/features/analysis/types';
 
-export type MotorKind = 'car' | 'moto';
+export type MotorKind = 'car' | 'moto' | 'quad';
 
 // Multiplicateurs de coût : plus ils sont élevés, plus le calcul évite le passage. « moyen » reprend les valeurs historiques.
 const ROUGHNESS: Record<Difficulty, { path: number; grade5: number; grade4: number; veryBad: number; bad: number; soft: number }> = {
@@ -43,7 +43,7 @@ export function motorProfile(kind: MotorKind, terrainPercent: number, difficulty
   const t = Math.min(100, Math.max(0, terrainPercent)) / 100;
   const roadMul = round(1 + 4 * t);
   const terrainMul = round(1 + 4 * (1 - t));
-  const tag = kind === 'moto' ? 'motorcycle' : 'motorcar';
+  const tag = kind === 'moto' ? 'motorcycle' : kind === 'quad' ? 'atv' : 'motorcar';
   const r = ROUGHNESS[difficulty];
 
   return `---context:global

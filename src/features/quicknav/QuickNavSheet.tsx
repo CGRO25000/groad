@@ -6,7 +6,7 @@ import { SheetHandle } from '@/components/SheetHandle';
 import { RatingBadge } from '@/features/analysis/EventList';
 import { PlaceSearch } from '@/features/geocoding/PlaceSearch';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
-import { ACTIVITIES } from '@/features/routes/types';
+import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { supportsTerrain } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatDistance, formatDuration } from '@/lib/format';
@@ -191,7 +191,7 @@ export default function QuickNavSheet() {
         )}
 
         <div role="radiogroup" aria-label="Véhicule" className={`${compact && editing ? 'hidden' : ''} no-scrollbar flex gap-2 overflow-x-auto`}>
-          {ACTIVITIES.map((id) => (
+          {ACTIVITY_ORDER.map((id) => (
             <button
               key={id}
               type="button"

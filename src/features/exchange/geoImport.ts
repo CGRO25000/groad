@@ -17,6 +17,7 @@ export function guessActivity(kind: string | undefined): Activity | undefined {
   if (!kind) return undefined;
   const k = kind.toLowerCase();
   if (/(moto|enduro|trial)/.test(k)) return 'moto';
+  if (/(quad|atv)/.test(k)) return 'quad';
   if (/(bike|cycl|mtb|vtt|v\u00e9lo|velo|gravel)/.test(k)) return 'vtt';
   if (/(hik|walk|trek|rando|run|foot|trail)/.test(k)) return 'rando';
   if (/(driv|car|4x4|offroad|off-road)/.test(k)) return '4x4';

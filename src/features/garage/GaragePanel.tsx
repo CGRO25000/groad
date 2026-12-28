@@ -1,13 +1,17 @@
-import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Box, Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Panel } from '@/components/Panel';
+import { useToastStore } from '@/components/toastStore';
 import { IDENTITY_COLORS } from '@/features/identity/identity';
 import { resourceOf } from '@/features/autonomy/autonomy';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
-import { ACTIVITIES, type Activity } from '@/features/routes/types';
+import { newId } from '@/features/routes/routesStore';
+import { ACTIVITY_ORDER, type Activity } from '@/features/routes/types';
+import { BODY_LABEL, canonicalMake, suggestMakes, suggestModels, type ModelChoice } from './catalog';
 import {
   DEFAULT_ICON,
-  MAKES,
+  MAX_YEAR,
+  MIN_YEAR,
   VEHICLE_ICON_LABEL,
   VEHICLE_ICONS,
   useGarageStore,
@@ -15,6 +19,9 @@ import {
   type VehicleDraft,
 } from './garageStore';
 import { vehiclePreview } from './vehicleImages';
+import { hasModelManual, itemsToFollow, manualFor } from './manual';
+import { SuggestInput } from './SuggestInput';
+import { VehicleDetail } from './VehicleDetail';
 
 const FIELD =
   'min-h-11 w-full rounded-2xl bg-surface-2 px-4 text-base outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent';
@@ -57,11 +64,15 @@ function VehicleForm({ initial, onSave, onCancel }: { initial: VehicleDraft; onS
   const [draft, setDraft] = useState(initial);
   const [tank, setTank] = useState(show(initial.tankL));
   const [consumption, setConsumption] = useState(show(initial.consumption));
+  const [year, setYear] = useState(initial.year === undefined ? '' : String(initial.year));
   const set = (patch: Partial<VehicleDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const water = resourceOf(draft.activity) === 'water';
   const tankValue = parseAmount(tank, TANK_MAX);
   const consumptionValue = parseAmount(consumption, CONSUMPTION_MAX);
-  const makes = MAKES[draft.activity];
+  const knownMake = canonicalMake(draft.activity, draft.make);
+  const yearMax = Math.min(MAX_YEAR, new Date().getFullYear() + 1);
+  const yearValue = /^\d{4}$/.test(year.trim()) && Number(year) >= MIN_YEAR && Number(year) <= yearMax ? Number(year) : undefined;
+  const invalidYear = year.trim() !== '' && yearValue === undefined;
   const label = [draft.make, draft.model].filter(Boolean).join(' ');
 
   const changeActivity = (activity: Activity) => {
@@ -80,6 +91,7 @@ function VehicleForm({ initial, onSave, onCancel }: { initial: VehicleDraft; onS
           name: draft.name.trim() || label || ACTIVITY_INFO[draft.activity].label,
           tankL: tankValue,
           consumption: consumptionValue,
+          year: yearValue,
         });
       }}
     >
@@ -96,7 +108,7 @@ function VehicleForm({ initial, onSave, onCancel }: { initial: VehicleDraft; onS
       </label>
 
       <div role="radiogroup" aria-label="Type de véhicule" className="flex flex-wrap gap-2">
-        {ACTIVITIES.map((id) => (
+        {ACTIVITY_ORDER.map((id) => (
           <button
             key={id}
             type="button"
@@ -110,29 +122,40 @@ function VehicleForm({ initial, onSave, onCancel }: { initial: VehicleDraft; onS
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium">Marque</span>
-          <input
-            type="text"
-            list="garage-makes"
-            value={draft.make}
-            maxLength={40}
-            autoComplete="off"
-            onChange={(e) => set({ make: e.target.value })}
-            className={`${FIELD} bg-surface`}
-          />
-          <datalist id="garage-makes">
-            {makes.map((make) => (
-              <option key={make} value={make} />
-            ))}
-          </datalist>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium">Modèle</span>
-          <input type="text" value={draft.model} maxLength={40} onChange={(e) => set({ model: e.target.value })} className={`${FIELD} bg-surface`} />
-        </label>
-      </div>
+      <SuggestInput
+        label="Marque"
+        value={draft.make}
+        onChange={(make) => set({ make })}
+        onPick={(make: string) => set({ make })}
+        suggest={(query) => suggestMakes(draft.activity, query)}
+        textOf={(make) => make}
+      />
+      <SuggestInput<ModelChoice>
+        label="Modèle"
+        value={draft.model}
+        onChange={(model) => set({ model })}
+        onPick={(choice) => set({ make: choice.make, model: choice.model })}
+        suggest={(query) => suggestModels(draft.activity, draft.make, query)}
+        textOf={(choice) => (knownMake ? choice.model : `${choice.make} ${choice.model}`)}
+        detailOf={(choice) => BODY_LABEL[choice.kind]}
+      />
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">Année modèle</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          value={year}
+          maxLength={4}
+          placeholder="2023"
+          aria-invalid={invalidYear}
+          onChange={(e) => setYear(e.target.value)}
+          className={`${FIELD} bg-surface aria-invalid:ring-2 aria-invalid:ring-danger`}
+        />
+        <span className="block text-xs text-muted">
+          Facultatif. Certains intervalles d’entretien du constructeur changent selon l’année.
+          {invalidYear ? ` Saisissez une année entre ${MIN_YEAR} et ${new Date().getFullYear() + 1}.` : ''}
+        </span>
+      </label>
 
       <div>
         <div className="mb-1 text-sm font-medium">Autonomie</div>
@@ -231,17 +254,43 @@ function VehicleForm({ initial, onSave, onCancel }: { initial: VehicleDraft; onS
   );
 }
 
+// Véhicule d'exemple : la Husqvarna FE 350 (enduro 4 temps), dont le manuel est détaillé.
+const EXAMPLE: VehicleDraft = {
+  name: 'Husqvarna FE 350',
+  activity: 'moto',
+  make: 'Husqvarna',
+  model: 'FE 350',
+  icon: 'moto',
+  color: '#1d4ed8',
+  tankL: 8.5,
+};
+
 export default function GaragePanel() {
   const vehicles = useGarageStore((s) => s.vehicles);
   const activeId = useGarageStore((s) => s.activeId);
   const store = useGarageStore.getState;
   // null : liste ; 'new' : ajout ; un identifiant : modification.
   const [editing, setEditing] = useState<string | 'new' | null>(null);
+  // Fiche du véhicule ouverte (vue 3D, manuel, rappels).
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const initial = editing && editing !== 'new' ? vehicles.find((v) => v.id === editing) : undefined;
+  const detail = detailId ? vehicles.find((v) => v.id === detailId) : undefined;
+  const hasExample = vehicles.some((v) => {
+    const manual = manualFor(v);
+    return manual !== null && hasModelManual(manual);
+  });
+
+  const createExample = () => {
+    const id = store().add(EXAMPLE);
+    const manual = manualFor(EXAMPLE);
+    if (manual) store().setMaintenance(id, itemsToFollow(manual, undefined, Date.now(), newId));
+    useToastStore.getState().push({ kind: 'success', message: 'FE 350 ajoutée avec ses rappels d’entretien : le décompte part d’aujourd’hui.' });
+    setDetailId(id);
+  };
 
   return (
-    <Panel title="Mon garage">
+    <Panel title={detail && !editing ? detail.name : 'Mon garage'}>
       {editing ? (
         <VehicleForm
           initial={initial ? { ...initial } : blank()}
@@ -252,10 +301,12 @@ export default function GaragePanel() {
             setEditing(null);
           }}
         />
+      ) : detail ? (
+        <VehicleDetail vehicle={detail} onBack={() => setDetailId(null)} onEdit={() => setEditing(detail.id)} />
       ) : (
         <>
           {vehicles.length === 0 ? (
-            <p className="rounded-2xl bg-surface-2 p-4 text-sm text-muted">Aucun véhicule.</p>
+            <p className="rounded-2xl bg-surface-2 p-4 text-sm text-muted">Aucun véhicule. Ajoutez le vôtre parmi plus de 1 500 modèles, ou essayez avec l’exemple : une moto d’enduro avec sa vue 3D, son manuel d’entretien et ses rappels.</p>
           ) : (
             <ul className="space-y-3">
               {vehicles.map((vehicle) => {
@@ -270,6 +321,7 @@ export default function GaragePanel() {
                         <div className="text-sm text-muted">
                           {ACTIVITY_INFO[vehicle.activity].label}
                           {label && label !== vehicle.name ? ` · ${label}` : ''}
+                          {vehicle.year ? ` · ${vehicle.year}` : ''}
                         </div>
                         {capacityLabel(vehicle) && <div className="text-xs text-muted">{capacityLabel(vehicle)}</div>}
                       </div>
@@ -284,6 +336,17 @@ export default function GaragePanel() {
                         <Check className="size-4" aria-hidden="true" />
                         {active ? 'Actif' : 'Utiliser'}
                       </button>
+                      {vehicle.activity !== 'rando' && (
+                        <button
+                          type="button"
+                          aria-label={`Manuel et vue 3D : ${vehicle.name}`}
+                          onClick={() => setDetailId(vehicle.id)}
+                          className={`${CHIP} flex items-center gap-2 bg-surface text-fg`}
+                        >
+                          <Box className="size-4" aria-hidden="true" />
+                          Manuel et 3D
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label={`Modifier ${vehicle.name}`}
@@ -318,6 +381,16 @@ export default function GaragePanel() {
             <Plus className="size-5" aria-hidden="true" />
             Ajouter un véhicule
           </button>
+          {!hasExample && (
+            <button
+              type="button"
+              onClick={createExample}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <Box className="size-4" aria-hidden="true" />
+              Exemple : Husqvarna FE 350 Enduro
+            </button>
+          )}
         </>
       )}
     </Panel>

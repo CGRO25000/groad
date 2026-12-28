@@ -143,7 +143,7 @@ describe('registre des profils', () => {
     storage.setItem(
       ACCOUNTS_KEY,
       JSON.stringify([
-        { id: 'ok', ns: 'groad-ok', name: 'Ok', provider: 'google', picture: 'http://pas-https', setup: { activity: 'quad', tankL: -4, routingConsent: true } },
+        { id: 'ok', ns: 'groad-ok', name: 'Ok', provider: 'google', picture: 'http://pas-https', setup: { activity: 'ssv', tankL: -4, routingConsent: true } },
         { id: 'mauvais', ns: '../etc', name: 'X' },
         { id: 'sans-nom', ns: 'groad-xx', name: '  ' },
         null,
@@ -153,7 +153,7 @@ describe('registre des profils', () => {
     const [only, ...rest] = loadProfiles(storage);
     expect(rest).toEqual([]);
     expect(only.picture).toBeUndefined();
-    expect(only.setup).toMatchObject({ activity: 'moto', routingConsent: true, geocodingConsent: false });
+    expect(only.setup).toMatchObject({ activity: '4x4', routingConsent: true, geocodingConsent: false });
     expect(only.setup?.tankL).toBeUndefined();
   });
 

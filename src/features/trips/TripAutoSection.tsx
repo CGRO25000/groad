@@ -11,7 +11,7 @@ import { defaultActivity } from '@/features/routes/defaults';
 import { newId } from '@/features/routes/routesStore';
 import { DEFAULT_TERRAIN, supportsTerrain } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
-import { ACTIVITIES } from '@/features/routes/types';
+import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { formatDistance, formatDuration } from '@/lib/format';
 import { autoSignature, type DayPlan, type StopPlan } from './autoRoute';
 import { useAutoStore } from './autoStore';
@@ -243,7 +243,7 @@ export function TripAutoSection({ data }: { data: TripData }) {
 
           <div className="space-y-2 border-t border-line pt-3">
             <p className="text-sm font-medium">Véhicule de l’itinéraire</p>
-            <Segmented label="Véhicule de l’itinéraire" value={activity} options={ACTIVITIES.map((a) => ({ id: a, label: ACTIVITY_INFO[a].label }))} onChange={(next) => update(trip.id, (t) => ({ ...t, activity: next }))} />
+            <Segmented label="Véhicule de l’itinéraire" value={activity} options={ACTIVITY_ORDER.map((a) => ({ id: a, label: ACTIVITY_INFO[a].label }))} onChange={(next) => update(trip.id, (t) => ({ ...t, activity: next }))} />
             {supportsTerrain(activity) && (
               <>
                 <p className="text-sm font-medium">Terrain</p>

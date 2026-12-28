@@ -4,9 +4,12 @@ import type { Poi } from '@/features/poi/poi';
 import type { LngLat } from '@/lib/geo';
 import type { RouterManeuver, SurfaceRun, SurfaceSplit } from '@/features/routing/types';
 
-// Voiture (clé historique « 4x4 »), moto, vélo (clé « vtt ») et randonnée.
-export const ACTIVITIES = ['4x4', 'moto', 'vtt', 'rando'] as const;
+// Voiture (clé historique « 4x4 »), moto, vélo (clé « vtt »), randonnée et quad. Les liens de partage codent l'indice : on ajoute à la fin, jamais au milieu.
+export const ACTIVITIES = ['4x4', 'moto', 'vtt', 'rando', 'quad'] as const;
 export type Activity = (typeof ACTIVITIES)[number];
+
+// Ordre d'affichage dans les listes de choix : les véhicules à moteur d'abord.
+export const ACTIVITY_ORDER: readonly Activity[] = ['4x4', 'moto', 'quad', 'vtt', 'rando'];
 
 export interface RouteStats {
   distanceM: number;

@@ -4,7 +4,7 @@ import { Switch } from '@/components/Switch';
 import { resourceOf } from '@/features/autonomy/autonomy';
 import { vehiclePreview } from '@/features/garage/vehicleImages';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
-import { ACTIVITIES, type Activity } from '@/features/routes/types';
+import { ACTIVITY_ORDER, type Activity } from '@/features/routes/types';
 import { AccountError, MIN_PASSWORD_CHARS, cleanName, createProfile, startSession, type Profile, type ProfileSetup } from './accounts';
 import { Avatar } from './Avatar';
 import type { GoogleIdentity } from './googleAuth';
@@ -16,7 +16,7 @@ type Step = 'identity' | 'vehicle' | 'services';
 type GpsState = 'idle' | 'asking' | 'granted' | 'denied' | 'unavailable';
 
 // Aspect du véhicule proposé pour chaque type (même choix que le garage).
-const PREVIEW_ICON = { '4x4': 'suv', moto: 'moto', vtt: 'bike', rando: 'arrow' } as const;
+const PREVIEW_ICON = { '4x4': 'suv', moto: 'moto', quad: 'quad', vtt: 'bike', rando: 'arrow' } as const;
 
 function parseAmount(text: string, max: number): number | undefined {
   const n = Number(text.trim().replace(',', '.'));
@@ -235,7 +235,7 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
             <p className="mt-1 text-sm text-muted">Le calcul d'itinéraire, la difficulté et les durées s'adaptent à ce choix. Vous pourrez le changer à chaque parcours.</p>
           </div>
           <div role="radiogroup" aria-label="Type de véhicule" className="grid grid-cols-2 gap-2">
-            {ACTIVITIES.map((id) => (
+            {ACTIVITY_ORDER.map((id) => (
               <button
                 key={id}
                 type="button"

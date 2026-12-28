@@ -1,6 +1,6 @@
 # Groad
 
-Navigation GPS off-road, hors ligne : voiture, moto, vélo, randonnée. Application web installable (PWA), sans serveur : tout reste sur l'appareil.
+Navigation GPS off-road, hors ligne : voiture, moto, quad, vélo, randonnée. Application web installable (PWA), sans serveur : tout reste sur l'appareil.
 
 ## Développer
 
@@ -44,10 +44,25 @@ Panneau « Outils » (carte, colonne de gauche) ; « Marquer ici » est aussi su
 - **Retour au départ** : guidage par la trace déjà parcourue (enregistrement en cours, ou fil d'Ariane du GPS d'au moins 150 m).
 - **Mesurer** : distance cumulée, cap, altitudes et dénivelé entre des points posés sur la carte (relief du modèle de terrain).
 - **Inclinomètre et boussole** : pente, dévers et cap d'après les capteurs du téléphone fixé sur le véhicule, avec mise à zéro. Les capteurs ne sont testables que sur un vrai téléphone ; seuils de prudence indicatifs.
-- **Statistiques et entretien** : kilomètres, heures et dénivelé par année et par véhicule ; rappels d'entretien (vidange, chaîne, pneus…) calculés d'après les traces enregistrées avec ce véhicule.
+- **Statistiques et entretien** : kilomètres, heures et dénivelé par année et par véhicule ; rappels d'entretien (vidange, chaîne, pneus…) calculés d'après les traces enregistrées avec ce véhicule. Un rappel peut se compter en kilomètres, en heures de sortie (durée des traces) ou en mois : le premier seuil atteint le déclenche.
+- **Garage** : accès direct depuis Outils aux véhicules, au manuel d'entretien et à la vue 3D (voir « Garage » ci-dessous).
 - **Suivi en direct** : un lien que l'on envoie à un proche, qui voit votre position sur une carte, en direct, dans son navigateur (voir « Suivi en direct » ci-dessous).
 
 Les conversions suisses utilisent des formules approchées (environ 1 m) : à ne pas employer pour du cadastre.
+
+## Garage
+
+Outils › Garage (ou Réglages › Garage) : chaque véhicule a un type (4x4, moto, quad, VTT), une marque, un modèle, une année modèle (facultative), un réservoir, une consommation, un aspect sur la carte.
+
+- **Catalogue** : plus de 1 500 modèles (motos, quads, 4x4, voitures, utilitaires, VTT) proposés à la saisie, même avec une faute de frappe (« husqvarma », « fe350 »). Aucune liste ne peut être exhaustive : la saisie reste libre, un modèle absent du catalogue prend le gabarit le plus proche de sa marque.
+- **Fiche d'un véhicule** (bouton « Manuel et 3D ») : trois onglets.
+  - *Vue 3D* : rendu de studio (reflets, ombre douce) du gabarit du véhicule (moto tout-terrain, trail ou routière, quad utilitaire ou sport, 4x4, pick-up, voiture, fourgon, VTT), à la couleur du véhicule : il tourne seul, se fait pivoter et zoomer au doigt, et une *vue technique* rend la carrosserie transparente pour montrer moteur, transmission et châssis. Choisir un organe y amène la caméra. Des repères signalent les organes à entretenir (vert : en ordre, orange : bientôt, rouge : à faire) ; un toucher ouvre la fiche de l'organe avec sa fréquence et ses instructions. La liste des organes donne le même accès sans la 3D, et remplace la vue si WebGL est absent. Le moteur 3D (Three.js) ne se charge qu'à l'ouverture de l'onglet. Les modèles sont générés par le code : proportions et emplacements approximatifs, pas des plans du constructeur.
+  - *Manuel* : fiche technique, liste des entretiens et recherche tolérante dans les instructions (« vidnage », « quand changer la chaîne ? »).
+  - *Rappels* : suivre un entretien du manuel ou tous d'un coup ; ils se comptent en heures et kilomètres d'après les traces enregistrées, puis se retrouvent dans « Statistiques et entretien ».
+- **Manuel officiel du constructeur** : un bouton de la fiche ouvre, dans un nouvel onglet, la page de téléchargement des manuels de la marque (KTM, Husqvarna, GasGas, Yamaha, Honda, Kawasaki, BMW, Can-Am, Polaris, CFMOTO) ; vous y choisissez votre modèle et votre année. Pour les autres marques, il ouvre une recherche web du manuel du propriétaire. Aucun PDF n'est copié dans l'application.
+- **Exemple** : « Exemple : Husqvarna FE 350 Enduro » crée la moto avec son manuel détaillé et ses rappels. Les intervalles (huile, soupapes, filtre à air, liquide de frein…) dépendent de l'année modèle (2023 et avant, 2024 et après) ; sans année, les plus prudents sont retenus. Ils viennent du carnet d'entretien Husqvarna tel que relayé par des guides ; les autres (bougie, piston, roulements…) sont marqués « indicatif ». Les autres véhicules reçoivent un manuel générique de leur gabarit, entièrement indicatif.
+
+Le manuel est un résumé simplifié : le manuel du constructeur et votre atelier font foi, en particulier pour les couples de serrage, les quantités et les organes de sécurité.
 
 ## Guidage
 

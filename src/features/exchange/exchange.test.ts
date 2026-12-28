@@ -212,10 +212,13 @@ describe('fichier Groad', () => {
     expect(shared.route.stepNames).toEqual(['Col de la Croix', null, null, null]);
   });
 
-  it('ramène un ancien véhicule (quad, SSV) au plus proche', () => {
-    const old = { ...route, activity: 'quad' };
+  it('ramène un ancien véhicule (SSV) au plus proche, et garde le quad', () => {
+    const old = { ...route, activity: 'ssv' };
     const shared = parseGroadFile(JSON.stringify({ format: 'offroad-nav', version: 1, kind: 'route', route: old }), newId);
     if (shared.kind !== 'route') throw new Error('route attendue');
-    expect(shared.route.activity).toBe('moto');
+    expect(shared.route.activity).toBe('4x4');
+    const quad = parseGroadFile(JSON.stringify({ format: 'offroad-nav', version: 1, kind: 'route', route: { ...route, activity: 'quad' } }), newId);
+    if (quad.kind !== 'route') throw new Error('route attendue');
+    expect(quad.route.activity).toBe('quad');
   });
 });

@@ -1,4 +1,4 @@
-import { BarChart3, Crosshair, Gauge, MapPinPlus, Radio, Ruler, Undo2, type LucideIcon } from 'lucide-react';
+import { BarChart3, Car, Crosshair, Gauge, MapPinPlus, Radio, Ruler, Undo2, type LucideIcon } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useUiStore, type PanelId } from '@/app/uiStore';
 import { Panel } from '@/components/Panel';
@@ -54,7 +54,7 @@ function startMeasure() {
   useMeasureStore.getState().start();
 }
 
-// Outils de terrain : repère, coordonnées, retour au départ, mesure, inclinomètre, statistiques.
+// Outils de terrain : repère, coordonnées, retour au départ, mesure, inclinomètre, statistiques, garage.
 export default function ToolsPanel() {
   const lengthM = useBreadcrumbStore((s) => s.lengthM);
   const marks = useMarksStore((s) => s.marks.length);
@@ -94,6 +94,7 @@ export default function ToolsPanel() {
           }}
         />
         <Tile icon={BarChart3} title="Statistiques" description="Kilomètres, heures, dénivelé et rappels d'entretien." onClick={() => open('stats')} />
+        <Tile icon={Car} title="Garage" description="Mes véhicules : vue 3D, manuel d'entretien, rappels." onClick={() => open('garage')} />
         <Tile icon={Radio} title="Suivi en direct" description="Un lien pour que vos proches voient votre position en direct." onClick={() => open('live')} />
       </div>
     </Panel>

@@ -1,6 +1,6 @@
 import { PanelSection } from '@/components/Panel';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
-import { ACTIVITIES, type Activity } from '@/features/routes/types';
+import { ACTIVITY_ORDER, type Activity } from '@/features/routes/types';
 import { MIN_FEEDBACK, shiftFor } from './calibration';
 import { useCalibrationStore } from './calibrationStore';
 import { shiftSentence } from './FeedbackCard';
@@ -35,7 +35,7 @@ export function CalibrationSection() {
         Vos retours « plus facile / plus dur » et vos traces enregistrées ajustent les estimations, véhicule par véhicule, à partir de {MIN_FEEDBACK} sorties. Tout reste sur cet appareil.
       </p>
       <ul className="space-y-2">
-        {ACTIVITIES.map((activity) => (
+        {ACTIVITY_ORDER.map((activity) => (
           <Row key={activity} activity={activity} />
         ))}
       </ul>

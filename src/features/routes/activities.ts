@@ -11,12 +11,13 @@ interface ActivityInfo {
 export const ACTIVITY_INFO: Record<Activity, ActivityInfo> = {
   '4x4': { label: 'Voiture', speedKmh: 20 },
   moto: { label: 'Moto', speedKmh: 30 },
+  quad: { label: 'Quad', speedKmh: 25 },
   vtt: { label: 'Vélo', speedKmh: 14, climbMh: 500 },
   rando: { label: 'Randonnée', speedKmh: 4, climbMh: 600 },
 };
 
-// Anciens véhicules (quad, SSV) ramenés au plus proche ; toute valeur inconnue devient une voiture.
-const LEGACY_ACTIVITY: Record<string, Activity> = { quad: 'moto', ssv: '4x4' };
+// Ancien véhicule (SSV) ramené au plus proche ; toute valeur inconnue devient une voiture.
+const LEGACY_ACTIVITY: Record<string, Activity> = { ssv: '4x4' };
 
 export function normalizeActivity(value: unknown): Activity {
   if (typeof value !== 'string') return '4x4';

@@ -104,7 +104,7 @@ describe('lieux et réglages relus depuis un fichier', () => {
   });
 
   it('ignore un type de véhicule inconnu', () => {
-    expect(sanitizeTrip({ id: 't', name: 'x', stageIds: [], activity: 'quad' })?.activity).toBeUndefined();
+    expect(sanitizeTrip({ id: 't', name: 'x', stageIds: [], activity: 'jetski' })?.activity).toBeUndefined();
   });
 
   it('un voyage partagé garde ses lieux mais pas la liste des parcours automatiques', () => {

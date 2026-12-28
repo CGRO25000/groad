@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAINTENANCE_TEMPLATES, maintenanceStatus, newMaintenanceItem, sanitizeMaintenance, type MaintenanceItem } from './maintenance';
-import { aggregate, kmSince, trackVehicleId, vehicleIdFor, yearsOf, type TrackLike, type VehicleRef } from './stats';
+import { aggregate, hoursSince, kmSince, trackVehicleId, vehicleIdFor, yearsOf, type TrackLike, type VehicleRef } from './stats';
+import { describeStatus, usageLabel } from './maintenanceView';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 5, 15);
@@ -67,6 +68,12 @@ describe('cumuls par année et par véhicule', () => {
     expect(kmSince(tracks, [jimny, ktm], 'jimny', 0)).toBe(65);
     expect(kmSince(tracks, [jimny, ktm], 'ktm', Date.UTC(2026, 5, 1))).toBe(0);
   });
+
+  it('compte les heures de sortie d’un véhicule depuis une date', () => {
+    // 60 km de moto = 9000 s de durée dans les traces de test.
+    expect(hoursSince(tracks, [jimny, ktm], 'ktm', 0)).toBeCloseTo(2.5, 5);
+    expect(hoursSince(tracks, [jimny, ktm], 'ktm', Date.UTC(2026, 5, 1))).toBe(0);
+  });
 });
 
 describe('rappels d’entretien', () => {
@@ -91,6 +98,35 @@ describe('rappels d’entretien', () => {
     expect(s.usedKm).toBe(9700);
     expect(s.state).toBe('soon');
     expect(maintenanceStatus({ id: 'c', name: 'Chaîne', intervalKm: 500, doneAt: NOW }, 480, NOW).state).toBe('soon');
+  });
+
+  it('suit les heures de moteur, sans intervalle en km', () => {
+    const filtre: MaintenanceItem = { id: 'f', name: 'Filtre à air', intervalHours: 15, doneAt: NOW - 10 * DAY };
+    const ok = maintenanceStatus(filtre, 0, NOW, 5);
+    expect(ok.state).toBe('ok');
+    expect(ok.remainingKm).toBeNull();
+    expect(ok.remainingHours).toBe(10);
+    expect(ok.ratio).toBeCloseTo(1 / 3, 5);
+    expect(maintenanceStatus(filtre, 0, NOW, 14).state).toBe('soon');
+    expect(maintenanceStatus(filtre, 0, NOW, 15.5).state).toBe('overdue');
+    expect(maintenanceStatus({ ...filtre, baseHours: 12 }, 0, NOW, 2).remainingHours).toBe(1);
+  });
+
+  it('prend l’axe le plus avancé quand km, heures et mois sont suivis', () => {
+    const item: MaintenanceItem = { id: 'o', name: 'Vidange', intervalKm: 1000, intervalHours: 15, intervalMonths: 12, doneAt: NOW - 30 * DAY };
+    const s = maintenanceStatus(item, 100, NOW, 14);
+    expect(s.state).toBe('soon');
+    expect(s.ratio).toBeCloseTo(14 / 15, 5);
+    expect(maintenanceStatus(item, 1200, NOW, 1).state).toBe('overdue');
+  });
+
+  it('décrit l’échéance et l’usure sur chaque axe', () => {
+    const item: MaintenanceItem = { id: 'o', name: 'Vidange', intervalKm: 1000, intervalHours: 15, doneAt: NOW };
+    const s = maintenanceStatus(item, 250, NOW, 4.5);
+    const plain = (text: string) => text.replace(/\s/g, ' ');
+    expect(plain(usageLabel(item, s))).toBe('4,5 / 15 h · 250 / 1 000 km');
+    expect(plain(describeStatus(s))).toBe('dans 10,5 h ou 750 km');
+    expect(plain(describeStatus(maintenanceStatus(item, 0, NOW, 16)))).toBe('dépassé de 1 h ou 1 000 km');
   });
 
   it('propose des entretiens pour chaque type de véhicule', () => {

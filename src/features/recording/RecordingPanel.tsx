@@ -8,7 +8,7 @@ import { startReturnToStart } from '@/features/breadcrumb/returnToStart';
 import { useGpsHelpStore } from '@/features/gps/gpsHelpStore';
 import { useGpsStore, type GpsStatus } from '@/features/gps/gpsStore';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
-import { ACTIVITIES } from '@/features/routes/types';
+import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { ShareButton } from '@/features/share/ShareButton';
 import { formatClock, formatElevation, formatSpeedKmh, formatTripKm } from '@/lib/format';
 import {
@@ -186,7 +186,7 @@ export default function RecordingPanel() {
         {ready ? (
           <>
             <div role="radiogroup" aria-label="Véhicule" className="no-scrollbar flex gap-2 overflow-x-auto">
-              {ACTIVITIES.map((id) => (
+              {ACTIVITY_ORDER.map((id) => (
                 <button
                   key={id}
                   type="button"

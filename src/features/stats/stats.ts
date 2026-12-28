@@ -93,3 +93,10 @@ export function kmSince(tracks: TrackLike[], vehicles: VehicleRef[], vehicleId: 
   for (const track of tracks) if (track.startedAt >= since && trackVehicleId(track, vehicles) === vehicleId) meters += track.stats.distanceM;
   return meters / 1000;
 }
+
+// Heures de sortie (durée des traces) avec un véhicule depuis une date : le compteur d'heures d'un moteur d'enduro tourne aussi à l'arrêt.
+export function hoursSince(tracks: TrackLike[], vehicles: VehicleRef[], vehicleId: string, since: number): number {
+  let seconds = 0;
+  for (const track of tracks) if (track.startedAt >= since && trackVehicleId(track, vehicles) === vehicleId) seconds += track.stats.durationS;
+  return seconds / 3600;
+}

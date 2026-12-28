@@ -152,7 +152,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (profile: Pro
           <h1 className="mt-3 text-4xl leading-none text-fg">
             <Wordmark />
           </h1>
-          {view.name !== 'create' && <p className="mt-2 max-w-xs text-sm text-muted">Navigation GPS off-road, hors ligne : voiture, moto, vélo, randonnée.</p>}
+          {view.name !== 'create' && <p className="mt-2 max-w-xs text-sm text-muted">Navigation GPS off-road, hors ligne : voiture, moto, quad, vélo, randonnée.</p>}
         </header>
 
         <div key={view.name} className="animate-step w-full max-w-md rounded-3xl bg-surface/90 p-5 shadow-2xl ring-1 ring-line backdrop-blur-md">

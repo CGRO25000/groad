@@ -30,11 +30,11 @@ async function openCoords(page: Page): Promise<void> {
 }
 
 test.describe('outils de terrain', () => {
-  test("le panneau Outils propose les six fonctions, le retour au départ attend un trajet", async ({ page }) => {
+  test("le panneau Outils propose toutes les fonctions, le retour au départ attend un trajet", async ({ page }) => {
     await page.goto('/');
     await openTools(page);
     const tools = page.getByRole('dialog', { name: 'Outils' });
-    for (const name of ['Marquer ici', 'Coordonnées', 'Retour au départ', 'Mesurer', 'Inclinomètre', 'Statistiques']) {
+    for (const name of ['Marquer ici', 'Coordonnées', 'Retour au départ', 'Mesurer', 'Inclinomètre', 'Statistiques', 'Garage']) {
       await expect(tools.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
     }
     await expect(tools.getByRole('button', { name: /^Retour au départ/ })).toBeDisabled();

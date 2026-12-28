@@ -69,6 +69,24 @@ test.describe('cibles tactiles (44 px)', () => {
     expect(await smallTargets(page)).toEqual([]);
   });
 
+  test('garage : suggestions, manuel et rappels', async ({ page }) => {
+    await page.getByRole('button', { name: 'Paramètres' }).click();
+    await page.getByRole('button', { name: /Ajouter mon véhicule|Gérer mes véhicules|Actif :/ }).click();
+    const garage = page.getByRole('dialog', { name: 'Mon garage' });
+    await garage.getByRole('button', { name: 'Ajouter un véhicule' }).click();
+    await garage.getByRole('combobox', { name: 'Marque' }).fill('k');
+    await expect(garage.getByRole('option').first()).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    await garage.getByRole('button', { name: 'Annuler' }).click();
+    await garage.getByRole('button', { name: 'Exemple : Husqvarna FE 350 Enduro' }).click();
+    const fiche = page.getByRole('dialog', { name: 'Husqvarna FE 350' });
+    for (const tab of ['Manuel', 'Rappels']) {
+      await fiche.getByRole('tab', { name: tab }).click();
+      await fiche.getByRole('button', { name: /Vidange moteur, filtre/ }).first().click();
+      expect(await smallTargets(page), tab).toEqual([]);
+    }
+  });
+
   test('voyages : liste, étapes détaillées et chaque onglet', async ({ page }) => {
     test.setTimeout(150_000);
     await importRoutes(page);
