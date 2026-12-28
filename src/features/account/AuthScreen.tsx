@@ -146,7 +146,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (profile: Pro
   return (
     <div className="fixed inset-0 overflow-y-auto">
       <AuthBackdrop />
-      <main className="relative flex min-h-full flex-col items-center justify-center px-4 pt-[calc(var(--safe-top)+1.5rem)] pb-[calc(var(--safe-bottom)+1.5rem)]">
+      <main className="relative flex min-h-full flex-col items-center justify-center px-4 pt-[calc(var(--safe-top)+1.5rem)] pb-[calc(var(--safe-bottom)+var(--kb-h)+1.5rem)]">
         <header className="mb-6 flex flex-col items-center text-center">
           <Logo size={view.name === 'create' ? 72 : 96} animated pulse decorative className="drop-shadow-[0_8px_24px_rgba(255,138,31,0.25)]" />
           <h1 className="mt-3 text-4xl leading-none text-fg">

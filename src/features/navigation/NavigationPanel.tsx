@@ -160,7 +160,7 @@ function RecenterButton({ compact }: { compact: boolean }) {
     <button
       type="button"
       onClick={() => useGpsStore.getState().setFollow('heading')}
-      className={`fixed left-1/2 z-30 flex min-h-14 -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-6 text-lg font-bold text-accent-fg shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${compact ? '' : 'md:left-[calc(50%+12rem)]'}`}
+      className={`kb-hide fixed left-1/2 z-30 flex min-h-14 -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-6 text-lg font-bold text-accent-fg shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${compact ? '' : 'md:left-[calc(50%+12rem)]'}`}
       style={{ bottom: 'calc(var(--sheet-h, 0px) + var(--safe-bottom) + 1rem)' }}
     >
       <Locate className="size-6" aria-hidden="true" />

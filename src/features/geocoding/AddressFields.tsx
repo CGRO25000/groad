@@ -1,6 +1,8 @@
 import { LocateFixed, X } from 'lucide-react';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
+import { isCompactLayout } from '@/app/useCompactLayout';
+import { dismissKeyboard } from '@/app/useKeyboard';
 import { startGps } from '@/features/gps/gpsService';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { fitPoints } from '@/features/map/camera';
@@ -60,6 +62,7 @@ function AddressField({ which }: { which: Endpoint }) {
   const choose = (place: Place) => {
     useEditorStore.getState().setEndpoint(which, place.lngLat, place.detail ? `${place.label}, ${place.detail}` : place.label);
     setDraft(null);
+    if (isCompactLayout()) dismissKeyboard();
     reveal();
   };
 

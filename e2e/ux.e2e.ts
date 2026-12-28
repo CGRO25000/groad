@@ -152,6 +152,52 @@ test.describe('point choisi sur la carte', () => {
   });
 });
 
+test.describe('clavier à l’écran sur téléphone', () => {
+  test.skip(({ isMobile }) => !isMobile, 'Interface mobile seulement.');
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 47.23, longitude: 6.02 } });
+
+  // Le clavier recouvre le bas de la page sans la redimensionner (comme sur iPhone) : seule la zone visible rapetisse.
+  const coverBottom = (page: Page, visibleHeight: number) =>
+    page.evaluate((height) => {
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, value: height });
+      Object.defineProperty(window.visualViewport!, 'offsetTop', { configurable: true, value: 0 });
+    }, visibleHeight);
+
+  test('la feuille reste au-dessus du clavier et les commandes de la carte s’effacent', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Outils', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Outils' }).getByRole('button', { name: /^Coordonnées/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Coordonnées' });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Paramètres', exact: true })).toBeVisible();
+
+    await coverBottom(page, 380);
+    await dialog.getByLabel('Coordonnées à chercher').focus();
+    await expect(page.locator('html')).toHaveAttribute('data-keyboard', '');
+    await expect(page.getByRole('button', { name: 'Paramètres', exact: true })).toBeHidden();
+    await expect.poll(async () => { const box = (await dialog.boundingBox())!; return Math.round(box.y + box.height); }).toBeLessThanOrEqual(381);
+    expect((await dialog.boundingBox())!.height).toBeLessThanOrEqual(380);
+
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await coverBottom(page, 839);
+    await expect(page.locator('html')).not.toHaveAttribute('data-keyboard', '');
+    await expect(page.getByRole('button', { name: 'Paramètres', exact: true })).toBeVisible();
+  });
+
+  test('un toucher sur la carte referme le clavier', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Naviguer vers une destination' }).click();
+    await coverBottom(page, 380);
+    const input = page.getByRole('combobox', { name: 'Destination' });
+    await input.focus();
+    await expect(page.locator('html')).toHaveAttribute('data-keyboard', '');
+    await page.mouse.click(30, 70);
+    await expect(input).not.toBeFocused();
+    await coverBottom(page, 839);
+    await expect(page.locator('html')).not.toHaveAttribute('data-keyboard', '');
+  });
+});
+
 test.describe('recherche et carte sur téléphone', () => {
   test.skip(({ isMobile }) => !isMobile, 'Feuille mobile seulement.');
   test.use({ permissions: ['geolocation'], geolocation: { latitude: 47.23, longitude: 6.02 } });
@@ -172,8 +218,7 @@ test.describe('recherche et carte sur téléphone', () => {
     await expect(page.getByRole('option').first()).toBeVisible();
     const sheet = page.getByRole('region', { name: 'Naviguer' });
     await expect.poll(async () => (await sheet.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(100);
-    const box = (await sheet.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(height + 1);
+    await expect.poll(async () => { const box = (await sheet.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(height + 1);
     await expect(page.getByRole('radiogroup', { name: 'Véhicule' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Démarrer la navigation' })).toBeHidden();
     await page.getByRole('button', { name: 'Masquer le clavier' }).click();

@@ -86,7 +86,7 @@ export default function EditorMapBar() {
       <div
         role="toolbar"
         aria-label="Édition du tracé sur la carte"
-        className="pointer-events-none fixed left-3 z-20 flex flex-wrap items-center gap-2 right-[calc(var(--safe-right)+var(--btn)+1.5rem)] md:left-[26rem]"
+        className="kb-hide pointer-events-none fixed left-3 z-20 flex flex-wrap items-center gap-2 right-[calc(var(--safe-right)+var(--btn)+1.5rem)] md:left-[26rem]"
         style={{ bottom: 'calc(var(--sheet-h, 0px) + var(--safe-bottom) + 2.5rem)' }}
       >
         {hasSelection && (

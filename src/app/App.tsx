@@ -44,6 +44,7 @@ import { useCompactLayout } from './useCompactLayout';
 import { useOnlineStatus } from './useOnlineStatus';
 import { useThemeEffect } from './useThemeEffect';
 import { useSheetHeightValue } from './useSheetHeight';
+import { bootKeyboard } from './useKeyboard';
 import { useUiStore } from './uiStore';
 
 const MapScreen = lazy(() => import('@/features/map/MapScreen'));
@@ -147,6 +148,8 @@ export default function App() {
   const view3d = useView3dStore((s) => s.on);
   const toggle3d = useView3dStore((s) => s.toggle);
 
+  useEffect(() => bootKeyboard(), []);
+
   useEffect(() => {
     if (!simplifiedMap) setMapToolsOpen(false);
   }, [simplifiedMap]);
@@ -217,7 +220,7 @@ export default function App() {
         <MapScreen />
       </Suspense>
 
-      {!simplifiedMap && !cramped && <div className="edge-t edge-l absolute z-20 flex flex-col gap-3">
+      {!simplifiedMap && !cramped && <div className="kb-hide edge-t edge-l absolute z-20 flex flex-col gap-3">
         <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}>
           <Settings />
         </IconButton>
@@ -259,7 +262,7 @@ export default function App() {
         <Suspense fallback={null}>{tiltOpen && <TiltCard />}</Suspense>
       </div>
 
-      <div className={`edge-t edge-r absolute z-20 flex flex-col gap-3 transition-[right] ${rightOffset}`}>
+      <div className={`kb-hide edge-t edge-r absolute z-20 flex flex-col gap-3 transition-[right] ${rightOffset}`}>
         <CompassButton />
         {fullscreen.supported && !simplifiedMap && (
           <IconButton
@@ -274,7 +277,7 @@ export default function App() {
       </div>
 
       {!simplifiedMap && <div
-        className={`bottom-clear edge-r absolute z-20 flex max-h-[calc(100dvh-var(--safe-bottom)-max(var(--dock-top),var(--sheet-h))-var(--safe-top)-var(--btn)-1.5rem)] flex-col flex-wrap-reverse justify-end gap-3 transition-[right,bottom] duration-200 ease-out ${rightOffset} ${panel && !panelCollapsed ? 'max-md:hidden' : ''}`}
+        className={`kb-hide bottom-clear edge-r absolute z-20 flex max-h-[calc(100dvh-var(--safe-bottom)-max(var(--dock-top),var(--sheet-h))-var(--safe-top)-var(--btn)-1.5rem)] flex-col flex-wrap-reverse justify-end gap-3 transition-[right,bottom] duration-200 ease-out ${rightOffset} ${panel && !panelCollapsed ? 'max-md:hidden' : ''}`}
       >
         <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')} className={bookOpen ? 'max-md:hidden' : ''}>
           <Layers />
@@ -289,7 +292,7 @@ export default function App() {
       </div>}
 
       {simplifiedMap && (
-        <div ref={mapToolsRef} className={`bottom-clear edge-r absolute ${mapToolsOpen ? 'z-50' : 'z-20'} flex flex-col items-end gap-2 transition-[bottom] duration-200 ease-out`}>
+        <div ref={mapToolsRef} className={`kb-hide bottom-clear edge-r absolute ${mapToolsOpen ? 'z-50' : 'z-20'} flex flex-col items-end gap-2 transition-[bottom] duration-200 ease-out`}>
           {mapToolsOpen && (
             <div role="group" aria-label="Outils de la carte" className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto rounded-lg bg-surface p-2 shadow-xl ring-1 ring-line" onClick={() => setMapToolsOpen(false)}>
               <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}><Settings /></IconButton>

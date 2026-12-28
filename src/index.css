@@ -46,6 +46,9 @@
   /* Hauteur occupée en bas par la barre d'actions, ou par la feuille d'édition quand elle est ouverte. */
   --dock-top: calc(var(--btn) + 1.75rem);
   --sheet-h: 0px;
+  /* Clavier à l'écran : hauteur qu'il masque en bas de la page et zone visible (voir useKeyboard). */
+  --kb-h: 0px;
+  --vv-h: 100dvh;
 }
 
 :root[data-glove='true'] {
@@ -168,6 +171,20 @@ section[data-snap='min'] {
 }
 section[data-snap='min']:not([data-dragging]) > :not([data-sheet-handle], :has([data-sheet-handle])) {
   visibility: hidden;
+}
+/* Clavier ouvert sur téléphone : la feuille du bas reste au-dessus de lui et dans la zone visible ; les commandes flottantes de la carte s'effacent pour laisser de la place. */
+@media (max-width: 767px) {
+  :root[data-keyboard] section.animate-sheet {
+    bottom: var(--kb-h);
+    max-height: calc(var(--vv-h) - var(--safe-top) - 0.75rem);
+  }
+}
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  :root[data-keyboard] .kb-hide,
+  :root[data-keyboard] .maplibregl-ctrl-bottom-left,
+  :root[data-keyboard] .maplibregl-ctrl-bottom-right {
+    display: none;
+  }
 }
 .maplibregl-ctrl-attrib,
 .maplibregl-ctrl-scale {

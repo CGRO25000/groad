@@ -1,6 +1,7 @@
 import { Copy, Crosshair, MapPinPlus, Navigation, Search, Share2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, PanelSection } from '@/components/Panel';
+import { dismissKeyboard } from '@/app/useKeyboard';
 import { useToastStore } from '@/components/toastStore';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { startGps } from '@/features/gps/gpsService';
@@ -66,6 +67,7 @@ export default function CoordsPanel() {
     if (!found) return;
     useCoordsStore.getState().setTarget({ lngLat: found.lngLat, label: formatDecimal(found.lngLat) });
     fitPoints([found.lngLat], 'left');
+    dismissKeyboard();
   };
   const goThere = () => {
     if (found) navigateToPoint(found.lngLat, formatDecimal(found.lngLat));

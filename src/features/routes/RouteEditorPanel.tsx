@@ -223,7 +223,7 @@ export default function RouteEditorPanel() {
       </header>
 
       {/* Chiffres clés toujours visibles, même feuille réduite : on les garde sous les yeux pendant que l'on modifie le tracé. */}
-      <div aria-label="Résumé du parcours" role="group" className="grid shrink-0 grid-cols-4 gap-x-3 px-4 pb-2">
+      <div aria-label="Résumé du parcours" role="group" className="kb-hide grid shrink-0 grid-cols-4 gap-x-3 px-4 pb-2">
         <Stat label="Distance" value={formatDistance(stats.distanceM)} />
         <Stat label="Dénivelé +" value={elevationStat(stats.ascentM)} />
         <Stat label="Durée ≈" value={hasRoute ? formatDuration(stats.durationS) : dash} />
@@ -290,7 +290,7 @@ export default function RouteEditorPanel() {
         )}
       </div>
 
-      <footer className="shrink-0 space-y-2 px-4 pt-1 pb-[calc(var(--safe-bottom)+0.75rem)]">
+      <footer className="kb-hide shrink-0 space-y-2 px-4 pt-1 pb-[calc(var(--safe-bottom)+0.75rem)]">
         <div className="flex gap-1.5">
           <Tool label="Annuler" icon={Undo2} disabled={!canUndo} onClick={() => store().undo()} />
           <Tool label="Rétablir" icon={Redo2} disabled={!canRedo} onClick={() => store().redo()} />
