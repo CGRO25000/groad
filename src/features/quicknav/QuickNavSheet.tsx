@@ -1,12 +1,14 @@
 import { MapPin, Play, RefreshCw, Save, X, History, Keyboard } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSheetHeight } from '@/app/useSheetHeight';
 import { isCompactLayout, useCompactLayout } from '@/app/useCompactLayout';
 import { SheetHandle } from '@/components/SheetHandle';
 import { RatingBadge } from '@/features/analysis/EventList';
 import { PlaceSearch } from '@/features/geocoding/PlaceSearch';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
+import { PathProfile } from '@/features/routes/PathProfile';
 import { ACTIVITY_ORDER } from '@/features/routes/types';
+import { routePath } from '@/features/routing/path';
 import { supportsTerrain } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatDistance, formatDuration } from '@/lib/format';
@@ -101,6 +103,8 @@ export default function QuickNavSheet() {
   }, [destination, activity, terrain, consent]);
 
   const busy = status === 'locating' || status === 'computing';
+  // Aperçu du profil d'altitude de l'itinéraire calculé.
+  const previewCoords = useMemo(() => (route && status === 'ready' ? routePath(route) : []), [route, status]);
 
   return (
     <section
@@ -235,6 +239,7 @@ export default function QuickNavSheet() {
             {error}
           </p>
         )}
+        {previewCoords.length >= 2 && !(compact && editing) && <PathProfile coords={previewCoords} />}
       </div>
 
       <footer className={`${compact && (editing || collapsed) ? 'hidden' : ''} shrink-0 space-y-2 px-4 pt-1 pb-[calc(var(--safe-bottom)+0.75rem)]`}>

@@ -1,4 +1,4 @@
-import { ArrowLeft, Map as MapIcon, Pencil, Play, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, Map as MapIcon, Pencil, Play, RefreshCw, Rotate3d, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
 import { OVERPASS_HOST } from '@/features/analysis/endpoint';
@@ -7,6 +7,7 @@ import { useEventsStore } from '@/features/analysis/eventsStore';
 import { analysisOfRoute } from '@/features/analysis/routeAnalysis';
 import { DIFFICULTY_LABEL, KIND_INFO, type Rating, type TraceEvent } from '@/features/analysis/types';
 import { isShown, useDisplayStore } from '@/features/display/displayStore';
+import { startFlyover } from '@/features/flyover/flyoverController';
 import { identityOf } from '@/features/identity/identity';
 import { TraceBadge } from '@/features/identity/TraceBadge';
 import { ExportSection } from '@/features/exchange/ExportSection';
@@ -15,6 +16,7 @@ import { PoiSection } from '@/features/poi/PoiPanels';
 import { AutonomySection } from '@/features/autonomy/AutonomySection';
 import { WeatherSection } from '@/features/weather/WeatherSection';
 import { FeedbackCard } from '@/features/calibration/FeedbackCard';
+import { useMapStore } from '@/features/map/mapStore';
 import { useDurationFactor } from '@/features/calibration/useCalibration';
 import { OfflineSection } from '@/features/offline/OfflineSection';
 import { PhotosSection } from '@/features/photos/PhotosSection';
@@ -172,6 +174,7 @@ export function TraceDetail({ kind, id, onBack }: Props) {
   const route = useRoutesStore((s) => (kind === 'route' ? s.routes.find((r) => r.id === id) : undefined));
   const track = useTracksStore((s) => (kind === 'track' ? s.tracks.find((t) => t.id === id) : undefined));
   const shown = useDisplayStore((s) => isShown(s.shown, kind, id));
+  const mapReady = useMapStore((s) => s.map !== null);
 
   const analysis = useMemo((): { events: TraceEvent[]; rating: Rating } | null => {
     if (track) return track.analysis ? { events: track.analysis.events, rating: track.analysis.rating } : null;
@@ -214,6 +217,15 @@ export function TraceDetail({ kind, id, onBack }: Props) {
   const regulation = (analysis?.events ?? []).filter((e) => KIND_INFO[e.kind].group === 'regulation');
   const date = formatDate(route ? route.updatedAt : (track?.createdAt ?? 0));
 
+  const fly = () => {
+    useDisplayStore.getState().show(kind, id);
+    startFlyover({
+      name: item.name,
+      coords: line,
+      distanceM: stats.distanceM,
+      durationS: route ? stats.durationS * durationCal.factor : track && track.stats.movingS > 0 ? track.stats.movingS : stats.durationS,
+    });
+  };
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
@@ -254,6 +266,15 @@ export function TraceDetail({ kind, id, onBack }: Props) {
         >
           <MapIcon className="size-4" aria-hidden="true" />
           {shown ? 'Recentrer sur la carte' : 'Afficher sur la carte'}
+        </button>
+        <button
+          type="button"
+          onClick={fly}
+          disabled={line.length < 2 || !mapReady}
+          className="flex min-h-11 items-center gap-2 rounded-full bg-surface-2 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+        >
+          <Rotate3d className="size-4" aria-hidden="true" />
+          Survol 3D accéléré
         </button>
         {route && (
           <button

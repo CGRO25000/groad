@@ -1,4 +1,5 @@
-import { LocateFixed, X } from 'lucide-react';
+import { CircleHelp, LocateFixed, X } from 'lucide-react';
+import { useUiStore } from '@/app/uiStore';
 import { startGps } from '@/features/gps/gpsService';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { useWelcomeStore } from './welcomeStore';
@@ -26,18 +27,32 @@ export function WelcomeCard() {
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          useGpsStore.getState().setFollow('follow');
-          startGps();
-          finish();
-        }}
-        className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-sm font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        <LocateFixed className="size-4" aria-hidden="true" />
-        Centrer sur ma position
-      </button>
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            useGpsStore.getState().setFollow('follow');
+            startGps();
+            finish();
+          }}
+          className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-sm font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <LocateFixed className="size-4" aria-hidden="true" />
+          Centrer sur ma position
+        </button>
+        <button
+          type="button"
+          aria-label="Guide d'utilisation"
+          title="Guide d'utilisation"
+          onClick={() => {
+            useUiStore.getState().togglePanel('help');
+            finish();
+          }}
+          className="grid size-11 shrink-0 place-items-center rounded-2xl bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <CircleHelp className="size-5" aria-hidden="true" />
+        </button>
+      </div>
     </section>
   );
 }

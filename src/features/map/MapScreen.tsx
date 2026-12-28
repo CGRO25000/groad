@@ -21,6 +21,7 @@ import { useTrackMap } from '@/features/recording/useTrackMap';
 import { useRouteMap } from '@/features/routes/useRouteMap';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { displayTheme, useDisplayTheme } from '@/features/settings/displayTheme';
+import { useFlyoverStore } from '@/features/flyover/flyoverStore';
 import { useLayersStore } from './layersStore';
 import { registerMapImages } from './mapImages';
 import { useMapStore } from './mapStore';
@@ -51,6 +52,7 @@ export default function MapScreen() {
   const fix = useGpsStore((s) => s.fix);
   const heading = useGpsStore((s) => s.heading);
   const follow = useGpsStore((s) => s.follow);
+  const flying = useFlyoverStore((s) => s.active);
   const vehicle = useGarageStore(activeVehicle);
   const setSharedMap = useMapStore((s) => s.setMap);
 
@@ -126,12 +128,12 @@ export default function MapScreen() {
     if (map && ready) applyMapState(map, { theme, base, overlays, restrictedMode, view3d, dim });
   }, [map, ready, theme, base, overlays, restrictedMode, view3d, dim]);
 
-  // Pendant le suivi, le contrôleur de caméra dessine le repère image par image.
+  // Pendant le suivi, le contrôleur de caméra dessine le repère image par image ; pendant le survol, c'est celui du survol.
   useEffect(() => {
-    if (!map || !ready || follow !== 'off') return;
+    if (!map || !ready || follow !== 'off' || flying) return;
     const image = vehicle ? ensureVehicleImage(map, vehicle.icon, vehicle.color) : null;
     (map.getSource(SRC.position) as GeoJSONSource | undefined)?.setData(positionFeatures(fix, heading, image));
-  }, [map, ready, fix, heading, vehicle, follow]);
+  }, [map, ready, fix, heading, vehicle, follow, flying]);
 
   useView3d(map, ready);
   useFollowCamera(map, ready);

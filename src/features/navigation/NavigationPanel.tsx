@@ -14,6 +14,8 @@ import { POI_INFO } from '@/features/poi/poi';
 import { useTracksStore } from '@/features/recording/tracksStore';
 import { NavRoadbook } from '@/features/roadbook/NavRoadbook';
 import { useRoutesStore } from '@/features/routes/routesStore';
+import { PathProfile } from '@/features/routes/PathProfile';
+import { usableProfile } from '@/features/routes/profileSeries';
 import { SurfaceLegend } from '@/features/routes/SurfaceLegend';
 import { ShareButton } from '@/features/share/ShareButton';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -52,6 +54,15 @@ function BigMetric({ label, value, unit, wide }: { label: string; value: string;
       <div className="mt-1.5 text-xs tracking-wide text-muted uppercase">{label}</div>
     </div>
   );
+}
+
+// Profil d'altitude du parcours suivi, avec la position du véhicule ; le profil enregistré du parcours sert tant que le tracé n'a pas changé (recalcul).
+function NavProfile() {
+  const path = useNavStore((s) => s.path);
+  const route = useNavStore((s) => s.route);
+  const distance = useNavStore((s) => s.progress?.distanceM ?? null);
+  if (!path) return null;
+  return <PathProfile coords={path.coords} known={usableProfile(route?.profile, path.totalM)} positionM={distance} />;
 }
 
 function Upcoming() {
@@ -498,6 +509,7 @@ export default function NavigationPanel() {
                       <Metric label="Durée restante ≈" value={formatDuration(etaS)} />
                       <Metric label="Recalculs" value={String(reroute.count)} />
                     </div>
+                    <NavProfile />
                     {voiceAvailable && !compact && (
                       <button
                         type="button"

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type PanelId = 'layers' | 'settings' | 'routes' | 'garage' | 'coords' | 'tools' | 'stats' | 'trips' | 'live';
+export type PanelId = 'layers' | 'settings' | 'routes' | 'garage' | 'coords' | 'tools' | 'stats' | 'trips' | 'live' | 'help' | 'feedback';
 
 interface UiState {
   panel: PanelId | null;

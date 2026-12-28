@@ -47,8 +47,24 @@ Panneau « Outils » (carte, colonne de gauche) ; « Marquer ici » est aussi su
 - **Statistiques et entretien** : kilomètres, heures et dénivelé par année et par véhicule ; rappels d'entretien (vidange, chaîne, pneus…) calculés d'après les traces enregistrées avec ce véhicule. Un rappel peut se compter en kilomètres, en heures de sortie (durée des traces) ou en mois : le premier seuil atteint le déclenche.
 - **Garage** : accès direct depuis Outils aux véhicules, au manuel d'entretien et à la vue 3D (voir « Garage » ci-dessous).
 - **Suivi en direct** : un lien que l'on envoie à un proche, qui voit votre position sur une carte, en direct, dans son navigateur (voir « Suivi en direct » ci-dessous).
+- **Aide** : guide d'utilisation (voir « Aide et suggestions » ci-dessous).
+- **Suggestions** : un formulaire pour proposer une amélioration ou signaler un problème (voir « Aide et suggestions » ci-dessous).
 
 Les conversions suisses utilisent des formules approchées (environ 1 m) : à ne pas employer pour du cadastre.
+
+## Aide et suggestions
+
+**Aide** : Outils › « Aide », Réglages › « Guide d'utilisation », ou le lien de la carte de bienvenue. Une quinzaine de sujets dépliables (premiers pas, naviguer, créer, suivre, enregistrer, importer et sauvegarder, voyages, hors ligne, 3D, outils, garage, suivi en direct, réglages, données et services en ligne, dépannage), une recherche qui ignore accents et ordre des mots, et un bouton qui ouvre l'écran décrit. Le contenu est dans `src/features/help/helpTopics.ts` : à mettre à jour avec les fonctions.
+
+**Suggestions** : Outils › « Suggestions » (ou depuis l'aide et les réglages). Type (idée, problème, autre), message, contact facultatif et informations techniques facultatives (version, navigateur, taille d'écran, langue, connexion : jamais la position ni les parcours). Chaque suggestion est d'abord gardée sur l'appareil (« Mes suggestions » : copier, partager, supprimer avec annulation) ; rien ne part sans un toucher sur le bouton. Le canal de réception se fixe à la compilation (`.env.example`) :
+
+| Réglage | Effet |
+| --- | --- |
+| `VITE_FEEDBACK_URL` (HTTPS, ou `http://localhost` en développement) | « Envoyer » fait un `POST` JSON `{ kind, message, contact, createdAt, app }` (`app` : informations techniques ou `null`) ; toute réponse 2xx vaut réception, l'envoi en erreur peut être relancé depuis la liste. Le service n'est **pas inclus** ; il doit autoriser l'origine de l'application (CORS) et limiter le débit. |
+| `VITE_FEEDBACK_EMAIL` | « Écrire l'e-mail » ouvre la messagerie de l'utilisateur avec le message prérempli. |
+| aucun | « Enregistrer sur cet appareil » : l'utilisateur copie ou partage la suggestion. |
+
+Le service de réception, s'il existe, s'ajoute au tableau des services tiers ci-dessous.
 
 ## Garage
 
@@ -67,6 +83,8 @@ Le manuel est un résumé simplifié : le manuel du constructeur et votre atelie
 ## Guidage
 
 Pour les nouveaux itinéraires calculés, les intersections, bifurcations et sorties de rond-point fournies par BRouter sont annoncées à l'avance ; le préavis augmente avec la vitesse. Les annonces vocales s'activent depuis le panneau de navigation ou les réglages.
+
+**Profil d'altitude** : « Naviguer » montre le profil de l'itinéraire calculé (avec le dénivelé + et −) avant de démarrer ; le panneau de navigation, développé par son chevron, le garde avec un point à la position du véhicule, et toucher le graphique place un repère sur la carte. Un parcours enregistré réutilise son profil ; sinon (itinéraire rapide, trace, tracé recalculé) les altitudes sont lues dans les tuiles de relief, déjà en mémoire si la carte a été téléchargée ; sans elles, le profil l'indique sans bloquer le départ.
 
 Les parcours créés avant cette amélioration, les traces GPX et les recalculs locaux n'ont pas toujours de données d'intersection : le bandeau indique alors « Guidage simplifié ». Pour obtenir les indications détaillées, calculez un nouvel itinéraire en ligne. Les noms de rues, voies de circulation et fermetures en temps réel ne sont pas garantis : suivez la signalisation et gardez la maîtrise du véhicule.
 
@@ -125,6 +143,8 @@ Trois onglets : **Créés** (parcours tracés ou importés à la main), **Voyage
 
 Chaque liste a une recherche (nom, notes, lieux, repères, nom du voyage) et un panneau de filtres : véhicule, période et dates, distance min/max, dénivelé minimal, terrain (surtout route, mixte, surtout terrain), difficulté, téléchargé hors ligne, dans un voyage ou non. Les critères actifs s'affichent en pastilles retirables, avec le nombre de résultats et la distance totale. Tri (récent, ancien, long, court, dénivelé, nom A-Z ou Z-A, difficulté) et regroupement (véhicule, mois, difficulté) sont mémorisés ; les filtres survivent à la fermeture du panneau.
 
+**Survol 3D accéléré** : dans la fiche d'un parcours ou d'une trace, « Survol 3D accéléré » ferme le panneau, allume la vue 3D et déroule le trajet en vol au-dessus du relief : la caméra suit le véhicule du garage, la partie déjà survolée se grise. Barre du bas : lecture/pause, curseur pour aller n'importe où dans le parcours, vitesse ×15, ×30, ×60 ou ×120 (multiple de la vitesse moyenne du parcours ; la durée du film s'affiche, 12 secondes au minimum). Toucher la carte met en pause ; la croix ou le bouton de position GPS arrête le survol. Aucune donnée n'est envoyée : seules les tuiles de carte et de relief sont chargées. Le survol est refusé pendant une navigation, un enregistrement ou une édition.
+
 ## Profils et connexion
 
 - Au premier lancement, l'écran de connexion propose de créer un profil (assistant en 3 étapes : nom, véhicule, services en ligne et position GPS) ou de se connecter avec Google.
@@ -163,6 +183,7 @@ Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Régl
 | Météo | api.open-meteo.com |
 | Connexion Google (facultative) | accounts.google.com |
 | Suivi en direct (si démarré) | service de suivi du site (`/api/live`) |
+| Suggestions (si « Envoyer » est configuré) | service défini par `VITE_FEEDBACK_URL`, au toucher du bouton seulement |
 
 ## Avant une diffusion large
 

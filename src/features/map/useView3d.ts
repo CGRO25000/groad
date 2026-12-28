@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
+import { useFlyoverStore } from '@/features/flyover/flyoverStore';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { SRC } from './style/sources';
 import { useView3dStore } from './view3dStore';
@@ -34,9 +35,9 @@ export function useView3d(map: MapLibreMap | null, ready: boolean) {
     }
   }, [map, ready, on]);
 
-  // Avec le suivi GPS, la caméra est pilotée par useFollowCamera à chaque position.
+  // Avec le suivi GPS (useFollowCamera) ou le survol, la caméra est pilotée image par image.
   useEffect(() => {
-    if (!map || !ready || useGpsStore.getState().follow !== 'off') return;
+    if (!map || !ready || useGpsStore.getState().follow !== 'off' || useFlyoverStore.getState().active) return;
     const target = on ? pitch : 0;
     if (Math.abs(map.getPitch() - target) > 0.5) map.easeTo({ pitch: target, duration: 600 });
   }, [map, ready, on, pitch]);

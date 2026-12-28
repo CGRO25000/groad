@@ -1,8 +1,9 @@
-import { Download, QrCode, Share2 } from 'lucide-react';
+import { CircleHelp, Download, MessageSquarePlus, QrCode, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { PanelSection } from '@/components/Panel';
 import { useToastStore } from '@/components/toastStore';
 import { isIos, isStandalone, promptInstall, useCanInstall } from '@/app/installPrompt';
+import { useUiStore } from '@/app/uiStore';
 import { QrCodeImage } from '@/features/share/ShareLinkSection';
 
 const BUTTON = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent';
@@ -30,6 +31,14 @@ export function AboutSection() {
   return (
     <PanelSection title="À propos">
       <div className="space-y-2">
+        <button type="button" onClick={() => useUiStore.getState().togglePanel('help')} className={BUTTON}>
+          <CircleHelp className="size-4" aria-hidden="true" />
+          Guide d'utilisation
+        </button>
+        <button type="button" onClick={() => useUiStore.getState().togglePanel('feedback')} className={BUTTON}>
+          <MessageSquarePlus className="size-4" aria-hidden="true" />
+          Proposer une amélioration
+        </button>
         {canInstall && (
           <button type="button" onClick={() => void promptInstall()} className={BUTTON}>
             <Download className="size-4" aria-hidden="true" />

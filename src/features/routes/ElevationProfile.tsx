@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { LngLat } from '@/lib/geo';
 import { formatDistance, formatElevation } from '@/lib/format';
 import { useEditorStore } from './editorStore';
+import { eleAtDistance } from './profileSeries';
 import { SLOPE_BANDS, slopeRuns } from './slope';
 
 interface Props {
@@ -9,13 +10,15 @@ interface Props {
   dist: number[];
   ele: number[];
   coords: LngLat[];
+  // Distance déjà parcourue (m) : marque la position du véhicule sur le profil.
+  position?: number | null;
 }
 
 const W = 300;
 const H = 100;
 
 // Profil interactif : survoler ou toucher le graphique place un repère sur le tracé de la carte.
-export function ElevationProfile({ dist, ele, coords }: Props) {
+export function ElevationProfile({ dist, ele, coords, position = null }: Props) {
   const setCursor = useEditorStore((s) => s.setCursor);
   const [hover, setHover] = useState<number | null>(null);
 
@@ -39,6 +42,8 @@ export function ElevationProfile({ dist, ele, coords }: Props) {
   };
 
   let readout = `${formatDistance(total)} · ${formatElevation(lo)} – ${formatElevation(hi)}`;
+  const here = position === null ? null : Math.min(total, Math.max(0, position));
+  if (here !== null) readout = `Position ${formatDistance(here)} · ${formatElevation(eleAtDistance(dist, ele, here))} · parcours ${formatDistance(total)}`;
   if (hover !== null) {
     const a = Math.max(0, hover - 1);
     const b = Math.min(ele.length - 1, hover + 1);
@@ -80,6 +85,13 @@ export function ElevationProfile({ dist, ele, coords }: Props) {
             />
           )}
         </svg>
+        {here !== null && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-surface"
+            style={{ left: `${(here / total) * 100}%`, top: `${(y(eleAtDistance(dist, ele, here)) / H) * 100}%` }}
+          />
+        )}
       </div>
       <p className="mt-1 text-center text-xs text-muted tabular-nums">{readout}</p>
       <ul aria-label="Légende des pentes" className="mt-1.5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-muted">

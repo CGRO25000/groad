@@ -56,6 +56,24 @@ for (const theme of THEMES) {
       expect(await violations(page)).toEqual([]);
     });
 
+    test('aide et suggestions', async ({ page }) => {
+      await page.getByRole('button', { name: 'Outils', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Outils' }).getByRole('button', { name: /^Aide/ }).click();
+      const help = page.getByRole('dialog', { name: 'Aide' });
+      await expect(help).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+      await help.getByRole('list', { name: "Sujets d'aide" }).getByRole('button').first().click();
+      expect(await violations(page)).toEqual([]);
+      await help.getByRole('button', { name: /^Proposer une amélioration/ }).click();
+      const feedback = page.getByRole('dialog', { name: 'Proposer une amélioration' });
+      await expect(feedback).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+      await feedback.getByRole('textbox', { name: /Votre message/ }).fill('Une suggestion pour vérifier les contrastes de la liste.');
+      await feedback.getByRole('button', { name: 'Enregistrer sur cet appareil' }).click();
+      await expect(feedback.getByRole('list', { name: 'Mes suggestions' })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
     test('garage : formulaire, vue 3D, manuel et rappels', async ({ page }) => {
       await page.getByRole('button', { name: 'Paramètres' }).click();
       await page.getByRole('button', { name: /Ajouter mon véhicule|Gérer mes véhicules|Actif :/ }).click();

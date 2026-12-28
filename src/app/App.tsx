@@ -22,6 +22,7 @@ import { LocateButton } from '@/features/gps/LocateButton';
 import { CompassButton } from '@/features/map/MapButtons';
 import { useDisplayStore } from '@/features/display/displayStore';
 import { useMapStore } from '@/features/map/mapStore';
+import { useFlyoverStore } from '@/features/flyover/flyoverStore';
 import { useView3dStore } from '@/features/map/view3dStore';
 import { LiveBanner } from '@/features/live/LiveBanner';
 import { bootLive } from '@/features/live/liveController';
@@ -69,6 +70,9 @@ const CoordsPanel = lazy(() => import('@/features/coords/CoordsPanel'));
 const ToolsPanel = lazy(() => import('@/features/tools/ToolsPanel'));
 const StatsPanel = lazy(() => import('@/features/stats/StatsPanel'));
 const LivePanel = lazy(() => import('@/features/live/LivePanel'));
+const HelpPanel = lazy(() => import('@/features/help/HelpPanel'));
+const FeedbackPanel = lazy(() => import('@/features/feedback/FeedbackPanel'));
+const FlyoverBar = lazy(() => import('@/features/flyover/FlyoverBar').then((m) => ({ default: m.FlyoverBar })));
 const MarkCard = lazy(() => import('@/features/marks/MarkCard').then((m) => ({ default: m.MarkCard })));
 const PickedPointCard = lazy(() => import('@/features/coords/PickedPointCard').then((m) => ({ default: m.PickedPointCard })));
 const MeasureCard = lazy(() => import('@/features/measure/MeasureCard').then((m) => ({ default: m.MeasureCard })));
@@ -129,6 +133,7 @@ export default function App() {
   const navigating = useNavStore((s) => s.status !== 'idle');
   const bookOpen = useNavStore((s) => s.bookOpen && s.status === 'running');
   const quick = useQuickNavStore((s) => s.active);
+  const flying = useFlyoverStore((s) => s.active);
   const displayedRoute = useDisplayStore((s) => s.shown !== null);
   const displayedTrip = useTripMapStore((s) => s.tripId !== null);
   const placingPoi = usePoiStore((s) => s.placingFor !== null);
@@ -136,7 +141,7 @@ export default function App() {
   const poiFocused = usePoiMapStore((s) => s.focus !== null);
   // Lieux trouvés encore sur la carte alors que le panneau de recherche est fermé.
   const poiResults = usePoiMapStore((s) => s.results.length > 0 && !s.finderOpen);
-  const sheetOpen = editing || recording || navigating || quick;
+  const sheetOpen = editing || recording || navigating || quick || flying;
   const viewingRoute = !sheetOpen && (displayedRoute || displayedTrip);
   const simplifiedMap = compact && (navigating || viewingRoute);
   const [mapToolsOpen, setMapToolsOpen] = useState(false);
@@ -220,7 +225,7 @@ export default function App() {
         <MapScreen />
       </Suspense>
 
-      {!simplifiedMap && !cramped && <div className="kb-hide edge-t edge-l absolute z-20 flex flex-col gap-3">
+      {!simplifiedMap && !cramped && !flying && <div className="kb-hide edge-t edge-l absolute z-20 flex flex-col gap-3">
         <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}>
           <Settings />
         </IconButton>
@@ -255,7 +260,7 @@ export default function App() {
         <Suspense fallback={null}>{placingPoi && <PoiPlacementBanner />}</Suspense>
         <Suspense fallback={null}>{poiFocused && <PoiCard />}</Suspense>
         <Suspense fallback={null}>{poiResults && <PoiResultsBar />}</Suspense>
-        {!recording && !navigating && !viewingRoute && !(compact && panel) && <GpsPanel compactOnMobile={compact} />}
+        {!recording && !navigating && !viewingRoute && !flying && !(compact && panel) && <GpsPanel compactOnMobile={compact} />}
         <Suspense fallback={null}>{markOpen && <MarkCard />}</Suspense>
         <Suspense fallback={null}>{pickedPoint && !sheetOpen && !markOpen && !poiFocused && !placingPoi && !measuring && panel !== 'coords' && !(compact && panel) && <PickedPointCard />}</Suspense>
         <Suspense fallback={null}>{measuring && <MeasureCard />}</Suspense>
@@ -276,7 +281,7 @@ export default function App() {
         )}
       </div>
 
-      {!simplifiedMap && <div
+      {!simplifiedMap && !flying && <div
         className={`kb-hide bottom-clear edge-r absolute z-20 flex max-h-[calc(100dvh-var(--safe-bottom)-max(var(--dock-top),var(--sheet-h))-var(--safe-top)-var(--btn)-1.5rem)] flex-col flex-wrap-reverse justify-end gap-3 transition-[right,bottom] duration-200 ease-out ${rightOffset} ${panel && !panelCollapsed ? 'max-md:hidden' : ''}`}
       >
         <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')} className={bookOpen ? 'max-md:hidden' : ''}>
@@ -337,6 +342,7 @@ export default function App() {
         {recording && <RecordingPanel />}
         {navigating && <NavigationPanel />}
         {quick && <QuickNavSheet />}
+        {flying && <FlyoverBar />}
         {panel === 'layers' && <LayersPanel />}
         {panel === 'settings' && <SettingsPanel />}
         {panel === 'routes' && <RoutesPanel />}
@@ -345,6 +351,8 @@ export default function App() {
         {panel === 'tools' && <ToolsPanel />}
         {panel === 'stats' && <StatsPanel />}
         {panel === 'live' && <LivePanel />}
+        {panel === 'help' && <HelpPanel />}
+        {panel === 'feedback' && <FeedbackPanel />}
         {panel === 'trips' && <TripsPanel />}
         {tripImporting && <TripImportReview />}
         {poiDraft && <PoiEditor />}
