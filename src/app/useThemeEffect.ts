@@ -7,6 +7,7 @@ import { THEME_CHROME } from '@/features/settings/theme';
 export function useThemeEffect() {
   const theme = useDisplayTheme();
   const gloveMode = useSettingsStore((s) => s.gloveMode);
+  const systemTextSize = useSettingsStore((s) => s.systemTextSize);
 
   useEffect(() => watchNight(), []);
 
@@ -19,4 +20,8 @@ export function useThemeEffect() {
   useEffect(() => {
     document.documentElement.dataset.glove = String(gloveMode);
   }, [gloveMode]);
+
+  useEffect(() => {
+    document.documentElement.dataset.textSize = systemTextSize ? 'system' : 'standard';
+  }, [systemTextSize]);
 }

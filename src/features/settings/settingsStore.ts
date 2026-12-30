@@ -19,6 +19,8 @@ interface SettingsState {
   // Passe en thème nuit après le coucher du soleil, là où l'on se trouve.
   themeAuto: boolean;
   gloveMode: boolean;
+  // Suit le réglage « taille de police » du téléphone ; sinon l'interface garde la même taille partout.
+  systemTextSize: boolean;
   keepAwake: boolean;
   // Accord pour envoyer les points d'un parcours au serveur d'itinéraire (aucun envoi sans lui).
   routingConsent: boolean;
@@ -58,6 +60,7 @@ interface SettingsState {
   setTheme: (theme: Theme) => void;
   setThemeAuto: (themeAuto: boolean) => void;
   setGloveMode: (gloveMode: boolean) => void;
+  setSystemTextSize: (systemTextSize: boolean) => void;
   setKeepAwake: (keepAwake: boolean) => void;
   setRoutingConsent: (routingConsent: boolean) => void;
   setRouterUrl: (routerUrl: string) => void;
@@ -87,6 +90,7 @@ export const useSettingsStore = create<SettingsState>()(
       theme: 'dark',
       themeAuto: false,
       gloveMode: false,
+      systemTextSize: false,
       keepAwake: true,
       routingConsent: false,
       routerUrl: DEFAULT_ROUTER_URL,
@@ -111,6 +115,7 @@ export const useSettingsStore = create<SettingsState>()(
       setTheme: (theme) => set({ theme }),
       setThemeAuto: (themeAuto) => set({ themeAuto }),
       setGloveMode: (gloveMode) => set({ gloveMode }),
+      setSystemTextSize: (systemTextSize) => set({ systemTextSize }),
       setKeepAwake: (keepAwake) => set({ keepAwake }),
       setRoutingConsent: (routingConsent) => set({ routingConsent }),
       setRouterUrl: (routerUrl) => set({ routerUrl }),
@@ -145,6 +150,7 @@ export const useSettingsStore = create<SettingsState>()(
         theme: s.theme,
         themeAuto: s.themeAuto,
         gloveMode: s.gloveMode,
+        systemTextSize: s.systemTextSize,
         keepAwake: s.keepAwake,
         routingConsent: s.routingConsent,
         routerUrl: s.routerUrl,

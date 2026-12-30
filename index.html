@@ -29,6 +29,7 @@
         var s = me ? JSON.parse(localStorage.getItem(me.ns + ':settings') || '{}').state || {} : {};
         if (s.theme) document.documentElement.dataset.theme = s.theme;
         if (s.gloveMode) document.documentElement.dataset.glove = 'true';
+        if (s.systemTextSize) document.documentElement.dataset.textSize = 'system';
       } catch (e) {}
     </script>
   </head>

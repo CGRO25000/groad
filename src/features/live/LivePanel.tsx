@@ -10,17 +10,18 @@ import { useNavStore } from '@/features/navigation/navStore';
 import { isLocalHost, QrCodeImage } from '@/features/share/ShareLinkSection';
 import { ageText, NAME_MAX, viewerUrl } from './liveCore';
 import { startLive, stopLive } from './liveController';
+import { liveShareText, navArrivalMs } from './liveShare';
 import { GroupSection } from './group/GroupSection';
 import { useLiveStore } from './liveStore';
 
 const BUTTON = 'flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent';
 const FIELD = 'min-h-11 w-full rounded-2xl bg-surface-2 px-4 text-base outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent';
 
-function LinkBlock({ id, name }: { id: string; name: string }) {
+function LinkBlock({ id, name, withRoute }: { id: string; name: string; withRoute: boolean }) {
   const [showQr, setShowQr] = useState(false);
   const link = publicLink();
   const url = viewerUrl(link.origin, link.base, id);
-  const text = `${name ? `${name} : ` : ''}suivez ma position en direct`;
+  const text = liveShareText(name, withRoute, navArrivalMs());
   const toast = useToastStore.getState().push;
 
   const copy = async () => {
@@ -110,7 +111,13 @@ function Active() {
         </div>
       </div>
       <p className="text-xs text-muted">Gardez Groad ouvert, écran allumé (il reste allumé tant que le partage est actif) : un site web ne peut pas envoyer la position une fois l’écran verrouillé.</p>
-      <LinkBlock id={session.id} name={session.name} />
+      {session.withRoute && (
+        <p className="text-xs text-muted">
+          Vos proches voient votre avancement sur le parcours et l’heure d’arrivée estimée
+          {session.stopOnArrival ? ', et le partage s’arrête tout seul quand vous arrivez.' : '.'}
+        </p>
+      )}
+      <LinkBlock id={session.id} name={session.name} withRoute={session.withRoute} />
       <button type="button" onClick={() => void stopLive()} className={`${BUTTON} w-full font-semibold text-danger`}>
         <Square className="size-4 fill-current" aria-hidden="true" />
         Arrêter le partage
@@ -123,8 +130,9 @@ function Start() {
   const starting = useLiveStore((s) => s.status === 'starting');
   const error = useLiveStore((s) => s.error);
   const navName = useNavStore((s) => (s.status === 'running' && s.path ? s.name : null));
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => (useNavStore.getState().status === 'running' ? useNavStore.getState().name : ''));
   const [withRoute, setWithRoute] = useState(true);
+  const [stopOnArrival, setStopOnArrival] = useState(true);
 
   return (
     <div className="space-y-4">
@@ -134,11 +142,13 @@ function Start() {
         <li>Elle est effacée du serveur dès que vous arrêtez, et au plus tard 12 heures après la dernière mise à jour.</li>
         <li>Seuls le nom, la position et, si vous le souhaitez, le tracé suivi sont transmis. Rien d’autre de votre profil.</li>
       </ul>
+      {navName === null && <p className="text-xs text-muted">Pour que vos proches voient aussi votre avancement et l’heure d’arrivée estimée, lancez d’abord une navigation (« Naviguer » ou un parcours).</p>}
       <label className="block space-y-1 text-sm">
         <span className="font-medium">Nom affiché (facultatif)</span>
         <input type="text" value={name} maxLength={NAME_MAX} placeholder="Ex. Tour du Jura" onChange={(e) => setName(e.target.value)} className={FIELD} />
       </label>
-      {navName !== null && <Switch checked={withRoute} onChange={setWithRoute} label="Partager aussi le tracé" description={`Le parcours suivi (${navName}) apparaît sur la carte de la personne qui vous suit.`} />}
+      {navName !== null && <Switch checked={withRoute} onChange={setWithRoute} label="Partager aussi le tracé" description={`Le parcours suivi (${navName}) apparaît sur la carte de la personne qui vous suit, avec votre avancement et l’heure d’arrivée estimée.`} />}
+      {navName !== null && withRoute && <Switch checked={stopOnArrival} onChange={setStopOnArrival} label="Arrêter le partage à mon arrivée" description="Vos proches voient que vous êtes arrivé, puis votre position n’est plus partagée." />}
       {error && (
         <p role="alert" className="rounded-xl bg-surface-2 px-3 py-2 text-sm text-danger">
           {error}
@@ -147,7 +157,7 @@ function Start() {
       <button
         type="button"
         disabled={starting}
-        onClick={() => void startLive({ name, withRoute: navName !== null && withRoute })}
+        onClick={() => void startLive({ name, withRoute: navName !== null && withRoute, stopOnArrival })}
         className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
       >
         <Radio className="size-5" aria-hidden="true" />

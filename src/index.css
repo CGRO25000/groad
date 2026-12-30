@@ -123,6 +123,15 @@ body,
   height: 100%;
 }
 
+/* Toute l'interface est dessinée en rem : sans cette base, le réglage « taille de police » d'Android l'agrandit et la mise en page diffère d'un téléphone à l'autre.
+   Le choix « Suivre la taille de texte du téléphone » (réglages) rend la taille du système. */
+html {
+  font-size: 16px;
+}
+:root[data-text-size='system'] {
+  font-size: 100%;
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);

@@ -2,11 +2,13 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { AttributionControl, Map as MapLibreMap, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
-import { Crosshair, ExternalLink } from 'lucide-react';
+import { Bell, BellRing, Crosshair, ExternalLink, Flag } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatSpeedKmh } from '@/lib/format';
+import { formatDistance, formatDuration, formatSpeedKmh } from '@/lib/format';
 import { cardinal, type LngLat } from '@/lib/geo';
 import { ageText, idFromHash, type LivePosition, type LiveSnapshot } from '../liveCore';
+import { OFF_ROUTE_M, TripTracker, type TripProgress } from '../tripProgress';
+import { alertPermission, armAlert, fireAlert } from './arrivalAlert';
 import { useLiveSnapshot } from './useLiveSnapshot';
 
 setWorkerUrl(workerUrl);
@@ -104,20 +106,81 @@ export function Message({ title, text }: { title: string; text: string }) {
   );
 }
 
-function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter }: { snapshot: LiveSnapshot; ageMs: number | null; nowMs: number; problem: 'gone' | 'offline' | null; following: boolean; onRecenter: () => void }) {
-  const p = snapshot.position;
-  const stale = ageMs !== null && ageMs > STALE_MS && !snapshot.ended;
+// Avancement sur le parcours partagé : heure d'arrivée estimée, distance restante, barre de progression.
+function TripBlock({ progress, etaS, snapshotNow, nowMs, usable }: { progress: TripProgress; etaS: number | null; snapshotNow: number; nowMs: number; usable: boolean }) {
+  const ratio = progress.totalM > 0 ? Math.min(1, progress.doneM / progress.totalM) : 0;
+  const percent = Math.round(ratio * 100);
+  const arrivalMs = etaS !== null && usable ? snapshotNow + etaS * 1000 : null;
   return (
-    <section aria-label="Suivi en direct" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 space-y-2 rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
-      <div className="flex items-start gap-3">
-        <span aria-hidden="true" className={`mt-1.5 size-3 shrink-0 rounded-full ${snapshot.ended || stale ? 'bg-muted' : 'animate-pulse bg-emerald-400'}`} />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg leading-6 font-semibold break-words">{snapshot.name || 'Suivi en direct'}</h1>
-          <p className="text-sm text-muted">
-            {snapshot.ended ? 'Le partage est terminé.' : p && ageMs !== null ? `Position mise à jour ${ageText(ageMs)}` : 'En attente de la première position…'}
+    <div role="group" aria-label="Avancement du trajet" className="space-y-2 rounded-2xl bg-surface-2 p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] tracking-wide text-muted uppercase">Arrivée estimée</p>
+          <p className="text-xl leading-6 font-semibold tabular-nums">
+            {arrivalMs === null ? '—' : clockOf(arrivalMs)}
+            {arrivalMs !== null && <span className="ml-2 text-sm font-medium text-muted">dans {formatDuration(Math.max(0, (arrivalMs - nowMs) / 1000))}</span>}
           </p>
         </div>
+        <div className="text-right">
+          <p className="text-[11px] tracking-wide text-muted uppercase">Restant</p>
+          <p className="text-xl leading-6 font-semibold tabular-nums">{formatDistance(progress.remainingM)}</p>
+        </div>
       </div>
+      <div role="progressbar" aria-label="Avancement du trajet" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 overflow-hidden rounded-full bg-surface">
+        <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="text-xs text-muted">
+        {formatDistance(progress.doneM)} parcourus sur {formatDistance(progress.totalM)} ({percent} %)
+      </p>
+      {progress.offRouteM > OFF_ROUTE_M && <p className="text-xs">À {formatDistance(progress.offRouteM)} du parcours prévu : l’avancement est indicatif.</p>}
+    </div>
+  );
+}
+
+type Finish = 'arrived' | 'ended' | null;
+
+interface CardProps {
+  snapshot: LiveSnapshot;
+  ageMs: number | null;
+  nowMs: number;
+  problem: 'gone' | 'offline' | null;
+  following: boolean;
+  onRecenter: () => void;
+  progress: TripProgress | null;
+  etaS: number | null;
+  finish: Finish;
+  armed: boolean;
+  onArm: () => void;
+}
+
+function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter, progress, etaS, finish, armed, onArm }: CardProps) {
+  const p = snapshot.position;
+  const stale = ageMs !== null && ageMs > STALE_MS && !snapshot.ended;
+  const subtitle = snapshot.ended
+    ? finish === 'arrived'
+      ? 'Arrivé à destination : le partage est terminé.'
+      : 'Le partage est terminé.'
+    : finish === 'arrived'
+      ? 'Arrivé à destination.'
+      : p && ageMs !== null
+        ? `Position mise à jour ${ageText(ageMs)}`
+        : 'En attente de la première position…';
+  return (
+    <section aria-label="Suivi en direct" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 max-h-[calc(100dvh-var(--safe-top)-1.5rem)] space-y-2 overflow-y-auto rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className={`mt-1.5 size-3 shrink-0 rounded-full ${snapshot.ended || stale || finish ? 'bg-muted' : 'animate-pulse bg-emerald-400'}`} />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg leading-6 font-semibold break-words">{snapshot.name || 'Suivi en direct'}</h1>
+          <p className="text-sm text-muted">{subtitle}</p>
+        </div>
+      </div>
+      {finish && (
+        <p role="status" className="flex items-center gap-2 rounded-2xl bg-accent px-3 py-2.5 text-base font-semibold text-accent-fg">
+          <Flag className="size-5 shrink-0" aria-hidden="true" />
+          {finish === 'arrived' ? 'Arrivé à destination' : 'Trajet terminé'}
+        </p>
+      )}
+      {progress && !snapshot.ended && finish === null && <TripBlock progress={progress} etaS={etaS} snapshotNow={snapshot.now} nowMs={nowMs} usable={!stale} />}
       {p && !snapshot.ended && (
         <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-surface-2 p-3 text-sm">
           <div>
@@ -149,6 +212,24 @@ function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter }: { snap
         <p role="alert" className="rounded-xl bg-surface-2 px-3 py-2 text-xs">
           Ce partage a pris fin.
         </p>
+      )}
+      {!snapshot.ended && !finish && (
+        <div className="space-y-1">
+          <button
+            type="button"
+            aria-pressed={armed}
+            onClick={onArm}
+            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${armed ? 'bg-surface-2 text-fg' : 'bg-accent text-accent-fg'}`}
+          >
+            {armed ? <BellRing className="size-4" aria-hidden="true" /> : <Bell className="size-4" aria-hidden="true" />}
+            {armed ? 'Alerte d’arrivée activée' : 'Me prévenir à l’arrivée'}
+          </button>
+          {armed && (
+            <p className="text-xs text-muted">
+              {alertPermission() === 'granted' ? 'Une notification vous prévient à la fin du trajet.' : 'Un signal sonore et une vibration vous préviennent à la fin du trajet.'} Gardez cette page ouverte : une fois fermée, le navigateur ne peut plus vous avertir.
+            </p>
+          )}
+        </div>
       )}
       <div className="flex flex-wrap gap-2">
         {p && !following && !snapshot.ended && (
@@ -183,6 +264,10 @@ export default function LiveViewer() {
   const trail = useRef<LngLat[]>([]);
   const framed = useRef(false);
   const [now, setNow] = useState(() => Date.now());
+  const [armed, setArmed] = useState(false);
+  const armedRef = useRef(false);
+  const tracker = useRef(new TripTracker());
+  const alerted = useRef<Finish>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -192,6 +277,29 @@ export default function LiveViewer() {
   const position = snapshot?.position ?? null;
   const route = snapshot?.route ?? null;
   const ended = snapshot?.ended === true;
+
+  // Le tracé et la position disparaissent à la fin du partage : le suiveur garde en mémoire ce qu'il a vu pour dire « arrivé ».
+  const trip = useMemo(() => {
+    tracker.current.update(route, ended ? null : position);
+    return { progress: tracker.current.progress, arrived: tracker.current.arrived, etaS: tracker.current.etaS() };
+  }, [route, position, ended]);
+  const finish: Finish = trip.arrived ? 'arrived' : ended ? 'ended' : null;
+
+  useEffect(() => {
+    if (!finish || alerted.current === finish) return;
+    alerted.current = finish;
+    const name = snapshot?.name || 'Suivi en direct';
+    const title = finish === 'arrived' ? 'Arrivé à destination' : 'Trajet terminé';
+    document.title = `${title} · ${name}`;
+    if (armedRef.current) void fireAlert(title, name);
+  }, [finish, snapshot?.name]);
+
+  const arm = () => {
+    if (armedRef.current) return;
+    armedRef.current = true;
+    setArmed(true);
+    void armAlert();
+  };
 
   useEffect(() => {
     if (!map) return;
@@ -233,7 +341,19 @@ export default function LiveViewer() {
           text={problem === 'gone' ? 'Le lien est faux, le partage est terminé ou il a expiré. Demandez-en un nouveau à la personne que vous suivez.' : 'Le service de suivi ne répond pas pour le moment. Réessayez dans un instant.'}
         />
       ) : snapshot ? (
-        <Card snapshot={snapshot} ageMs={ageMs} nowMs={snapshot.now + (now - fetchedAt)} problem={problem} following={following} onRecenter={() => setFollowing(true)} />
+        <Card
+          snapshot={snapshot}
+          ageMs={ageMs}
+          nowMs={snapshot.now + (now - fetchedAt)}
+          problem={problem}
+          following={following}
+          onRecenter={() => setFollowing(true)}
+          progress={trip.progress}
+          etaS={trip.etaS}
+          finish={finish}
+          armed={armed}
+          onArm={arm}
+        />
       ) : (
         <p role="status" className="fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 rounded-3xl bg-surface/95 p-4 text-sm shadow-xl ring-1 ring-line md:inset-x-auto md:left-4 md:w-96">
           Chargement du suivi…

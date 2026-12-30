@@ -106,7 +106,7 @@ function DockButton({ label, text, icon: Icon, active, onClick }: DockButtonProp
       title={label}
       aria-pressed={active}
       onClick={onClick}
-      className={`flex min-h-(--btn) min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+      className={`flex min-h-(--btn) min-w-14 shrink-0 max-[359px]:min-w-11 max-[359px]:px-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
         active ? 'bg-accent text-accent-fg' : 'text-fg hover:bg-surface-2'
       }`}
     >
@@ -342,7 +342,7 @@ export default function App() {
       {!sheetOpen && (
         <nav
           aria-label={t('Parcours')}
-          className={`edge-l edge-r absolute bottom-[calc(var(--safe-bottom)+0.75rem)] z-20 mx-auto flex w-fit gap-1 rounded-3xl bg-surface/95 p-2 shadow-lg ring-1 ring-line ${panel ? 'max-md:hidden' : ''}`}
+          className={`edge-l edge-r no-scrollbar absolute bottom-[calc(var(--safe-bottom)+0.75rem)] z-20 mx-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-3xl bg-surface/95 p-2 shadow-lg ring-1 ring-line max-[359px]:gap-0.5 max-[359px]:p-1.5 ${panel ? 'max-md:hidden' : ''}`}
         >
           <DockButton label={t('Naviguer vers une destination')} text={t('Naviguer')} icon={Navigation} onClick={openQuickNav} />
           <DockButton label={t('Créer un parcours')} text={t('Créer')} icon={Waypoints} onClick={startNewRoute} />

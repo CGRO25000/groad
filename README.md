@@ -24,6 +24,7 @@ npm run phone:touch  # vraie fenêtre tactile (Pixel 7) avec les services simul�
 - Toucher la carte choisit un point, sans ouvrir de menu : sa fiche propose « Y aller » (ouvre « Naviguer » avec ce point pour destination, l'itinéraire se calcule aussitôt) ou un repère. Un autre toucher le déplace, la croix le retire ; un double toucher zoome sans rien choisir, et les lieux et repères déjà affichés gardent leur propre fiche. Le point n'est pas choisi pendant une édition, un enregistrement, une navigation, une mesure ou la pose d'un lieu.
 - Au plus deux notifications à la fois ; le rappel de sauvegarde n'apparaît jamais en pleine navigation, enregistrement ou création de parcours.
 - Dans les listes, toucher une carte ouvre son détail (chevron) ; le détail s'ouvre en haut, et « Importer un fichier » et « Scanner un QR code » tiennent sur une ligne.
+- **Même affichage sur tous les téléphones** : toute l'interface est dessinée en `rem`, et Android multiplie la taille de texte par défaut par le réglage « taille de police » du téléphone. `index.css` fixe donc la base à 16 px ; Réglages › Ergonomie › « Suivre la taille de texte du téléphone » (désactivé par défaut) rend la taille du système pour qui en a besoin (`data-text-size` sur `<html>`, lu avant le premier affichage par `index.html`). L'application Android force aussi le zoom du texte à 100 % (`MainActivity.java`). La barre d'actions du bas tient sur un écran de 320 px (et défile au lieu de déborder si la police est agrandie). Un navigateur trop ancien (sans `color-mix` ni les unités `dvh`, c'est-à-dire avant Chrome 111) affiche un bandeau qui demande de le mettre à jour (`src/app/browserSupport.ts`). `e2e/display.e2e.ts` vérifie l'absence de débordement sur huit tailles d'écran (320×568 à 768×1024, paysage compris) et simule une police système agrandie.
 
 ## Simulateur téléphone
 
@@ -99,6 +100,18 @@ Outils › « Suivi en direct » : l'application envoie la position au service d
 - Le lien est un secret : 16 octets aléatoires, placés dans le fragment de l'adresse (jamais envoyé aux journaux de l'hébergeur). La clé d'écriture reste sur l'appareil et n'est pas dans le lien.
 - Un site web ne peut envoyer la position que **application ouverte, écran allumé** (l'écran est maintenu allumé pendant le partage). Un suivi écran verrouillé demanderait une application native.
 - Aucune donnée n'est envoyée tant que l'utilisateur n'a pas touché « Démarrer le partage en direct ».
+- **Avancement et arrivée** (quand le tracé est partagé) : la page de suivi projette la position sur le tracé et affiche le parcouru, le restant, la barre de progression et l'**heure d'arrivée estimée** (distance restante ÷ vitesse récente lissée ; « — » tant que la personne ne roule pas). L'arrivée est constatée à 120 m ou moins de la fin (après 60 % du parcours pour une boucle) et retenue même quand le partage s'arrête ensuite : la page dit alors « Arrivé à destination », sinon « Trajet terminé ». Tout est calculé sur la page : aucun champ de plus côté serveur. `src/features/live/tripProgress.ts`.
+- **Arrêter le partage à mon arrivée** (par défaut avec un tracé) : à l'arrivée de la navigation, la dernière position part tout de suite, puis le partage s'arrête 30 s plus tard (le temps que la page de suivi la voie).
+- **« Me prévenir à l'arrivée »** (page de suivi) : notification du navigateur (avec accord), bip, vibration et titre de l'onglet, **tant que la page reste ouverte** ou en arrière-plan : un site ne peut pas être réveillé une fois fermé (il faudrait un service de notifications push). À l'arrivée, « Prévenir un proche de mon arrivée » prépare aussi un message « Bien arrivé » dans la messagerie choisie.
+- **« Partager en direct »** (menu ⋯ du panneau de navigation) ouvre le même écran, nom et tracé déjà remplis ; le message qui accompagne le lien annonce l'heure d'arrivée prévue.
+
+### Position envoyée une fois
+
+« Partager ma position » envoie un lien `live.html#pos=lat,lng,précision,heure&n=nom` : la position est dans le fragment (jamais envoyé à un serveur), et la page de suivi la montre sur une carte Groad, avec l'heure de la mesure, un bouton Itinéraire, la copie des coordonnées et un avertissement quand elle date de plus de 15 minutes. Aucun service en ligne n'est utilisé. `src/features/share/positionLink.ts`.
+
+### Partager un trajet
+
+« Partager le trajet » (panneau de navigation, itinéraire rapide, icône de chaque parcours de « Mes parcours ») ouvre la feuille de partage de l'appareil avec le lien `#r1=…` du tracé simplifié ; le destinataire l'ouvre dans Groad et confirme l'import. `src/features/share/shareRoute.ts`.
 
 Service attendu (même site, `/api/live` ; `VITE_LIVE_API_URL` en désigne un autre qui autorise l'origine de l'application). Il est fourni dans `api/` (voir « Service d'API ») : sans lui, le panneau répond que le suivi n'est pas disponible.
 
@@ -340,4 +353,4 @@ Les services publics ci-dessus sont gratuits mais à usage raisonnable : pour be
 
 ## Pistes hors périmètre actuel
 
-Ces fonctions demandent un serveur ou une application native : partage de parcours entre utilisateurs de l'application, notifications d'arrivée et de départ. Une enveloppe native (Capacitor) donnerait le GPS et le suivi écran verrouillé ; elle demande Android Studio ou Xcode et des essais sur appareil, et n'est pas faite.
+Ces fonctions demandent un serveur ou une application native : notifications d'arrivée à une page de suivi fermée (notifications push). Une enveloppe native (Capacitor) donnerait le GPS et le suivi écran verrouillé ; elle demande Android Studio ou Xcode et des essais sur appareil, et n'est pas faite.

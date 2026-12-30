@@ -101,6 +101,7 @@ export default function SettingsPanel() {
   const themeAuto = useSettingsStore((s) => s.themeAuto);
   const setThemeAuto = useSettingsStore((s) => s.setThemeAuto);
   const gloveMode = useSettingsStore((s) => s.gloveMode);
+  const systemTextSize = useSettingsStore((s) => s.systemTextSize);
   const keepAwake = useSettingsStore((s) => s.keepAwake);
   const routingConsent = useSettingsStore((s) => s.routingConsent);
   const geocodingConsent = useSettingsStore((s) => s.geocodingConsent);
@@ -120,6 +121,7 @@ export default function SettingsPanel() {
   const navWarnings = useSettingsStore((s) => s.navWarnings);
   const setTheme = useSettingsStore((s) => s.setTheme);
   const setGloveMode = useSettingsStore((s) => s.setGloveMode);
+  const setSystemTextSize = useSettingsStore((s) => s.setSystemTextSize);
   const setKeepAwake = useSettingsStore((s) => s.setKeepAwake);
   const setRoutingConsent = useSettingsStore((s) => s.setRoutingConsent);
   const setGeocodingConsent = useSettingsStore((s) => s.setGeocodingConsent);
@@ -184,6 +186,14 @@ export default function SettingsPanel() {
 
       <PanelSection title={t('Ergonomie')}>
         <Switch checked={gloveMode} onChange={setGloveMode} label={t('Mode gants / véhicule')} />
+        <div className="mt-2">
+          <Switch
+            checked={systemTextSize}
+            onChange={setSystemTextSize}
+            label={t('Suivre la taille de texte du téléphone')}
+            description={t('Désactivé : l\'interface garde la même taille sur tous les téléphones. Activez-le si vous avez réglé une grande police dans les paramètres d\'accessibilité.')}
+          />
+        </div>
       </PanelSection>
 
       <PanelSection title={t('GPS')}>

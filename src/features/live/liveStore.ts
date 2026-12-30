@@ -9,6 +9,8 @@ export interface LiveSession {
   name: string;
   startedAt: number;
   withRoute: boolean;
+  // Le partage s'arrête de lui-même quelques secondes après l'arrivée du parcours suivi.
+  stopOnArrival?: boolean;
 }
 
 // idle : pas de partage · starting : création en cours · live : partage actif · error : actif mais le dernier envoi a échoué.

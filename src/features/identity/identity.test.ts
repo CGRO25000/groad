@@ -39,10 +39,11 @@ describe('symbole personnalisé', () => {
 });
 
 describe('partage de position', () => {
-  it('compose un message avec des liens de carte', () => {
-    const text = positionMessage(47.196781, 7.179731, 8.4, new Date(2026, 11, 20, 14, 5));
+  it('compose un message avec le lien Groad et les coordonnées', () => {
+    const link = 'https://groad.example/live.html#pos=47.19678,7.17973,8,1766239500';
+    const text = positionMessage(47.196781, 7.179731, 8.4, new Date(2026, 11, 20, 14, 5), link);
     expect(text).toContain('±8 m');
-    expect(text).toContain('https://www.openstreetmap.org/?mlat=47.19678&mlon=7.17973#map=17/47.19678/7.17973');
-    expect(text).toContain('https://maps.google.com/?q=47.19678,7.17973');
+    expect(text.split('\n')[1]).toBe(link);
+    expect(text).toContain('Coordonnées : 47.19678, 7.17973');
   });
 });

@@ -1,18 +1,23 @@
 import { useToastStore } from '@/components/toastStore';
+import { activeProfile } from '@/features/account/accounts';
+import { publicLink } from '@/features/cloud/config';
 import { useGpsStore } from '@/features/gps/gpsStore';
+import { positionUrl } from './positionLink';
 
 const push = (kind: 'info' | 'success' | 'error', message: string) => useToastStore.getState().push({ kind, message });
 
-// Message avec la position actuelle et des liens de carte que le destinataire ouvre où il veut.
-export function positionMessage(lat: number, lng: number, accuracyM: number, at: Date): string {
-  const lat5 = lat.toFixed(5);
-  const lng5 = lng.toFixed(5);
+// Message avec la position actuelle : le lien ouvre une carte Groad dans le navigateur du destinataire, les coordonnées servent de secours.
+export function positionMessage(lat: number, lng: number, accuracyM: number, at: Date, link: string): string {
   const time = at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  return [
-    `Ma position à ${time} (précision ±${Math.round(accuracyM)} m) :`,
-    `https://www.openstreetmap.org/?mlat=${lat5}&mlon=${lng5}#map=17/${lat5}/${lng5}`,
-    `https://maps.google.com/?q=${lat5},${lng5}`,
-  ].join('\n');
+  return [`Ma position à ${time} (précision ±${Math.round(accuracyM)} m) :`, link, `Coordonnées : ${lat.toFixed(5)}, ${lng.toFixed(5)}`].join('\n');
+}
+
+function senderName(): string {
+  try {
+    return activeProfile(localStorage)?.name ?? '';
+  } catch {
+    return '';
+  }
 }
 
 // Partage ponctuel, à l'initiative de l'utilisateur : rien n'est envoyé par l'application elle-même.
@@ -22,7 +27,9 @@ export async function sharePosition(): Promise<void> {
     push('info', "Position GPS indisponible : activez la localisation et attendez le signal.");
     return;
   }
-  const text = positionMessage(fix.lat, fix.lng, fix.accuracy, new Date(fix.timestamp));
+  const { origin, base } = publicLink();
+  const link = positionUrl(origin, base, { lat: fix.lat, lng: fix.lng, accuracyM: fix.accuracy, at: fix.timestamp, name: senderName() });
+  const text = positionMessage(fix.lat, fix.lng, fix.accuracy, new Date(fix.timestamp), link);
 
   if (navigator.share) {
     try {

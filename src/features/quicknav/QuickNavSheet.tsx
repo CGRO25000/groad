@@ -1,4 +1,4 @@
-import { MapPin, Play, RefreshCw, Save, X, History, Keyboard } from 'lucide-react';
+import { MapPin, Play, RefreshCw, Save, Send, X, History, Keyboard } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSheetHeight } from '@/app/useSheetHeight';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
@@ -13,6 +13,7 @@ import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { routePath } from '@/features/routing/path';
 import { isMotorized, supportsTerrain } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { shareRoute } from '@/features/share/shareRoute';
 import { formatDistance, formatDuration } from '@/lib/format';
 import { closeQuickNav, computeQuickRoute, saveQuickRoute, startQuickNavigation } from './quickNav';
 import { QUICK_TERRAINS, useQuickNavStore } from './quickNavStore';
@@ -287,6 +288,16 @@ export default function QuickNavSheet() {
             className="grid min-h-[calc(var(--btn)*0.95)] w-[calc(var(--btn)*0.95)] shrink-0 place-items-center rounded-2xl bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
           >
             <Save className="size-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Partager le trajet"
+            title="Partager le trajet"
+            disabled={status !== 'ready' || !route}
+            onClick={() => route && void shareRoute({ name: route.name, activity: route.activity, coords: previewCoords })}
+            className="grid min-h-[calc(var(--btn)*0.95)] w-[calc(var(--btn)*0.95)] shrink-0 place-items-center rounded-2xl bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+          >
+            <Send className="size-5" aria-hidden="true" />
           </button>
           <button
             type="button"

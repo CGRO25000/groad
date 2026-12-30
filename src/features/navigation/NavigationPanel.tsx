@@ -1,7 +1,8 @@
-import { BookOpen, Camera, ChevronDown, ChevronUp, Ellipsis, Gauge, Locate, RefreshCw, Search, Square, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Camera, ChevronDown, ChevronUp, Ellipsis, Gauge, Locate, Radio, RefreshCw, Search, Send, Square, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNow } from '@/app/useNow';
 import { useSheetHeight } from '@/app/useSheetHeight';
+import { useUiStore } from '@/app/uiStore';
 import { useCompactLayout } from '@/app/useCompactLayout';
 import { SheetHandle } from '@/components/SheetHandle';
 import { useEventsStore } from '@/features/analysis/eventsStore';
@@ -18,6 +19,8 @@ import { PathProfile } from '@/features/routes/PathProfile';
 import { usableProfile } from '@/features/routes/profileSeries';
 import { SurfaceLegend } from '@/features/routes/SurfaceLegend';
 import { ShareButton } from '@/features/share/ShareButton';
+import { shareRoute } from '@/features/share/shareRoute';
+import { ArrivalNotify } from '@/features/live/ArrivalNotify';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatClock, formatDistance, formatDuration, formatElevation, formatSpeedKmh } from '@/lib/format';
 import { cardinal } from '@/lib/geo';
@@ -263,6 +266,9 @@ export default function NavigationPanel() {
   const elapsedS = startedAt === null ? 0 : (now - startedAt) / 1000;
   const dash = '—';
   const toggleVoice = () => setNavigationVoice(!voiceOn);
+  const openLive = () => {
+    if (useUiStore.getState().panel !== 'live') useUiStore.getState().togglePanel('live');
+  };
   const actionClass = compact
     ? `flex ${navDashboard ? 'min-h-14' : 'min-h-11'} w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent`
     : `${ICON_BUTTON} bg-surface-2`;
@@ -316,6 +322,30 @@ export default function NavigationPanel() {
         >
           <BookOpen className="size-5" aria-hidden="true" />
           {compact && <span>{showBook ? 'Masquer le road book' : 'Afficher le road book'}</span>}
+        </button>
+      )}
+      {compact && (
+        <button
+          type="button"
+          aria-label="Partager le trajet"
+          title="Partager le trajet"
+          onClick={() => { void shareRoute({ name, activity, coords: path.coords }); setActionsOpen(false); }}
+          className={actionClass}
+        >
+          <Send className="size-5" aria-hidden="true" />
+          <span>Partager le trajet</span>
+        </button>
+      )}
+      {compact && !arrived && (
+        <button
+          type="button"
+          aria-label="Partager en direct"
+          title="Partager en direct"
+          onClick={() => { openLive(); setActionsOpen(false); }}
+          className={actionClass}
+        >
+          <Radio className="size-5" aria-hidden="true" />
+          <span>Partager en direct</span>
         </button>
       )}
       <ShareButton large={!compact} menu={compact} onAction={() => setActionsOpen(false)} />
@@ -447,6 +477,7 @@ export default function NavigationPanel() {
                   <Metric label="Durée" value={formatClock(elapsedS)} />
                   <Metric label="Vitesse moy." value={elapsedS > 0 ? formatSpeedKmh(path.totalM / elapsedS) : dash} unit="km/h" />
                 </div>
+                <ArrivalNotify name={name} />
                 {finishedRoute && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 text-sm">
@@ -487,6 +518,27 @@ export default function NavigationPanel() {
                 >
                   <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${doneRatio * 100}%` }} />
                 </div>
+
+                {!compact && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void shareRoute({ name, activity, coords: path.coords })}
+                      className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      <Send className="size-4" aria-hidden="true" />
+                      Partager le trajet
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openLive}
+                      className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      <Radio className="size-4" aria-hidden="true" />
+                      Partager en direct
+                    </button>
+                  </div>
+                )}
 
                 {gps === 'lost' && <p className="text-sm text-danger">Signal GPS perdu : le guidage reprendra au retour du signal.</p>}
 

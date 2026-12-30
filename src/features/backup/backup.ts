@@ -43,6 +43,7 @@ export type SettingsSnapshot = Partial<
     SettingsState,
     | 'theme'
     | 'gloveMode'
+    | 'systemTextSize'
     | 'keepAwake'
     | 'routerUrl'
     | 'offRouteM'
@@ -216,7 +217,7 @@ export function sanitizeSettings(v: unknown): SettingsSnapshot | null {
   const out: SettingsSnapshot = {};
   const theme = THEMES.find((t) => t === v.theme);
   if (theme) out.theme = theme;
-  for (const key of ['gloveMode', 'keepAwake', 'navVoice', 'navVibrate', 'nav3d', 'tapAddsPoints', 'navDimMap', 'navWarnings', 'themeAuto', 'navDashboard', 'avoidTolls', 'avoidMotorways'] as const) {
+  for (const key of ['gloveMode', 'systemTextSize', 'keepAwake', 'navVoice', 'navVibrate', 'nav3d', 'tapAddsPoints', 'navDimMap', 'navWarnings', 'themeAuto', 'navDashboard', 'avoidTolls', 'avoidMotorways'] as const) {
     const value = bool(v[key]);
     if (value !== undefined) out[key] = value;
   }
@@ -376,6 +377,7 @@ export function snapshotSettings(): SettingsSnapshot {
     theme: s.theme,
     themeAuto: s.themeAuto,
     gloveMode: s.gloveMode,
+    systemTextSize: s.systemTextSize,
     keepAwake: s.keepAwake,
     routerUrl: s.routerUrl,
     offRouteM: s.offRouteM,

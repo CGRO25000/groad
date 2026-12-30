@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, ExternalLink, Pencil } from 'lucide-react';
+import { ChevronDown, Copy, ExternalLink, Pencil, Send } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useUiStore } from '@/app/uiStore';
 import { Panel } from '@/components/Panel';
@@ -17,7 +17,8 @@ import { useOfflineStore } from '@/features/offline/offlineStore';
 import { openRecorder, showTrack, toggleTrackDisplay } from '@/features/recording/recorder';
 import { useTracksStore } from '@/features/recording/tracksStore';
 import type { Track } from '@/features/recording/types';
-import { routeSplit, terrainShare } from '@/features/routing/path';
+import { routePath, routeSplit, terrainShare } from '@/features/routing/path';
+import { shareRoute } from '@/features/share/shareRoute';
 import { membershipOf, tripGroups, tripsLabel, type Membership } from '@/features/trips/membership';
 import { useTripsStore } from '@/features/trips/tripsStore';
 import { useTripsUiStore } from '@/features/trips/tripsUiStore';
@@ -110,6 +111,7 @@ function RouteItem({ row, tags, onOpen }: { row: RouteRow; tags?: ReactNode; onO
       extra={
         <>
           <Action label="Modifier" icon={Pencil} onClick={() => editRoute(route)} />
+          <Action label="Partager le parcours" icon={Send} onClick={() => void shareRoute({ name: route.name, activity: route.activity, coords: routePath(route) })} />
           <Action label="Dupliquer" icon={Copy} onClick={() => void useRoutesStore.getState().duplicate(route.id)} />
         </>
       }
