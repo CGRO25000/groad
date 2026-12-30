@@ -7,11 +7,17 @@ import { useGpsStore, type Fix } from '@/features/gps/gpsStore';
 import { newIdentity } from '@/features/identity/assign';
 import { fitPoints } from '@/features/map/camera';
 import { startNavigation } from '@/features/navigation/navController';
-import { defaultActivity } from '@/features/routes/defaults';
+import { defaultActivity, defaultAvoid } from '@/features/routes/defaults';
 import { newId, useRoutesStore } from '@/features/routes/routesStore';
 import { fetchLeg, RoutingError, warmProfile } from '@/features/routing/brouter';
+import { isOffline } from '@/features/offline/offlineMode';
+import { addToSplit, emptySplit } from '@/features/routing/surfaces';
+import type { RoutedLeg, SurfaceRun, SurfaceSplit } from '@/features/routing/types';
+import type { Activity } from '@/features/routes/types';
+import { hasAvoid, type Avoid } from '@/features/routing/avoid';
+import type { ProfileSpec } from '@/features/routing/profiles';
 import { routePath } from '@/features/routing/path';
-import { profileSpec } from '@/features/routing/profiles';
+import { isMotorized, profileSpec } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import type { LngLat } from '@/lib/geo';
 import { buildQuickRoute, shortName } from './quickRoute';
@@ -36,7 +42,7 @@ export function openQuickNav(): void {
   useDisplayStore.getState().hide();
   const gps = useGpsStore.getState();
   if (gps.status === 'off' || gps.status === 'denied' || gps.status === 'unavailable') startGps();
-  store.getState().open(defaultActivity());
+  store.getState().open(defaultActivity(), defaultAvoid());
 }
 
 // Ouvre « Naviguer » avec ce point pour destination : l'itinéraire se calcule aussitôt. Faux si une autre activité (édition, enregistrement, navigation) occupe l'écran.
@@ -73,22 +79,58 @@ function waitForFix(signal: AbortSignal): Promise<Fix | null> {
   });
 }
 
+// Répartition par type de voie d'après les tronçons de surface (début en mètres, type) d'un calcul local.
+function splitOfRuns(runs: SurfaceRun[], totalM: number): SurfaceSplit {
+  const split = emptySplit();
+  runs.forEach(([start, kind], i) => addToSplit(split, kind, Math.max(0, (runs[i + 1]?.[0] ?? totalM) - start)));
+  return split;
+}
+
+async function localLeg(from: LngLat, to: LngLat, activity: Activity, signal: AbortSignal, avoid?: Avoid): Promise<RoutedLeg> {
+  const { routeLocally } = await import('@/features/navigation/localRoute');
+  const local = await routeLocally(from, to, activity, signal, avoid);
+  return { ...local, split: splitOfRuns(local.surface, local.distanceM) };
+}
+
+// En ligne, le serveur d'itinéraire ; hors ligne, ou s'il ne répond pas, le calcul sur l'appareil d'après les cartes téléchargées (approximatif).
+async function legFor(from: LngLat, to: LngLat, spec: ProfileSpec, routerUrl: string, signal: AbortSignal, activity: Activity, avoid?: Avoid): Promise<RoutedLeg> {
+  if (isOffline()) {
+    try {
+      return await localLeg(from, to, activity, signal, avoid);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new RoutingError('network', error instanceof Error ? error.message : "Impossible de calculer l'itinéraire hors ligne.");
+    }
+  }
+  try {
+    return await fetchLeg(from, to, spec, routerUrl, signal, activity);
+  } catch (error) {
+    if (signal.aborted || !(error instanceof RoutingError) || error.kind === 'no-route') throw error;
+    // Serveur injoignable ou en panne : les cartes déjà téléchargées permettent encore un calcul approximatif.
+    return localLeg(from, to, activity, signal, avoid).catch(() => {
+      throw error;
+    });
+  }
+}
+
 // Calcule l'itinéraire de la position actuelle vers la destination choisie.
 export async function computeQuickRoute(): Promise<void> {
   const state = store.getState();
   const { destination, activity, terrain } = state;
+  // Les péages et autoroutes ne concernent que les véhicules à moteur.
+  const avoid = isMotorized(activity) && hasAvoid(state.avoid) ? state.avoid : undefined;
   abort?.abort();
   const controller = new AbortController();
   abort = controller;
   const id = ++run;
 
-  if (!destination || !useSettingsStore.getState().routingConsent) {
+  if (!destination || (!useSettingsStore.getState().routingConsent && !isOffline())) {
     state.patch({ status: 'idle', route: null, error: null });
     return;
   }
 
   state.patch({ status: 'locating', route: null, error: null });
-  const spec = profileSpec(activity, terrain, 'medium');
+  const spec = profileSpec(activity, terrain, 'medium', avoid);
   const routerUrl = useSettingsStore.getState().routerUrl;
   // Le profil du véhicule part pendant que l'on attend la position.
   warmProfile(spec, routerUrl);
@@ -102,9 +144,9 @@ export async function computeQuickRoute(): Promise<void> {
   store.getState().patch({ status: 'computing' });
   const from: LngLat = [fix.lng, fix.lat];
   try {
-    const leg = await fetchLeg(from, destination.lngLat, spec, routerUrl, controller.signal, activity);
+    const leg = await legFor(from, destination.lngLat, spec, routerUrl, controller.signal, activity, avoid);
     if (id !== run) return;
-    const route = buildQuickRoute({ from, to: destination.lngLat, label: destination.label, activity, terrain, leg, now: Date.now() });
+    const route = buildQuickRoute({ from, to: destination.lngLat, label: destination.label, activity, terrain, avoid, leg, now: Date.now() });
     store.getState().patch({ status: 'ready', route });
     // La feuille s'agrandit avec le résultat : on cadre une fois sa hauteur connue.
     requestAnimationFrame(() => requestAnimationFrame(() => {

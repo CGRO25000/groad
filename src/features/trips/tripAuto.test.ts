@@ -103,6 +103,13 @@ describe('lieux et réglages relus depuis un fichier', () => {
     expect(t.autoRouteIds).toEqual(['a']);
   });
 
+  it('garde les péages et autoroutes évités par un voyage, avec les valeurs explicites', () => {
+    expect(sanitizeTrip({ id: 't', name: 'x', stageIds: [], avoid: { tolls: true, motorways: 'oui', extra: 1 } })?.avoid).toEqual({ tolls: true, motorways: false });
+    expect(sanitizeTrip({ id: 't', name: 'x', stageIds: [], avoid: { tolls: false } })?.avoid).toEqual({ tolls: false, motorways: false });
+    expect(sanitizeTrip({ id: 't', name: 'x', stageIds: [], avoid: 'oui' })?.avoid).toBeUndefined();
+    expect(sanitizeTrip({ id: 't', name: 'x', stageIds: [] })?.avoid).toBeUndefined();
+  });
+
   it('ignore un type de véhicule inconnu', () => {
     expect(sanitizeTrip({ id: 't', name: 'x', stageIds: [], activity: 'jetski' })?.activity).toBeUndefined();
   });

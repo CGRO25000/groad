@@ -1,7 +1,7 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/*.{png,ico,svg,webmanifest,js,mjs,css,json}"]
+    "exclude": ["/assets/*", "/api/*", "/*.{png,ico,svg,webmanifest,js,mjs,css,json}"]
   },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",
@@ -15,5 +15,6 @@
     { "route": "/sw.js", "headers": { "Cache-Control": "no-cache" } },
     { "route": "/manifest.webmanifest", "headers": { "Cache-Control": "no-cache" } }
   ],
-  "mimeTypes": { ".webmanifest": "application/manifest+json" }
+  "mimeTypes": { ".webmanifest": "application/manifest+json" },
+  "platform": { "apiRuntime": "node:22" }
 }

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { storageKey } from '@/features/account/namespace';
 import type { Activity, Route } from '@/features/routes/types';
+import type { Avoid } from '@/features/routing/avoid';
 import type { LngLat } from '@/lib/geo';
 
 export interface Destination {
@@ -25,6 +26,8 @@ interface QuickNavState {
   destination: Destination | null;
   activity: Activity;
   terrain: number;
+  // Péages et autoroutes évités (véhicules à moteur).
+  avoid: Avoid;
   status: QuickStatus;
   route: Route | null;
   error: string | null;
@@ -32,11 +35,12 @@ interface QuickNavState {
   picking: boolean;
   recents: Destination[];
 
-  open: (activity: Activity) => void;
+  open: (activity: Activity, avoid?: Avoid) => void;
   close: () => void;
   setDestination: (destination: Destination | null) => void;
   setActivity: (activity: Activity) => void;
   setTerrain: (terrain: number) => void;
+  setAvoid: (avoid: Avoid) => void;
   setPicking: (picking: boolean) => void;
   patch: (patch: Partial<Pick<QuickNavState, 'status' | 'route' | 'error'>>) => void;
   pushRecent: (destination: Destination) => void;
@@ -51,17 +55,19 @@ export const useQuickNavStore = create<QuickNavState>()(
       destination: null,
       activity: '4x4',
       terrain: 0,
+      avoid: {},
       status: 'idle',
       route: null,
       error: null,
       picking: false,
       recents: [],
 
-      open: (activity) => set({ active: true, destination: null, activity, status: 'idle', route: null, error: null, picking: false }),
+      open: (activity, avoid = {}) => set({ active: true, destination: null, activity, avoid, status: 'idle', route: null, error: null, picking: false }),
       close: () => set({ active: false, destination: null, status: 'idle', route: null, error: null, picking: false }),
       setDestination: (destination) => set({ destination, picking: false, status: 'idle', route: null, error: null }),
       setActivity: (activity) => set({ activity }),
       setTerrain: (terrain) => set({ terrain }),
+      setAvoid: (avoid) => set({ avoid }),
       setPicking: (picking) => set({ picking }),
       patch: (patch) => set(patch),
       pushRecent: (destination) =>

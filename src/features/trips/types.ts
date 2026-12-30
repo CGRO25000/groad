@@ -1,5 +1,6 @@
 // Voyage : plusieurs parcours enchaînés, une étape par jour. Tous les champs ajoutés après la première version sont facultatifs.
 import type { Activity } from '@/features/routes/types';
+import type { Avoid } from '@/features/routing/avoid';
 import type { LngLat } from '@/lib/geo';
 
 export const CURRENCIES = ['CHF', 'EUR', 'USD', 'GBP'] as const;
@@ -101,6 +102,8 @@ export interface Trip {
   // Type de véhicule et part de terrain de l'itinéraire automatique (à défaut, ceux du véhicule du voyage).
   activity?: Activity;
   terrain?: number;
+  // Péages et autoroutes évités (véhicules à moteur) ; à défaut, le réglage par défaut de l'application.
+  avoid?: Avoid;
   // Parcours créés par l'itinéraire automatique, un par jour : remplacés à chaque nouveau calcul.
   autoRouteIds?: string[];
   // Voyage lancé, puis terminé quand toutes les étapes sont faites.

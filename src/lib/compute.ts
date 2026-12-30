@@ -1,13 +1,14 @@
 import type { ParsedGeoFile } from '@/features/exchange/geoFiles';
 import type { RawWay, LocalRoute } from '@/features/navigation/localRouter';
 import type { Activity } from '@/features/routes/types';
+import type { Avoid } from '@/features/routing/avoid';
 import type { LngLat } from './geo';
 
 // Calculs lourds (lecture d'un gros GPX, routage local) exécutés dans un Web Worker pour ne pas figer l'interface ;
 // sans Worker (tests, navigateur ancien), le calcul se fait sur place.
 export type ComputeRequest =
   | { kind: 'geo'; text: string }
-  | { kind: 'route'; ways: RawWay[]; activity: Activity; from: LngLat; to: LngLat };
+  | { kind: 'route'; ways: RawWay[]; activity: Activity; from: LngLat; to: LngLat; avoid?: Avoid };
 
 export interface ComputeResult {
   geo: ParsedGeoFile;

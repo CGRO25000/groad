@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Logo } from './brand/Logo';
+import { sendCrashReport } from '@/features/feedback/crashReport';
 
 // Dernier filet : une erreur de rendu ou un morceau de code introuvable (nouvelle version publiée) affiche un écran clair au lieu d'une page blanche.
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -11,6 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Groad : erreur inattendue', error, info.componentStack);
+    sendCrashReport(error, info.componentStack);
   }
 
   render() {

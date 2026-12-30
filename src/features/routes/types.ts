@@ -2,6 +2,7 @@ import type { Difficulty, Rating, TraceEvent } from '@/features/analysis/types';
 import type { Identity } from '@/features/identity/identity';
 import type { Poi } from '@/features/poi/poi';
 import type { LngLat } from '@/lib/geo';
+import type { Avoid } from '@/features/routing/avoid';
 import type { RouterManeuver, SurfaceRun, SurfaceSplit } from '@/features/routing/types';
 
 // Voiture (clé historique « 4x4 »), moto, vélo (clé « vtt »), randonnée et quad. Les liens de partage codent l'indice : on ajoute à la fin, jamais au milieu.
@@ -47,6 +48,8 @@ export interface Route {
   terrain?: number;
   // Niveau de difficulté voulu à la création.
   difficulty?: Difficulty;
+  // Péages et autoroutes évités au calcul (véhicules à moteur) ; absent = aucun évitement.
+  avoid?: Avoid;
   // Absent des parcours créés avant l'itinéraire automatique (points reliés en ligne droite).
   legs?: StoredLeg[];
   // Passages notables et note de difficulté, distances depuis le départ du parcours entier.
@@ -78,6 +81,7 @@ export interface EditorDraft {
   closed: boolean;
   terrain?: number;
   difficulty?: Difficulty;
+  avoid?: Avoid;
   labels?: Record<string, string>;
   pendingEnd?: LngLat | null;
   pois?: Poi[];

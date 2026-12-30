@@ -24,15 +24,51 @@ jobs:
         run: npx vite build
       - name: Dépendances de production (vulnérabilités connues)
         run: npm audit --omit=dev --audit-level=high
+
+  # Les tests E2E sont répartis sur quatre machines : chacune construit l'application puis en joue un quart.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build de production
+        run: npx vite build
       - name: Navigateur pour les tests E2E
         run: npx playwright install --with-deps chromium
       - name: Tests E2E (build de production, CSP comprise)
-        run: npm run e2e
+        run: npx playwright test --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
           retention-days: 7
+
+  # La fonction d'API (suivi en direct, suggestions, synchronisation) se compile et se teste séparément.
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+        working-directory: api
+      - run: npm test
+        working-directory: api
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: api

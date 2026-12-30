@@ -5,7 +5,7 @@ import type { ComputeRequest } from '@/lib/compute';
 addEventListener('message', (event: MessageEvent<ComputeRequest & { id: number }>) => {
   const { id, ...request } = event.data;
   try {
-    const result = request.kind === 'geo' ? parseGeoFile(request.text) : computeLocalRoute(request.ways, request.activity, request.from, request.to);
+    const result = request.kind === 'geo' ? parseGeoFile(request.text) : computeLocalRoute(request.ways, request.activity, request.from, request.to, request.avoid);
     postMessage({ id, ok: true, result });
   } catch (error) {
     const known = error instanceof Error;

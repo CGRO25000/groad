@@ -17,17 +17,34 @@ const FORMATS: { id: ExportFormat; title: string; help: string }[] = [
     help: 'OsmAnd, Organic Maps, Komoot, Garmin… (pas Google Maps).',
   },
   {
+    id: 'fit',
+    title: 'Fichier FIT',
+    help: 'Garmin, Wahoo, Strava : un parcours devient une course à suivre sur le compteur, une trace une activité. Non testé sur tous les appareils.',
+  },
+  {
     id: 'groad',
     title: "Fichier Groad",
     help: 'À ouvrir avec « Importer » dans Mes parcours.',
   },
 ];
 
+// Un parcours ou une trace vide ne produit pas de fichier FIT : le format est alors simplement absent.
+function safeExport(item: Shared, format: ExportFormat) {
+  try {
+    return exportFile(item, format);
+  } catch {
+    return null;
+  }
+}
+
 // Enregistrement et partage du parcours sous forme de fichier : aucun serveur n'intervient.
 export function ExportSection({ item }: { item: Shared }) {
   const title = item.kind === 'route' ? item.route.name : item.track.name;
   const files = useMemo(
-    () => FORMATS.map((format) => ({ ...format, file: exportFile(item, format.id) })),
+    () => FORMATS.flatMap((format) => {
+      const file = safeExport(item, format.id);
+      return file ? [{ ...format, file }] : [];
+    }),
     [item],
   );
 
@@ -51,6 +68,20 @@ export function ExportSection({ item }: { item: Shared }) {
           <p className="text-xs text-muted">{help}</p>
         </div>
       ))}
+      <div className="space-y-1.5">
+        <div className="text-sm font-medium">Envoyer vers un service</div>
+        <p className="text-xs text-muted">Enregistrez d'abord le fichier, puis choisissez-le sur la page du service (connexion à votre compte requise ; Groad n'y envoie rien).</p>
+        <div className="flex flex-wrap gap-2">
+          {item.kind === 'track' && (
+            <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener noreferrer" className={`${BUTTON} flex-1`}>
+              Strava
+            </a>
+          )}
+          <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener noreferrer" className={`${BUTTON} flex-1`}>
+            Garmin Connect
+          </a>
+        </div>
+      </div>
       {item.kind === 'route' && <ShareLinkSection route={item.route} />}
     </div>
   );

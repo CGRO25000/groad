@@ -145,7 +145,7 @@ export const terrainShare = (split: SurfaceSplit | null): number | null => {
 export function legsFromRoute(route: Route): Record<string, RoutedLeg> {
   const legs: Record<string, RoutedLeg> = {};
   if (!route.legs) return legs;
-  const engine = profileKey(route.activity, route.terrain ?? DEFAULT_TERRAIN, route.difficulty);
+  const engine = profileKey(route.activity, route.terrain ?? DEFAULT_TERRAIN, route.difficulty, route.avoid);
   const n = route.points.length;
   route.legs.forEach((leg, i) => {
     if (!leg.split) return;

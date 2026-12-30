@@ -1,11 +1,13 @@
 import { RefreshCw } from 'lucide-react';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
 import { Disclosure } from '@/components/Disclosure';
+import { Switch } from '@/components/Switch';
 import { DIFFICULTY_LABEL } from '@/features/analysis/types';
 import { AddressFields } from '@/features/geocoding/AddressFields';
 import { LoopTool } from '@/features/loops/LoopTool';
 import { useSettingsStore } from '@/features/settings/settingsStore';
-import { supportsTerrain, TERRAIN_STEP } from '@/features/routing/profiles';
+import { avoidSummary } from '@/features/routing/avoid';
+import { isMotorized, supportsTerrain, TERRAIN_STEP } from '@/features/routing/profiles';
 import { terrainShare } from '@/features/routing/path';
 import { ACTIVITY_INFO } from './activities';
 import { DifficultyChoice, DifficultyReport } from './DifficultyReport';
@@ -99,9 +101,17 @@ export function RouteSettings() {
   const activity = useEditorStore((s) => s.activity);
   const terrain = useEditorStore((s) => s.terrain);
   const difficulty = useEditorStore((s) => s.difficulty);
+  const avoid = useEditorStore((s) => s.avoid);
   const consent = useSettingsStore((s) => s.routingConsent);
   const store = useEditorStore.getState;
-  const summary = [ACTIVITY_INFO[activity].label, supportsTerrain(activity) ? `${terrain} % terrain` : null, DIFFICULTY_LABEL[difficulty]].filter(Boolean).join(' · ');
+  const summary = [
+    ACTIVITY_INFO[activity].label,
+    supportsTerrain(activity) ? `${terrain} % terrain` : null,
+    DIFFICULTY_LABEL[difficulty],
+    isMotorized(activity) ? avoidSummary(avoid) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="space-y-3">
@@ -151,6 +161,13 @@ export function RouteSettings() {
               aria-valuetext={`${terrain} % terrain`}
               className="h-11 w-full accent-accent"
             />
+          </div>
+        )}
+
+        {consent && isMotorized(activity) && (
+          <div className="space-y-2">
+            <Switch checked={avoid.tolls === true} onChange={(tolls) => store().setAvoid({ ...avoid, tolls })} label="Éviter les péages" />
+            <Switch checked={avoid.motorways === true} onChange={(motorways) => store().setAvoid({ ...avoid, motorways })} label="Éviter les autoroutes" />
           </div>
         )}
       </Disclosure>

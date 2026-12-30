@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Difficulty } from '@/features/analysis/types';
 import type { Activity, Route } from '@/features/routes/types';
+import type { Avoid } from '@/features/routing/avoid';
 import { DEFAULT_TERRAIN } from '@/features/routing/profiles';
 import type { Attention } from './attention';
 import type { Instruction, NavPath, NavProgress } from './types';
@@ -26,6 +27,8 @@ export interface RerouteState {
 export interface NavProfile {
   terrain: number;
   difficulty: Difficulty;
+  // Péages et autoroutes évités ; absent = aucun évitement.
+  avoid?: Avoid;
 }
 
 interface NavState {

@@ -41,6 +41,9 @@ interface SettingsState {
   tapAddsPoints: boolean;
   // Véhicule proposé à la création d'un parcours (un véhicule actif du garage prime).
   defaultActivity: Activity;
+  // Évitement proposé par défaut aux nouveaux parcours et trajets rapides (véhicules à moteur) ; réglable pour chacun.
+  avoidTolls: boolean;
+  avoidMotorways: boolean;
   rerouteMode: RerouteMode;
   // Atténue les routes et chemins du fond de carte pendant la navigation, pour faire ressortir le parcours.
   navDimMap: boolean;
@@ -64,6 +67,8 @@ interface SettingsState {
   setNav3d: (nav3d: boolean) => void;
   setTapAddsPoints: (tapAddsPoints: boolean) => void;
   setDefaultActivity: (defaultActivity: Activity) => void;
+  setAvoidTolls: (avoidTolls: boolean) => void;
+  setAvoidMotorways: (avoidMotorways: boolean) => void;
   setRerouteMode: (rerouteMode: RerouteMode) => void;
   setNavDimMap: (navDimMap: boolean) => void;
   setNavWarnings: (navWarnings: boolean) => void;
@@ -89,6 +94,8 @@ export const useSettingsStore = create<SettingsState>()(
       nav3d: true,
       tapAddsPoints: false,
       defaultActivity: '4x4',
+      avoidTolls: false,
+      avoidMotorways: false,
       rerouteMode: 'ask',
       navDimMap: true,
       navWarnings: true,
@@ -109,6 +116,8 @@ export const useSettingsStore = create<SettingsState>()(
       setNav3d: (nav3d) => set({ nav3d }),
       setTapAddsPoints: (tapAddsPoints) => set({ tapAddsPoints }),
       setDefaultActivity: (defaultActivity) => set({ defaultActivity }),
+      setAvoidTolls: (avoidTolls) => set({ avoidTolls }),
+      setAvoidMotorways: (avoidMotorways) => set({ avoidMotorways }),
       setRerouteMode: (rerouteMode) => set({ rerouteMode }),
       setNavDimMap: (navDimMap) => set({ navDimMap }),
       setNavWarnings: (navWarnings) => set({ navWarnings }),
@@ -139,6 +148,8 @@ export const useSettingsStore = create<SettingsState>()(
         nav3d: s.nav3d,
         tapAddsPoints: s.tapAddsPoints,
         defaultActivity: s.defaultActivity,
+        avoidTolls: s.avoidTolls,
+        avoidMotorways: s.avoidMotorways,
         rerouteMode: s.rerouteMode,
         navDimMap: s.navDimMap,
         navWarnings: s.navWarnings,

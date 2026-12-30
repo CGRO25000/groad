@@ -3,9 +3,10 @@ import { useTracksStore } from '@/features/recording/tracksStore';
 import { newId, useRoutesStore } from '@/features/routes/routesStore';
 import { useDisplayStore } from '@/features/display/displayStore';
 import { fileSlug, routeToGpx, trackToGpx } from './gpx';
+import { routeToFit, trackToFit } from './fit';
 import { ImportError, MAX_FILE_BYTES, parseGroadFile, toGroadFile, type Shared } from './groadFile';
 
-export type ExportFormat = 'gpx' | 'groad';
+export type ExportFormat = 'gpx' | 'groad' | 'fit';
 
 export interface ExportFile<C extends string | Blob = string> {
   name: string;
@@ -13,8 +14,12 @@ export interface ExportFile<C extends string | Blob = string> {
   content: C;
 }
 
-export function exportFile(item: Shared, format: ExportFormat): ExportFile {
+export function exportFile(item: Shared, format: ExportFormat): ExportFile<string | Blob> {
   const base = fileSlug(item.kind === 'route' ? item.route.name : item.track.name);
+  if (format === 'fit') {
+    const bytes = item.kind === 'route' ? routeToFit(item.route) : trackToFit(item.track);
+    return { name: `${base}.fit`, mime: 'application/octet-stream', content: new Blob([bytes as BlobPart], { type: 'application/octet-stream' }) };
+  }
   if (format === 'gpx') {
     return {
       name: `${base}.gpx`,

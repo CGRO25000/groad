@@ -51,6 +51,8 @@ export type SettingsSnapshot = Partial<
     | 'nav3d'
     | 'tapAddsPoints'
     | 'defaultActivity'
+    | 'avoidTolls'
+    | 'avoidMotorways'
     | 'rerouteMode'
     | 'navDimMap'
     | 'navWarnings'
@@ -212,7 +214,7 @@ export function sanitizeSettings(v: unknown): SettingsSnapshot | null {
   const out: SettingsSnapshot = {};
   const theme = THEMES.find((t) => t === v.theme);
   if (theme) out.theme = theme;
-  for (const key of ['gloveMode', 'keepAwake', 'navVoice', 'navVibrate', 'nav3d', 'tapAddsPoints', 'navDimMap', 'navWarnings', 'themeAuto', 'navDashboard'] as const) {
+  for (const key of ['gloveMode', 'keepAwake', 'navVoice', 'navVibrate', 'nav3d', 'tapAddsPoints', 'navDimMap', 'navWarnings', 'themeAuto', 'navDashboard', 'avoidTolls', 'avoidMotorways'] as const) {
     const value = bool(v[key]);
     if (value !== undefined) out[key] = value;
   }
@@ -380,6 +382,8 @@ export function snapshotSettings(): SettingsSnapshot {
     nav3d: s.nav3d,
     tapAddsPoints: s.tapAddsPoints,
     defaultActivity: s.defaultActivity,
+    avoidTolls: s.avoidTolls,
+    avoidMotorways: s.avoidMotorways,
     rerouteMode: s.rerouteMode,
     navDimMap: s.navDimMap,
     navWarnings: s.navWarnings,

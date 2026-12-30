@@ -2,6 +2,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { tileUrl, tileX, tileY, type Tile } from '@/features/offline/tiles';
 import { tileTemplate } from '@/features/poi/poiTiles';
+import type { Avoid } from '@/features/routing/avoid';
 import type { Activity } from '@/features/routes/types';
 import type { LngLat } from '@/lib/geo';
 import { runCompute } from '@/lib/compute';
@@ -39,6 +40,8 @@ export function decodeWays(buffer: ArrayBuffer, tile: Tile): RawWay[] {
         oneway: typeof props.oneway === 'number' ? props.oneway : undefined,
         foot: str(props.foot),
         bicycle: str(props.bicycle),
+        toll: props.toll === 1 ? true : undefined,
+        expressway: props.expressway === 1 ? true : undefined,
       });
     }
   }
@@ -60,7 +63,7 @@ function tilesAround(a: LngLat, b: LngLat): Tile[] {
 
 // Itinéraire calculé sur l'appareil, d'après les voies des tuiles de la carte (téléchargées pour l'usage hors ligne, ou déjà vues) :
 // aucun point n'est envoyé à un service de calcul. Approximatif : il ne connaît ni les barrières ni les interdictions notées autrement que access, bicycle et foot.
-export async function routeLocally(from: LngLat, to: LngLat, activity: Activity, signal: AbortSignal): Promise<LocalRoute> {
+export async function routeLocally(from: LngLat, to: LngLat, activity: Activity, signal: AbortSignal, avoid?: Avoid): Promise<LocalRoute> {
   const tiles = tilesAround(from, to);
   if (tiles.length > MAX_TILES) throw new LocalRouteError('Trop loin du parcours pour un calcul local.');
 
@@ -87,7 +90,7 @@ export async function routeLocally(from: LngLat, to: LngLat, activity: Activity,
   if (signal.aborted) throw new DOMException('Recalcul annulé', 'AbortError');
   if (loaded === 0) throw new LocalRouteError('Zone non téléchargée : téléchargez la carte hors ligne de ce secteur pour recalculer sans réseau.');
 
-  const found = await runCompute({ kind: 'route', ways, activity, from, to }, () => computeLocalRoute(ways, activity, from, to));
+  const found = await runCompute({ kind: 'route', ways, activity, from, to, avoid }, () => computeLocalRoute(ways, activity, from, to, avoid));
   if (signal.aborted) throw new DOMException('Recalcul annulé', 'AbortError');
   return found;
 }

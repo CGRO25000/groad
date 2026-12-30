@@ -2,6 +2,7 @@ import { busyReason } from '@/app/modes';
 import { useUiStore } from '@/app/uiStore';
 import { useToastStore } from '@/components/toastStore';
 import { autonomyWarning } from '@/features/autonomy/warning';
+import { batterySaverActive } from '@/features/power/power';
 import { analysisOfRoute } from '@/features/analysis/routeAnalysis';
 import type { TraceEvent } from '@/features/analysis/types';
 import { startGps } from '@/features/gps/gpsService';
@@ -62,7 +63,7 @@ const MAX_FIX_AGE_MS = 30_000;
 let restore3d: boolean | null = null;
 
 function enter3d() {
-  if (!useSettingsStore.getState().nav3d) return;
+  if (!useSettingsStore.getState().nav3d || batterySaverActive()) return;
   const view = useView3dStore.getState();
   restore3d = view.on;
   view.setOn(true);
@@ -249,10 +250,10 @@ export async function rerouteNow(): Promise<void> {
   rerouteAbort = abort;
   nav.getState().setReroute({ status: 'computing', message: null });
 
-  const spec = profileSpec(state.activity, state.profile.terrain, state.profile.difficulty);
+  const spec = profileSpec(state.activity, state.profile.terrain, state.profile.difficulty, state.profile.avoid);
   const route = (from: LngLat, to: LngLat): Promise<DetourLeg> =>
     local
-      ? import('./localRoute').then(({ routeLocally }) => routeLocally(from, to, state.activity, abort.signal))
+      ? import('./localRoute').then(({ routeLocally }) => routeLocally(from, to, state.activity, abort.signal, state.profile.avoid))
       : fetchLeg(from, to, spec, settings.routerUrl, abort.signal, state.activity, { timeoutMs: REROUTE_TIMEOUT_MS });
 
   try {
@@ -385,10 +386,10 @@ export async function detourVia(target: LngLat, name: string): Promise<string | 
     let back: Leg;
     if (local) {
       const { routeLocally } = await import('./localRoute');
-      to = await routeLocally(origin, target, state.activity, abort.signal);
-      back = await routeLocally(target, rejoin.lngLat, state.activity, abort.signal);
+      to = await routeLocally(origin, target, state.activity, abort.signal, state.profile.avoid);
+      back = await routeLocally(target, rejoin.lngLat, state.activity, abort.signal, state.profile.avoid);
     } else {
-      const spec = profileSpec(state.activity, state.profile.terrain, state.profile.difficulty);
+      const spec = profileSpec(state.activity, state.profile.terrain, state.profile.difficulty, state.profile.avoid);
       [to, back] = await Promise.all([
         fetchLeg(origin, target, spec, settings.routerUrl, abort.signal, state.activity, { timeoutMs: REROUTE_TIMEOUT_MS }),
         fetchLeg(target, rejoin.lngLat, spec, settings.routerUrl, abort.signal, state.activity, { timeoutMs: REROUTE_TIMEOUT_MS }),
@@ -454,7 +455,7 @@ export function startNavigation(target: NavTarget): boolean {
   navEvents = target.kind === 'route' ? analysisOfRoute(target.route).events : (target.track.analysis?.events ?? []);
   const profile: NavProfile =
     target.kind === 'route'
-      ? { terrain: target.route.terrain ?? DEFAULT_TERRAIN, difficulty: target.route.difficulty ?? 'medium' }
+      ? { terrain: target.route.terrain ?? DEFAULT_TERRAIN, difficulty: target.route.difficulty ?? 'medium', avoid: target.route.avoid }
       : { terrain: DEFAULT_TERRAIN, difficulty: 'medium' };
   nav.getState().begin({
     source: { kind: target.kind, id: item.id },

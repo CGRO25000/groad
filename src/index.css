@@ -294,6 +294,15 @@ section[data-snap='min']:not([data-dragging]) > :not([data-sheet-handle], :has([
 .route-flow {
   animation: route-flow 3s linear infinite;
 }
+/* Économie de batterie : plus d'animations ni de transitions (marque posée par features/power). */
+:root[data-saver='on'] *,
+:root[data-saver='on'] *::before,
+:root[data-saver='on'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 .contour-drift {
   transform-origin: 70% 55%;
   animation: contour-drift 24s ease-in-out infinite alternate;

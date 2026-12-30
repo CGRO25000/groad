@@ -16,8 +16,8 @@ export function startRoutingController(): () => void {
   let warmed: string | null = null;
 
   const run = (segment: PathSegment) => {
-    const { activity, terrain, difficulty, setLeg, setRoutingError } = editor.getState();
-    const spec = profileSpec(activity, terrain, difficulty);
+    const { activity, terrain, difficulty, avoid, setLeg, setRoutingError } = editor.getState();
+    const spec = profileSpec(activity, terrain, difficulty, avoid);
     const controller = new AbortController();
     inflight.set(segment.key, controller);
 
@@ -57,13 +57,13 @@ export function startRoutingController(): () => void {
 
   const schedule = () => {
     clearTimeout(timer);
-    const { active, activity, terrain, difficulty } = editor.getState();
+    const { active, activity, terrain, difficulty, avoid } = editor.getState();
     const settings = useSettingsStore.getState();
     // Le profil du véhicule est envoyé sans attendre la fin de la saisie (une fois par réglage, pas à chaque point déplacé).
-    const warmKey = active && settings.routingConsent ? `${settings.routerUrl}|${profileKey(activity, terrain, difficulty)}` : null;
+    const warmKey = active && settings.routingConsent ? `${settings.routerUrl}|${profileKey(activity, terrain, difficulty, avoid)}` : null;
     if (warmKey !== null && warmKey !== warmed) {
       warmed = warmKey;
-      warmProfile(profileSpec(activity, terrain, difficulty), settings.routerUrl);
+      warmProfile(profileSpec(activity, terrain, difficulty, avoid), settings.routerUrl);
     }
     timer = setTimeout(flush, DEBOUNCE_MS);
   };
@@ -75,6 +75,7 @@ export function startRoutingController(): () => void {
       s.activity !== prev.activity ||
       s.terrain !== prev.terrain ||
       s.difficulty !== prev.difficulty ||
+      s.avoid !== prev.avoid ||
       s.legs !== prev.legs ||
       s.active !== prev.active
     ) {

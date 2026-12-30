@@ -9,6 +9,7 @@ import { useNavStore } from '@/features/navigation/navStore';
 import { isLocalHost, QrCodeImage } from '@/features/share/ShareLinkSection';
 import { ageText, NAME_MAX, viewerUrl } from './liveCore';
 import { startLive, stopLive } from './liveController';
+import { GroupSection } from './group/GroupSection';
 import { useLiveStore } from './liveStore';
 
 const BUTTON = 'flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent';
@@ -160,6 +161,9 @@ export default function LivePanel() {
   return (
     <Panel title="Suivi en direct" peek>
       {active ? <Active /> : <Start />}
+      <div className="mt-5">
+        <GroupSection />
+      </div>
     </Panel>
   );
 }

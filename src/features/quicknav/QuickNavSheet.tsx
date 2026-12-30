@@ -1,6 +1,8 @@
 import { MapPin, Play, RefreshCw, Save, X, History, Keyboard } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSheetHeight } from '@/app/useSheetHeight';
+import { useOnlineStatus } from '@/app/useOnlineStatus';
+import { useOfflineModeStore } from '@/features/offline/offlineMode';
 import { isCompactLayout, useCompactLayout } from '@/app/useCompactLayout';
 import { SheetHandle } from '@/components/SheetHandle';
 import { RatingBadge } from '@/features/analysis/EventList';
@@ -9,7 +11,7 @@ import { ACTIVITY_INFO } from '@/features/routes/activities';
 import { PathProfile } from '@/features/routes/PathProfile';
 import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { routePath } from '@/features/routing/path';
-import { supportsTerrain } from '@/features/routing/profiles';
+import { isMotorized, supportsTerrain } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatDistance, formatDuration } from '@/lib/format';
 import { closeQuickNav, computeQuickRoute, saveQuickRoute, startQuickNavigation } from './quickNav';
@@ -46,12 +48,16 @@ export default function QuickNavSheet() {
   const destination = useQuickNavStore((s) => s.destination);
   const activity = useQuickNavStore((s) => s.activity);
   const terrain = useQuickNavStore((s) => s.terrain);
+  const avoid = useQuickNavStore((s) => s.avoid);
   const status = useQuickNavStore((s) => s.status);
   const route = useQuickNavStore((s) => s.route);
   const error = useQuickNavStore((s) => s.error);
   const picking = useQuickNavStore((s) => s.picking);
   const recents = useQuickNavStore((s) => s.recents);
   const consent = useSettingsStore((s) => s.routingConsent);
+  const offlineChosen = useOfflineModeStore((s) => s.on);
+  const online = useOnlineStatus();
+  const offline = offlineChosen || !online;
   const store = useQuickNavStore.getState;
 
   useEffect(() => {
@@ -100,7 +106,7 @@ export default function QuickNavSheet() {
     if (!destination) return;
     const timer = setTimeout(() => void computeQuickRoute(), sameDestination ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [destination, activity, terrain, consent]);
+  }, [destination, activity, terrain, avoid, consent]);
 
   const busy = status === 'locating' || status === 'computing';
   // Aperçu du profil d'altitude de l'itinéraire calculé.
@@ -226,7 +232,28 @@ export default function QuickNavSheet() {
           </div>
         )}
 
-        {destination && !consent && <RoutingConsent />}
+        {isMotorized(activity) && (
+          <div role="group" aria-label="Voies à éviter" className={`${compact && editing ? 'hidden' : ''} grid grid-cols-2 gap-2`}>
+            <button
+              type="button"
+              aria-pressed={avoid.tolls === true}
+              onClick={() => store().setAvoid({ ...avoid, tolls: !avoid.tolls })}
+              className={`${CHIP} ${avoid.tolls ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
+            >
+              Sans péages
+            </button>
+            <button
+              type="button"
+              aria-pressed={avoid.motorways === true}
+              onClick={() => store().setAvoid({ ...avoid, motorways: !avoid.motorways })}
+              className={`${CHIP} ${avoid.motorways ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
+            >
+              Sans autoroutes
+            </button>
+          </div>
+        )}
+
+        {destination && !consent && !offline && <RoutingConsent />}
 
         {busy && (
           <p className="flex items-center gap-2 text-sm text-muted" role="status">

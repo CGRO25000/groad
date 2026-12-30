@@ -21,12 +21,35 @@ describe('manuel officiel du constructeur', () => {
     expect(officialManualLink({ activity: '4x4', make: 'Honda', model: 'CR-V' })?.official).toBe(false);
   });
 
-  it('retombe sur une recherche web ciblée pour une marque sans page connue', () => {
+  it('limite la recherche au site officiel du constructeur quand on connaît son domaine', () => {
     const link = officialManualLink({ activity: '4x4', make: 'Suzuki', model: 'Jimny', year: 2021 });
-    expect(link).toMatchObject({ official: false, site: 'duckduckgo.com' });
+    expect(link).toMatchObject({ kind: 'site', official: false, site: 'suzuki.fr', label: 'Chercher le manuel officiel Suzuki Jimny' });
     const url = new URL(link?.url ?? '');
     expect(url.origin).toBe('https://duckduckgo.com');
-    expect(url.searchParams.get('q')).toBe('Suzuki Jimny 2021 manuel du propriétaire officiel pdf');
+    expect(url.searchParams.get('q')).toBe("site:suzuki.fr Jimny 2021 manuel du propriétaire owner's manual");
+  });
+
+  it('choisit le domaine selon le type de véhicule d\'une marque présente dans plusieurs', () => {
+    expect(officialManualLink({ activity: 'moto', make: 'Peugeot', model: 'XPS 50' })?.site).toBe('peugeot-motocycles.com');
+    expect(officialManualLink({ activity: '4x4', make: 'Peugeot', model: '3008' })?.site).toBe('peugeot.ch');
+    expect(officialManualLink({ activity: '4x4', make: 'BMW', model: 'X5' })).toMatchObject({ kind: 'site', site: 'bmw.com' });
+    expect(officialManualLink({ activity: '4x4', make: 'Honda', model: 'CR-V' })).toMatchObject({ kind: 'site', site: 'honda.com' });
+    expect(officialManualLink({ activity: 'vtt', make: 'Honda', model: 'x' })?.kind).toBe('web');
+  });
+
+  it('ouvre la page des manuels des marques de motos qui en ont une', () => {
+    expect(officialManualLink({ activity: 'moto', make: 'Beta', model: 'RR 300' })).toMatchObject({ kind: 'portal', official: true, url: 'https://www.betamotor.com/it-it/manuali/' });
+    expect(officialManualLink({ activity: 'moto', make: 'Harley-Davidson', model: 'Sportster' })?.url).toBe('https://serviceinfo.harley-davidson.com/lookup');
+    expect(officialManualLink({ activity: 'moto', make: 'Royal Enfield', model: 'Himalayan' })?.kind).toBe('portal');
+    expect(officialManualLink({ activity: 'moto', make: 'Sherco', model: 'SEF 300' })?.kind).toBe('portal');
+  });
+
+  it('retombe sur une recherche web ciblée pour une marque inconnue', () => {
+    const link = officialManualLink({ activity: '4x4', make: 'Marque Inconnue', model: 'Modèle X', year: 2021 });
+    expect(link).toMatchObject({ kind: 'web', official: false, site: 'duckduckgo.com' });
+    const url = new URL(link?.url ?? '');
+    expect(url.origin).toBe('https://duckduckgo.com');
+    expect(url.searchParams.get('q')).toBe('Marque Inconnue Modèle X 2021 manuel du propriétaire officiel pdf');
   });
 
   it('n’échappe pas la saisie dans l’adresse et ignore les espaces superflus', () => {

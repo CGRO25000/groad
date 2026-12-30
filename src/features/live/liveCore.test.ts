@@ -92,11 +92,13 @@ describe('réponses du serveur', () => {
   const valid = { name: 'Tour du Jura', route: [[7, 47], [7.1, 47.1]], position: { lng: 7.05, lat: 47.05, accuracy: 8, speed: 5, heading: 90, at: 1000 }, ended: false, startedAt: 500, updatedAt: 1000, now: 4000 };
 
   it('accepte un partage complet', () => {
-    expect(parseSnapshot(valid)).toEqual({ ...valid, route: [[7, 47], [7.1, 47.1]] });
+    expect(parseSnapshot(valid)).toEqual({ ...valid, returnBy: null, route: [[7, 47], [7.1, 47.1]] });
+    expect(parseSnapshot({ ...valid, returnBy: 5000 })?.returnBy).toBe(5000);
+    expect(parseSnapshot({ ...valid, returnBy: 'demain' })?.returnBy).toBeNull();
   });
 
   it('accepte un partage sans position ni tracé', () => {
-    expect(parseSnapshot({ name: 'Moto', startedAt: 1, now: 2, ended: false })).toEqual({ name: 'Moto', route: null, position: null, ended: false, startedAt: 1, updatedAt: null, now: 2 });
+    expect(parseSnapshot({ name: 'Moto', startedAt: 1, now: 2, ended: false })).toEqual({ name: 'Moto', route: null, position: null, returnBy: null, ended: false, startedAt: 1, updatedAt: null, now: 2 });
   });
 
   it('écarte ce qui est hors limites ou mal formé', () => {

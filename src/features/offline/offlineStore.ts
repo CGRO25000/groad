@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { useToastStore } from '@/components/toastStore';
 import type { LngLat } from '@/lib/geo';
 import { downloadTiles, evictArea, fetchVectorTemplate, freeStorageBytes, type Progress } from './download';
-import { MAX_TILES, planCorridor } from './plan';
+import { MAX_TILES, planCorridor, planZone } from './plan';
 import type { OfflineArea, OfflineSummary } from './types';
 
 const loadDb = () => import('@/db/db');
@@ -14,11 +14,13 @@ interface Job {
 }
 
 interface Owner {
-  kind: 'route' | 'track';
+  kind: 'route' | 'track' | 'zone';
   id: string;
   name: string;
   line: LngLat[];
   relief: boolean;
+  // Zone : centre et rayon (m) ; le tracé est alors réduit au centre.
+  radiusM?: number;
 }
 
 interface OfflineState {
@@ -60,7 +62,7 @@ export const useOfflineStore = create<OfflineState>()((set, get) => ({
     set({ job: { ownerId: owner.id, phase: 'planning', progress: null }, error: null });
     try {
       const template = await fetchVectorTemplate(abort.signal);
-      const plan = planCorridor(owner.line, template, owner.relief);
+      const plan = owner.kind === 'zone' && owner.radiusM ? planZone(owner.line[0]!, owner.radiusM, template, owner.relief) : planCorridor(owner.line, template, owner.relief);
       if (plan.tooLarge) {
         throw new Error(`Parcours trop étendu pour un seul téléchargement (plus de ${MAX_TILES} tuiles) : découpez-le en plusieurs parcours.`);
       }
@@ -83,6 +85,7 @@ export const useOfflineStore = create<OfflineState>()((set, get) => ({
         tiles: result.keys.length,
         bytes: result.bytes,
         missing: result.failed,
+        ...(owner.kind === 'zone' ? { center: owner.line[0], radiusM: owner.radiusM } : {}),
         at: Date.now(),
       };
       const { db } = await loadDb();

@@ -146,9 +146,11 @@ export function VehicleDetail({ vehicle, onBack, onEdit }: Props) {
             <span className="sr-only"> (s’ouvre dans un nouvel onglet)</span>
           </a>
           <p className="text-xs text-muted">
-            {link.official
+            {link.kind === 'portal'
               ? `Page des manuels du constructeur (${link.site}) : vous y choisirez votre modèle et votre année.`
-              : `Pas de page de manuels connue pour cette marque : ouvre une recherche web (${link.site}) du manuel du propriétaire.`}
+              : link.kind === 'site'
+                ? `Recherche limitée au site officiel du constructeur (${link.site}) : les résultats viennent de son site. Le manuel n'est ni copié ni enregistré dans l'application.`
+                : `Pas de page de manuels connue pour cette marque : ouvre une recherche web (${link.site}) du manuel du propriétaire.`}
           </p>
         </div>
       )}

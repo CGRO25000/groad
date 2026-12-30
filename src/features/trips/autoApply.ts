@@ -68,6 +68,7 @@ export async function buildDayRoute(result: AutoPlanResult, day: DayPlan, id: st
     closed: false,
     terrain: result.terrain,
     difficulty: 'medium',
+    avoid: result.avoid,
     legs,
     events: analysis.events,
     rating: analysis.rating,

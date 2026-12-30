@@ -1,3 +1,4 @@
+import { AVOID_FACTOR, type Avoid } from '@/features/routing/avoid';
 import type { SurfaceKind, SurfaceRun } from '@/features/routing/types';
 import type { Activity } from '@/features/routes/types';
 import type { LngLat } from '@/lib/geo';
@@ -27,6 +28,9 @@ export interface RawWay {
   oneway?: number;
   foot?: string;
   bicycle?: string;
+  // Voie à péage, et voie express (motorroad) : traitées comme des autoroutes quand elles sont évitées.
+  toll?: boolean;
+  expressway?: boolean;
 }
 
 export const CLASSES = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service', 'track', 'path'] as const;
@@ -66,14 +70,17 @@ function surfaceKind(w: RawWay): SurfaceKind {
 }
 
 // Une voie est-elle utilisable par ce véhicule, et à quel coût ? null = à éviter absolument (accès fermé, interdit, non carrossable).
-export function wayUsage(w: RawWay, activity: Activity): Usage | null {
+export function wayUsage(w: RawWay, activity: Activity, avoid?: Avoid): Usage | null {
   if (w.access === 'no' || w.access === 'private') return null;
   const kind = surfaceKind(w);
   const sub = w.subclass ?? '';
 
   if (activity === '4x4' || activity === 'moto' || activity === 'quad') {
-    const factor = MOTOR_FACTOR[w.cls];
+    let factor = MOTOR_FACTOR[w.cls];
     if (factor === undefined) return null;
+    // Évitées, ces voies restent possibles (à un coût élevé) : sans elles, certains trajets n'existeraient pas.
+    if (avoid?.motorways && (w.cls === 'motorway' || w.expressway)) factor *= AVOID_FACTOR;
+    if (avoid?.tolls && w.toll) factor *= AVOID_FACTOR;
     return { factor, oneway: w.oneway === 1 ? 1 : w.oneway === -1 ? -1 : 0, kind };
   }
   if (activity === 'vtt') {
@@ -182,8 +189,8 @@ export interface Graph {
   used: boolean[];
 }
 
-export function buildGraph(rawWays: RawWay[], activity: Activity): Graph {
-  const usable = rawWays.filter((w) => w.pts.length >= 2 && wayUsage(w, activity) !== null);
+export function buildGraph(rawWays: RawWay[], activity: Activity, avoid?: Avoid): Graph {
+  const usable = rawWays.filter((w) => w.pts.length >= 2 && wayUsage(w, activity, avoid) !== null);
   const ways = nodeWays(usable);
   const index = new Map<number, number>();
   const xs: number[] = [];
@@ -205,7 +212,7 @@ export function buildGraph(rawWays: RawWay[], activity: Activity): Graph {
   };
 
   for (const w of ways) {
-    const usage = wayUsage(w, activity)!;
+    const usage = wayUsage(w, activity, avoid)!;
     for (let i = 1; i < w.pts.length; i++) {
       const [ax, ay] = w.pts[i - 1];
       const [bx, by] = w.pts[i];

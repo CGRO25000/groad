@@ -27,6 +27,8 @@ export interface LiveSnapshot {
   name: string;
   route: LngLat[] | null;
   position: LivePosition | null;
+  // Heure de retour annoncée par la personne suivie (ms), pour signaler un retard même si son téléphone ne répond plus ; null sans minuterie.
+  returnBy: number | null;
   ended: boolean;
   startedAt: number;
   updatedAt: number | null;
@@ -57,10 +59,10 @@ export interface LastSent {
 }
 
 // Envoie plus souvent en mouvement qu'à l'arrêt, pour ménager batterie et données.
-export function shouldSend(last: LastSent | null, now: number, position: LivePosition): boolean {
+export function shouldSend(last: LastSent | null, now: number, position: LivePosition, slow = false): boolean {
   if (!last) return true;
   const moving = (position.speed ?? 0) >= IDLE_SPEED_MS || haversineM([last.lng, last.lat], [position.lng, position.lat]) >= IDLE_MOVE_M;
-  return now - last.at >= (moving ? SEND_EVERY_MS : IDLE_SEND_EVERY_MS);
+  return now - last.at >= (moving ? SEND_EVERY_MS : IDLE_SEND_EVERY_MS) * (slow ? 2 : 1);
 }
 
 // Tracé à suivre réduit à quelques centaines de points (tolérance doublée jusqu'à y arriver), à 1 m près.
@@ -80,6 +82,23 @@ export const cleanName = (name: string): string => name.trim().replace(/\s+/g, '
 export function idFromHash(hash: string): string | null {
   const id = hash.replace(/^#/, '');
   return LIVE_ID_PATTERN.test(id) ? id : null;
+}
+
+export const GROUP_MAX = 10;
+
+// Identifiants d'un lien de groupe (#a,b,c) : distincts, bien formés, au plus GROUP_MAX ; vide si l'un d'eux est invalide.
+export function idsFromHash(hash: string): string[] {
+  const ids = hash.replace(/^#/, '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (ids.length === 0 || ids.length > GROUP_MAX || new Set(ids).size !== ids.length) return [];
+  return ids.every((id) => LIVE_ID_PATTERN.test(id)) ? ids : [];
+}
+
+// Identifiants lus dans un texte collé : lien de suivi (un ou plusieurs), ou identifiants nus séparés par des virgules, des espaces ou des lignes.
+export function idsFromText(text: string): string[] {
+  const found: string[] = [];
+  for (const match of text.matchAll(/live\.html#([A-Za-z0-9_,-]+)/g)) found.push(...idsFromHash(match[1] ?? ''));
+  if (found.length === 0) for (const word of text.split(/[\s,;]+/)) if (LIVE_ID_PATTERN.test(word)) found.push(word);
+  return [...new Set(found)].slice(0, GROUP_MAX);
 }
 
 // Lien à envoyer : la page de suivi est autonome (live.html), l'identifiant est dans le fragment et n'arrive donc pas dans les journaux de l'hébergeur.
@@ -128,6 +147,7 @@ export function parseSnapshot(json: unknown): LiveSnapshot | null {
     name: typeof json.name === 'string' ? cleanName(json.name) : '',
     route: parseRoute(json.route),
     position: parsePosition(json.position),
+    returnBy: isNum(json.returnBy) ? json.returnBy : null,
     ended: json.ended === true,
     startedAt: json.startedAt,
     updatedAt: isNum(json.updatedAt) ? json.updatedAt : null,
@@ -138,6 +158,14 @@ export function parseSnapshot(json: unknown): LiveSnapshot | null {
 export interface Created {
   id: string;
   key: string;
+}
+
+// Réponse de /live?ids=… : un instantané par identifiant demandé, null pour un partage inconnu ou terminé.
+export function parseGroup(json: unknown, ids: string[]): Record<string, LiveSnapshot | null> | null {
+  if (!isObject(json) || !isObject(json.shares)) return null;
+  const out: Record<string, LiveSnapshot | null> = {};
+  for (const id of ids) out[id] = parseSnapshot(json.shares[id]);
+  return out;
 }
 
 export function parseCreated(json: unknown): Created | null {

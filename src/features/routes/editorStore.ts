@@ -3,9 +3,10 @@ import type { Difficulty } from '@/features/analysis/types';
 import type { LngLat } from '@/lib/geo';
 import type { Poi } from '@/features/poi/poi';
 import { derivePath, legsFromRoute, pointKey } from '@/features/routing/path';
+import { normalizeAvoid, type Avoid } from '@/features/routing/avoid';
 import { DEFAULT_TERRAIN, profileKey, snapTerrain } from '@/features/routing/profiles';
 import { EMPTY_PATH, type LegEntry, type PathInfo } from '@/features/routing/types';
-import { defaultActivity } from './defaults';
+import { defaultActivity, defaultAvoid } from './defaults';
 import { newId } from './routesStore';
 import { labelsFromSteps, stepIndexes } from './steps';
 import type { Activity, EditorDraft, Route } from './types';
@@ -47,6 +48,8 @@ interface EditorState {
   terrain: number;
   // Niveau de difficulté voulu : règle l'évitement des passages dégradés (véhicules à moteur) et sert de repère pour les signaler.
   difficulty: Difficulty;
+  // Péages et autoroutes évités (véhicules à moteur) ; {} = rien d'évité.
+  avoid: Avoid;
   // Points d'intérêt ajoutés pendant la création.
   pois: Poi[];
   // Tronçons calculés par le moteur, par clé (voir legKey).
@@ -72,6 +75,7 @@ interface EditorState {
   setActivity: (activity: Activity) => void;
   setTerrain: (terrain: number) => void;
   setDifficulty: (difficulty: Difficulty) => void;
+  setAvoid: (avoid: Avoid) => void;
   addPoi: (poi: Omit<Poi, 'id'>) => void;
   removePoi: (id: string) => void;
   select: (index: number | null) => void;
@@ -115,6 +119,7 @@ const fresh = {
   labels: {} as Record<string, string>,
   terrain: DEFAULT_TERRAIN,
   difficulty: 'medium' as Difficulty,
+  avoid: {} as Avoid,
   pois: [] as Poi[],
   legs: {} as Record<string, LegEntry>,
   path: EMPTY_PATH,
@@ -128,10 +133,10 @@ const fresh = {
   cursor: null,
 };
 
-const PATH_INPUTS = ['points', 'closed', 'activity', 'terrain', 'difficulty', 'legs'] as const;
+const PATH_INPUTS = ['points', 'closed', 'activity', 'terrain', 'difficulty', 'avoid', 'legs'] as const;
 
-const pathOf = (s: Pick<EditorState, 'points' | 'closed' | 'activity' | 'terrain' | 'difficulty' | 'legs'>): PathInfo =>
-  derivePath({ points: s.points, closed: s.closed, engine: profileKey(s.activity, s.terrain, s.difficulty), legs: s.legs });
+const pathOf = (s: Pick<EditorState, 'points' | 'closed' | 'activity' | 'terrain' | 'difficulty' | 'avoid' | 'legs'>): PathInfo =>
+  derivePath({ points: s.points, closed: s.closed, engine: profileKey(s.activity, s.terrain, s.difficulty, s.avoid), legs: s.legs });
 
 export const useEditorStore = create<EditorState>()((rawSet, get) => {
   // Toute modification d'une donnée du tracé recalcule le tracé dérivé.
@@ -157,12 +162,13 @@ export const useEditorStore = create<EditorState>()((rawSet, get) => {
     ...fresh,
     active: false,
 
-    start: () => set({ ...fresh, activity: defaultActivity() }),
+    start: () => set({ ...fresh, activity: defaultActivity(), avoid: defaultAvoid() }),
     startFrom: (route) => {
       const terrain = snapTerrain(route.terrain ?? DEFAULT_TERRAIN);
       const difficulty = route.difficulty ?? 'medium';
+      const avoid = normalizeAvoid(route.avoid);
       const legs = legsFromRoute(route);
-      const path = pathOf({ points: route.points, closed: route.closed, activity: route.activity, terrain, difficulty, legs });
+      const path = pathOf({ points: route.points, closed: route.closed, activity: route.activity, terrain, difficulty, avoid, legs });
       set({
         ...fresh,
         routeId: route.id,
@@ -173,6 +179,7 @@ export const useEditorStore = create<EditorState>()((rawSet, get) => {
         closed: route.closed,
         terrain,
         difficulty,
+        avoid,
         legs,
         pois: route.pois ?? [],
         labels: labelsFromSteps(route.points, route.closed, route.stepNames),
@@ -194,6 +201,7 @@ export const useEditorStore = create<EditorState>()((rawSet, get) => {
         pendingEnd: draft.pendingEnd ?? null,
         terrain: snapTerrain(draft.terrain ?? DEFAULT_TERRAIN),
         difficulty: draft.difficulty ?? 'medium',
+        avoid: normalizeAvoid(draft.avoid),
         pois: draft.pois ?? [],
         dirty: true,
       }),
@@ -203,6 +211,7 @@ export const useEditorStore = create<EditorState>()((rawSet, get) => {
     setActivity: (activity) => set({ activity, dirty: true }),
     setTerrain: (terrain) => set({ terrain: snapTerrain(terrain), dirty: true }),
     setDifficulty: (difficulty) => set({ difficulty, dirty: true }),
+    setAvoid: (avoid) => set({ avoid: normalizeAvoid(avoid), dirty: true }),
     addPoi: (poi) => set({ pois: [...get().pois, { ...poi, id: newId() }], dirty: true }),
     removePoi: (id) => set({ pois: get().pois.filter((p) => p.id !== id), dirty: true }),
     select: (selected) => set({ selected }),

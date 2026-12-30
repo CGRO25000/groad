@@ -1,5 +1,6 @@
 import { clipText, isNum, isObject, isSafeId } from '@/features/exchange/groadFile';
 import { ACTIVITIES } from '@/features/routes/types';
+import type { Avoid } from '@/features/routing/avoid';
 import {
   CURRENCIES,
   DAY_PATTERN,
@@ -139,6 +140,7 @@ export function sanitizeTrip(v: unknown): Trip | null {
   if (activity) trip.activity = activity;
   const terrain = integer(v.terrain, 0, 100);
   if (terrain !== undefined) trip.terrain = terrain;
+  if (isObject(v.avoid)) trip.avoid = { tolls: v.avoid.tolls === true, motorways: v.avoid.motorways === true } satisfies Avoid;
   const auto = [...new Set(list(v.autoRouteIds).filter(safeId))].filter((id) => stageIds.includes(id));
   if (auto.length > 0) trip.autoRouteIds = auto;
   if (isNum(v.startedAt)) trip.startedAt = v.startedAt;

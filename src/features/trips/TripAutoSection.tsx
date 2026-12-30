@@ -7,9 +7,9 @@ import { startGps } from '@/features/gps/gpsService';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { useViewStore } from '@/features/map/viewStore';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
-import { defaultActivity } from '@/features/routes/defaults';
+import { defaultActivity, defaultAvoid } from '@/features/routes/defaults';
 import { newId } from '@/features/routes/routesStore';
-import { DEFAULT_TERRAIN, supportsTerrain } from '@/features/routing/profiles';
+import { DEFAULT_TERRAIN, isMotorized, supportsTerrain } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { formatDistance, formatDuration } from '@/lib/format';
@@ -206,10 +206,12 @@ export function TripAutoSection({ data }: { data: TripData }) {
   const activity = trip.activity ?? vehicle?.activity ?? defaultActivity();
   const terrain = nearestTerrain(trip.terrain ?? DEFAULT_TERRAIN);
   const busy = status === 'computing' || status === 'applying';
-  const fresh = result !== null && result.signature === autoSignature(trip, activity, terrain, vehicle?.id ?? null);
+  const chosenAvoid = trip.avoid ?? defaultAvoid();
+  const avoid = isMotorized(activity) ? chosenAvoid : undefined;
+  const fresh = result !== null && result.signature === autoSignature(trip, activity, terrain, vehicle?.id ?? null, avoid);
   const manualStages = trip.stageIds.filter((id) => !(trip.autoRouteIds ?? []).includes(id)).length;
 
-  const compute = () => useAutoStore.getState().start({ trip, activity, terrain, vehicle, routerUrl });
+  const compute = () => useAutoStore.getState().start({ trip, activity, terrain, avoid, vehicle, routerUrl });
   const create = () => {
     if (result && manualStages > 0 && !window.confirm(`Remplacer les ${trip.stageIds.length} étapes actuelles par ces ${result.days.length} journées ? Vos parcours restent dans « Mes parcours ».`)) return;
     void useAutoStore.getState().apply();
@@ -249,6 +251,16 @@ export function TripAutoSection({ data }: { data: TripData }) {
                 <p className="text-sm font-medium">Terrain</p>
                 <Segmented label="Terrain" value={terrain} options={TERRAIN_CHOICES.map((c) => ({ id: c.id, label: c.label }))} onChange={(next) => update(trip.id, (t) => ({ ...t, terrain: next }))} />
               </>
+            )}
+            {isMotorized(activity) && (
+              <div role="group" aria-label="Voies à éviter" className="flex flex-wrap gap-2">
+                <button type="button" aria-pressed={chosenAvoid.tolls === true} onClick={() => update(trip.id, (t) => ({ ...t, avoid: { ...chosenAvoid, tolls: chosenAvoid.tolls !== true } }))} className={`${BUTTON} ${chosenAvoid.tolls ? ON : ''}`}>
+                  Sans péages
+                </button>
+                <button type="button" aria-pressed={chosenAvoid.motorways === true} onClick={() => update(trip.id, (t) => ({ ...t, avoid: { ...chosenAvoid, motorways: chosenAvoid.motorways !== true } }))} className={`${BUTTON} ${chosenAvoid.motorways ? ON : ''}`}>
+                  Sans autoroutes
+                </button>
+              </div>
             )}
             <p className="text-xs text-muted">
               Conduite max. {trip.maxHoursPerDay} h par jour · départ {trip.startTime ?? DEFAULT_START_TIME} · pauses {trip.breakMin ?? DEFAULT_BREAK_MIN} min par jour.{' '}

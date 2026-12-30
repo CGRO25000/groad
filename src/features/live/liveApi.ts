@@ -1,4 +1,4 @@
-import { parseCreated, parseSnapshot, type Created, type LivePosition, type LiveSnapshot } from './liveCore';
+import { parseCreated, parseGroup, parseSnapshot, type Created, type LivePosition, type LiveSnapshot } from './liveCore';
 import type { LngLat } from '@/lib/geo';
 
 // Service de suivi en direct : par défaut sur le même site (/api/live) ; VITE_LIVE_API_URL en désigne un autre (il doit alors autoriser l'origine de l'application).
@@ -40,15 +40,20 @@ async function call(path: string, init: RequestInit, key?: string, signal?: Abor
   throw new LiveApiError('Le service de suivi a répondu par une erreur.', response.status);
 }
 
-export async function createSession(input: { name: string; route: LngLat[] | null }): Promise<Created> {
-  const response = await call('', { method: 'POST', body: JSON.stringify(input) });
+export async function createSession(input: { name: string; route: LngLat[] | null; returnBy?: number | null }): Promise<Created> {
+  const body = { name: input.name, route: input.route, ...(input.returnBy != null ? { returnBy: input.returnBy } : {}) };
+  const response = await call('', { method: 'POST', body: JSON.stringify(body) });
   const created = parseCreated(await response.json().catch(() => null));
   if (!created) throw new LiveApiError('Réponse inattendue du service de suivi.', 502);
   return created;
 }
 
-export async function sendPosition(id: string, key: string, position: LivePosition, route?: LngLat[] | null): Promise<void> {
-  await call(`/${id}`, { method: 'PUT', body: JSON.stringify(route === undefined ? { position } : { position, route }) }, key);
+// extra : tracé suivi et heure de retour, envoyés seulement quand ils changent (undefined : inchangé, null : effacé).
+export async function sendPosition(id: string, key: string, position: LivePosition, extra: { route?: LngLat[] | null; returnBy?: number | null } = {}): Promise<void> {
+  const body: Record<string, unknown> = { position };
+  if (extra.route !== undefined) body.route = extra.route;
+  if (extra.returnBy !== undefined) body.returnBy = extra.returnBy;
+  await call(`/${id}`, { method: 'PUT', body: JSON.stringify(body) }, key);
 }
 
 export async function endSession(id: string, key: string): Promise<void> {
@@ -60,4 +65,12 @@ export async function fetchSnapshot(id: string, signal?: AbortSignal): Promise<L
   const snapshot = parseSnapshot(await response.json().catch(() => null));
   if (!snapshot) throw new LiveApiError('Réponse inattendue du service de suivi.', 502);
   return snapshot;
+}
+
+// Plusieurs partages d'un coup (sortie de groupe) : un instantané par identifiant, null pour un partage terminé ou inconnu.
+export async function fetchGroup(ids: string[], signal?: AbortSignal): Promise<Record<string, LiveSnapshot | null>> {
+  const response = await call(`?ids=${ids.map(encodeURIComponent).join(',')}`, { method: 'GET' }, undefined, signal);
+  const group = parseGroup(await response.json().catch(() => null), ids);
+  if (!group) throw new LiveApiError('Réponse inattendue du service de suivi.', 502);
+  return group;
 }

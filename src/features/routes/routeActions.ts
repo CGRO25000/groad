@@ -4,6 +4,7 @@ import { analyzeRoute } from '@/features/analysis/routeAnalysis';
 import { isShown, useDisplayStore } from '@/features/display/displayStore';
 import { newIdentity } from '@/features/identity/assign';
 import { fitPoints } from '@/features/map/camera';
+import { hasAvoid } from '@/features/routing/avoid';
 import { routePath } from '@/features/routing/path';
 import { useEditorStore } from './editorStore';
 import { newId, useRoutesStore } from './routesStore';
@@ -63,6 +64,7 @@ export async function saveEditorRoute(): Promise<boolean> {
     closed: editor.closed,
     terrain: editor.terrain,
     difficulty: editor.difficulty,
+    avoid: hasAvoid(editor.avoid) ? editor.avoid : undefined,
     legs: path.segments.map((s) => ({
       coords: s.coords,
       split: s.split,

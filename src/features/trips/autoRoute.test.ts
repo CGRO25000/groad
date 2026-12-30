@@ -147,6 +147,23 @@ describe('itinéraire automatique', () => {
     expect(autoSignature({ ...t, waypoints: t.waypoints?.slice().reverse() }, 'moto', 70, null)).not.toBe(base);
     expect(autoSignature({ ...t, waypoints: t.waypoints?.map((w) => ({ ...w, name: 'Autre nom' })) }, 'moto', 70, null)).toBe(base);
   });
+
+  it('une proposition est aussi périmée quand les péages ou autoroutes évités changent', () => {
+    const t = trip();
+    const base = autoSignature(t, 'moto', 70, null);
+    expect(autoSignature(t, 'moto', 70, null, {})).toBe(base);
+    expect(autoSignature(t, 'moto', 70, null, { tolls: false })).toBe(base);
+    expect(autoSignature(t, 'moto', 70, null, { tolls: true })).not.toBe(base);
+    expect(autoSignature(t, 'moto', 70, null, { tolls: true })).not.toBe(autoSignature(t, 'moto', 70, null, { motorways: true }));
+  });
+
+  it('transmet les péages et autoroutes évités au profil de calcul et au résultat', async () => {
+    const result = await computeAutoPlan({ ...input(trip()), avoid: { tolls: true } }, new AbortController().signal, noProgress);
+    expect(result.avoid).toEqual({ tolls: true });
+    expect(result.signature).toBe(autoSignature(trip(), 'moto', 70, null, { tolls: true }));
+    const plain = await computeAutoPlan(input(trip()), new AbortController().signal, noProgress);
+    expect(plain.avoid).toBeUndefined();
+  });
 });
 
 describe('parcours d’une journée', () => {

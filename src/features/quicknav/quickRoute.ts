@@ -1,6 +1,7 @@
 import { analyzeRoute } from '@/features/analysis/routeAnalysis';
 import { computeStats } from '@/features/routes/stats';
 import type { Activity, Route } from '@/features/routes/types';
+import type { Avoid } from '@/features/routing/avoid';
 import type { RoutedLeg } from '@/features/routing/types';
 import { haversineM, type LngLat } from '@/lib/geo';
 
@@ -13,6 +14,7 @@ interface Input {
   label: string;
   activity: Activity;
   terrain: number;
+  avoid?: Avoid;
   leg: RoutedLeg;
   now: number;
 }
@@ -33,7 +35,7 @@ export function shortName(label: string): string {
 }
 
 // Parcours d'un seul tronçon, de la position actuelle à la destination.
-export function buildQuickRoute({ from, to, label, activity, terrain, leg, now }: Input): Route {
+export function buildQuickRoute({ from, to, label, activity, terrain, avoid, leg, now }: Input): Route {
   const coords = connect(from, leg.coords, to);
   const prefixM = haversineM(from, leg.coords[0]);
   const analysis = analyzeRoute({ parts: [leg], coords, ele: null, stepM: 0, activity });
@@ -45,6 +47,7 @@ export function buildQuickRoute({ from, to, label, activity, terrain, leg, now }
     closed: false,
     terrain,
     difficulty: 'medium',
+    avoid,
     legs: [{ coords, split: leg.split, surface: leg.surface, events: leg.events, maneuvers: leg.maneuvers?.map((maneuver) => ({ ...maneuver, distanceM: maneuver.distanceM + (prefixM > 0.5 ? prefixM : 0) })) }],
     events: analysis.events,
     rating: analysis.rating,

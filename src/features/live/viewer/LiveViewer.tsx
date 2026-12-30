@@ -21,7 +21,7 @@ const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const line = (coords: LngLat[]): FeatureCollection => ({ type: 'FeatureCollection', features: coords.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }] : [] });
 const dot = (p: LivePosition | null): FeatureCollection => ({ type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } }] : [] });
 
-function useMap(container: React.RefObject<HTMLDivElement | null>, onUserMove: () => void) {
+export function useMap(container: React.RefObject<HTMLDivElement | null>, onUserMove: () => void) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const moved = useRef(onUserMove);
   moved.current = onUserMove;
@@ -69,7 +69,28 @@ function useMap(container: React.RefObject<HTMLDivElement | null>, onUserMove: (
   return map;
 }
 
-function Message({ title, text }: { title: string; text: string }) {
+const clockOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+// Heure de retour annoncée par la personne suivie : un retard reste visible même si son téléphone n'envoie plus rien.
+function ReturnNote({ returnBy, nowMs, ageMs }: { returnBy: number; nowMs: number; ageMs: number | null }) {
+  const lateMin = Math.floor((nowMs - returnBy) / 60_000);
+  if (lateMin < 0) {
+    return (
+      <p role="note" className="rounded-xl bg-surface-2 px-3 py-2 text-xs">
+        Retour annoncé à {clockOf(returnBy)}.
+      </p>
+    );
+  }
+  const silent = ageMs === null || ageMs > 10 * 60_000;
+  return (
+    <p role="alert" className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-danger">
+      Retour annoncé à {clockOf(returnBy)} : heure dépassée de {lateMin} min.
+      {silent && ' Plus de nouvelles récentes : essayez de l’appeler, puis alertez les secours (112) si besoin.'}
+    </p>
+  );
+}
+
+export function Message({ title, text }: { title: string; text: string }) {
   return (
     <div className="fixed inset-0 z-20 grid place-items-center bg-surface p-6 text-center text-fg">
       <div className="max-w-sm space-y-3">
@@ -83,7 +104,7 @@ function Message({ title, text }: { title: string; text: string }) {
   );
 }
 
-function Card({ snapshot, ageMs, problem, following, onRecenter }: { snapshot: LiveSnapshot; ageMs: number | null; problem: 'gone' | 'offline' | null; following: boolean; onRecenter: () => void }) {
+function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter }: { snapshot: LiveSnapshot; ageMs: number | null; nowMs: number; problem: 'gone' | 'offline' | null; following: boolean; onRecenter: () => void }) {
   const p = snapshot.position;
   const stale = ageMs !== null && ageMs > STALE_MS && !snapshot.ended;
   return (
@@ -118,6 +139,7 @@ function Card({ snapshot, ageMs, problem, following, onRecenter }: { snapshot: L
           Pas de nouvelle position depuis {ageText(ageMs!).replace('il y a ', '')} : signal perdu, ou téléphone en veille ou éteint.
         </p>
       )}
+      {snapshot.returnBy !== null && !snapshot.ended && <ReturnNote returnBy={snapshot.returnBy} nowMs={nowMs} ageMs={ageMs} />}
       {problem === 'offline' && (
         <p role="alert" className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-danger">
           Connexion perdue : nouvel essai en cours.
@@ -211,7 +233,7 @@ export default function LiveViewer() {
           text={problem === 'gone' ? 'Le lien est faux, le partage est terminé ou il a expiré. Demandez-en un nouveau à la personne que vous suivez.' : 'Le service de suivi ne répond pas pour le moment. Réessayez dans un instant.'}
         />
       ) : snapshot ? (
-        <Card snapshot={snapshot} ageMs={ageMs} problem={problem} following={following} onRecenter={() => setFollowing(true)} />
+        <Card snapshot={snapshot} ageMs={ageMs} nowMs={snapshot.now + (now - fetchedAt)} problem={problem} following={following} onRecenter={() => setFollowing(true)} />
       ) : (
         <p role="status" className="fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 rounded-3xl bg-surface/95 p-4 text-sm shadow-xl ring-1 ring-line md:inset-x-auto md:left-4 md:w-96">
           Chargement du suivi…

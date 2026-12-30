@@ -3,6 +3,7 @@
 // access, barrières…) restent respectés.
 
 import type { Difficulty } from '@/features/analysis/types';
+import { AVOID_FACTOR, type Avoid } from './avoid';
 
 export type MotorKind = 'car' | 'moto' | 'quad';
 
@@ -39,12 +40,17 @@ const PAVED = 'paved|asphalt|concrete|paving_stones|cobblestone|sett|wood|metal'
 const round = (v: number) => Math.round(v * 100) / 100;
 
 // terrainPercent : 0 = routes goudronnées privilégiées, 100 = pistes et chemins privilégiés, 50 = indifférent.
-export function motorProfile(kind: MotorKind, terrainPercent: number, difficulty: Difficulty = 'medium'): string {
+export function motorProfile(kind: MotorKind, terrainPercent: number, difficulty: Difficulty = 'medium', avoid?: Avoid): string {
   const t = Math.min(100, Math.max(0, terrainPercent)) / 100;
   const roadMul = round(1 + 4 * t);
   const terrainMul = round(1 + 4 * (1 - t));
   const tag = kind === 'moto' ? 'motorcycle' : kind === 'quad' ? 'atv' : 'motorcar';
   const r = ROUGHNESS[difficulty];
+  // Péages et autoroutes : un surcoût sur ces voies ; rien n'est ajouté au profil quand rien n'est évité.
+  const avoidLines = [avoid?.tolls ? `  switch toll=yes ${AVOID_FACTOR}` : null, avoid?.motorways ? `  switch ismotorway ${AVOID_FACTOR}` : null].filter(Boolean);
+  const avoidDecl = avoidLines.length === 0 ? '' : `${avoid?.motorways ? 'assign ismotorway = or highway=motorway|motorway_link motorroad=yes\n\n' : ''}assign avoidfactor =\n${avoidLines.join('\n')}\n  1\n\n`;
+  const terrainCost = `switch isterrain\n    ( multiply ${terrainMul} gradefactor )\n    ( multiply ${roadMul} classfactor )`;
+  const cost = avoidLines.length === 0 ? `  ${terrainCost}` : `  multiply avoidfactor\n  ( ${terrainCost} )`;
 
   return `---context:global
 
@@ -132,14 +138,12 @@ assign gradefactor =
   switch surface=sand|mud ${r.soft}
   1
 
-assign costfactor =
+${avoidDecl}assign costfactor =
   add max onewaypenalty accesspenalty
   add switch islinktype 0.05 0
   switch and highway= not route=ferry 10000
   switch route=ferry 10000
-  switch isterrain
-    ( multiply ${terrainMul} gradefactor )
-    ( multiply ${roadMul} classfactor )
+${cost}
 
 ---context:node
 

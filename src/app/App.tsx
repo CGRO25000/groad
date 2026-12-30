@@ -26,6 +26,10 @@ import { useFlyoverStore } from '@/features/flyover/flyoverStore';
 import { useView3dStore } from '@/features/map/view3dStore';
 import { LiveBanner } from '@/features/live/LiveBanner';
 import { bootLive } from '@/features/live/liveController';
+import { bootGroup } from '@/features/live/group/groupController';
+import { bootPower } from '@/features/power/power';
+import { bootSafety } from '@/features/safety/safetyController';
+import { useSafetyStore } from '@/features/safety/safetyStore';
 import { NavBanner } from '@/features/navigation/NavBanner';
 import { useNavStore } from '@/features/navigation/navStore';
 import { bootOfflineMode, useOfflineModeStore } from '@/features/offline/offlineMode';
@@ -47,6 +51,7 @@ import { useThemeEffect } from './useThemeEffect';
 import { useSheetHeightValue } from './useSheetHeight';
 import { bootKeyboard } from './useKeyboard';
 import { useUiStore } from './uiStore';
+import { t } from '@/i18n/i18n';
 
 const MapScreen = lazy(() => import('@/features/map/MapScreen'));
 const LayersPanel = lazy(() => import('@/features/map/LayersPanel'));
@@ -72,6 +77,9 @@ const StatsPanel = lazy(() => import('@/features/stats/StatsPanel'));
 const LivePanel = lazy(() => import('@/features/live/LivePanel'));
 const HelpPanel = lazy(() => import('@/features/help/HelpPanel'));
 const FeedbackPanel = lazy(() => import('@/features/feedback/FeedbackPanel'));
+const SafetyPanel = lazy(() => import('@/features/safety/SafetyPanel'));
+const OfflinePanel = lazy(() => import('@/features/offline/OfflinePanel'));
+const SafetyAlert = lazy(() => import('@/features/safety/SafetyAlert'));
 const FlyoverBar = lazy(() => import('@/features/flyover/FlyoverBar').then((m) => ({ default: m.FlyoverBar })));
 const FlyoverHud = lazy(() => import('@/features/flyover/FlyoverHud').then((m) => ({ default: m.FlyoverHud })));
 const MarkCard = lazy(() => import('@/features/marks/MarkCard').then((m) => ({ default: m.MarkCard })));
@@ -122,6 +130,7 @@ export default function App() {
   const pickedPoint = useCoordsStore((s) => s.target !== null);
   const tripImporting = useTripImportStore((s) => s.pending !== null);
   const tripRunning = useTripRunStore((s) => s.tripId !== null);
+  const safetyAlert = useSafetyStore((s) => s.alert !== null);
   const online = useOnlineStatus();
   const compact = useCompactLayout();
   const offlineMode = useOfflineModeStore((s) => s.on);
@@ -189,6 +198,9 @@ export default function App() {
     void import('@/features/stats/reminder').then((m) => m.bootMaintenanceReminder());
     const stopReminder = startBackupReminder();
     const stopLive = bootLive();
+    const stopSafety = bootSafety();
+    const stopGroup = bootGroup();
+    const stopPower = bootPower();
     let stopTrips: (() => void) | null = null;
     let unmounted = false;
     void import('@/features/trips/tripRun').then((m) => {
@@ -210,6 +222,9 @@ export default function App() {
     return () => {
       stopReminder();
       stopLive();
+      stopSafety();
+      stopGroup();
+      stopPower();
       unmounted = true;
       stopTrips?.();
       if (idle) window.cancelIdleCallback(handle);
@@ -227,10 +242,10 @@ export default function App() {
       </Suspense>
 
       {!simplifiedMap && !cramped && !flying && <div className="kb-hide edge-t edge-l absolute z-20 flex flex-col gap-3">
-        <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}>
+        <IconButton label={t('Paramètres')} active={panel === 'settings'} onClick={() => togglePanel('settings')}>
           <Settings />
         </IconButton>
-        <IconButton label="Outils" active={panel === 'tools'} onClick={() => togglePanel('tools')}>
+        <IconButton label={t('Outils')} active={panel === 'tools'} onClick={() => togglePanel('tools')}>
           <Wrench />
         </IconButton>
       </div>}
@@ -286,13 +301,13 @@ export default function App() {
       {!simplifiedMap && !flying && <div
         className={`kb-hide bottom-clear edge-r absolute z-20 flex max-h-[calc(100dvh-var(--safe-bottom)-max(var(--dock-top),var(--sheet-h))-var(--safe-top)-var(--btn)-1.5rem)] flex-col flex-wrap-reverse justify-end gap-3 transition-[right,bottom] duration-200 ease-out ${rightOffset} ${panel && !panelCollapsed ? 'max-md:hidden' : ''}`}
       >
-        <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')} className={bookOpen ? 'max-md:hidden' : ''}>
+        <IconButton label={t('Couches cartographiques')} active={panel === 'layers'} onClick={() => togglePanel('layers')} className={bookOpen ? 'max-md:hidden' : ''}>
           <Layers />
         </IconButton>
-        <IconButton label="Vue 3D" disabled={!map} active={view3d} onClick={toggle3d} className={bookOpen ? 'max-md:hidden' : ''}>
+        <IconButton label={t('Vue 3D')} disabled={!map} active={view3d} onClick={toggle3d} className={bookOpen ? 'max-md:hidden' : ''}>
           <span className="text-[calc(var(--btn)*0.3)] leading-none font-bold">3D</span>
         </IconButton>
-        <IconButton label="Marquer ici" onClick={markHere}>
+        <IconButton label={t('Marquer ici')} onClick={markHere}>
           <MapPinPlus />
         </IconButton>
         <LocateButton />
@@ -301,12 +316,12 @@ export default function App() {
       {simplifiedMap && (
         <div ref={mapToolsRef} className={`kb-hide bottom-clear edge-r absolute ${mapToolsOpen ? 'z-50' : 'z-20'} flex flex-col items-end gap-2 transition-[bottom] duration-200 ease-out`}>
           {mapToolsOpen && (
-            <div role="group" aria-label="Outils de la carte" className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto rounded-lg bg-surface p-2 shadow-xl ring-1 ring-line" onClick={() => setMapToolsOpen(false)}>
-              <IconButton label="Paramètres" active={panel === 'settings'} onClick={() => togglePanel('settings')}><Settings /></IconButton>
-              <IconButton label="Outils" active={panel === 'tools'} onClick={() => togglePanel('tools')}><Wrench /></IconButton>
-              <IconButton label="Couches cartographiques" active={panel === 'layers'} onClick={() => togglePanel('layers')}><Layers /></IconButton>
-              <IconButton label="Vue 3D" disabled={!map} active={view3d} onClick={toggle3d}><span className="text-[calc(var(--btn)*0.3)] leading-none font-bold">3D</span></IconButton>
-              <IconButton label="Marquer ici" onClick={markHere}><MapPinPlus /></IconButton>
+            <div role="group" aria-label={t('Outils de la carte')} className="grid max-h-[45dvh] grid-cols-2 gap-2 overflow-y-auto rounded-lg bg-surface p-2 shadow-xl ring-1 ring-line" onClick={() => setMapToolsOpen(false)}>
+              <IconButton label={t('Paramètres')} active={panel === 'settings'} onClick={() => togglePanel('settings')}><Settings /></IconButton>
+              <IconButton label={t('Outils')} active={panel === 'tools'} onClick={() => togglePanel('tools')}><Wrench /></IconButton>
+              <IconButton label={t('Couches cartographiques')} active={panel === 'layers'} onClick={() => togglePanel('layers')}><Layers /></IconButton>
+              <IconButton label={t('Vue 3D')} disabled={!map} active={view3d} onClick={toggle3d}><span className="text-[calc(var(--btn)*0.3)] leading-none font-bold">3D</span></IconButton>
+              <IconButton label={t('Marquer ici')} onClick={markHere}><MapPinPlus /></IconButton>
               <LocateButton />
               {fullscreen.supported && (
                 <IconButton label={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'} active={fullscreen.active} onClick={fullscreen.toggle}>
@@ -315,26 +330,26 @@ export default function App() {
               )}
             </div>
           )}
-          <IconButton label="Outils de la carte" active={mapToolsOpen} aria-expanded={mapToolsOpen} onClick={() => setMapToolsOpen((value) => !value)}><Ellipsis /></IconButton>
+          <IconButton label={t('Outils de la carte')} active={mapToolsOpen} aria-expanded={mapToolsOpen} onClick={() => setMapToolsOpen((value) => !value)}><Ellipsis /></IconButton>
         </div>
       )}
 
       {!sheetOpen && (
         <nav
-          aria-label="Parcours"
+          aria-label={t('Parcours')}
           className={`edge-l edge-r absolute bottom-[calc(var(--safe-bottom)+0.75rem)] z-20 mx-auto flex w-fit gap-1 rounded-3xl bg-surface/95 p-2 shadow-lg ring-1 ring-line ${panel ? 'max-md:hidden' : ''}`}
         >
-          <DockButton label="Naviguer vers une destination" text="Naviguer" icon={Navigation} onClick={openQuickNav} />
-          <DockButton label="Créer un parcours" text="Créer" icon={Waypoints} onClick={startNewRoute} />
-          <DockButton label="Enregistrer un parcours" text="Enregistrer" icon={CircleDot} onClick={openRecorder} />
+          <DockButton label={t('Naviguer vers une destination')} text={t('Naviguer')} icon={Navigation} onClick={openQuickNav} />
+          <DockButton label={t('Créer un parcours')} text={t('Créer')} icon={Waypoints} onClick={startNewRoute} />
+          <DockButton label={t('Enregistrer un parcours')} text={t('Enregistrer')} icon={CircleDot} onClick={openRecorder} />
           <DockButton
-            label="Mes parcours"
-            text="Parcours"
+            label={t('Mes parcours')}
+            text={t('Parcours')}
             icon={FolderOpen}
             active={panel === 'routes'}
             onClick={() => togglePanel('routes')}
           />
-          <DockButton label="Voyages" text="Voyages" icon={Luggage} active={panel === 'trips'} onClick={() => togglePanel('trips')} />
+          <DockButton label={t('Voyages')} text={t('Voyages')} icon={Luggage} active={panel === 'trips'} onClick={() => togglePanel('trips')} />
         </nav>
       )}
 
@@ -355,6 +370,9 @@ export default function App() {
         {panel === 'live' && <LivePanel />}
         {panel === 'help' && <HelpPanel />}
         {panel === 'feedback' && <FeedbackPanel />}
+        {panel === 'safety' && <SafetyPanel />}
+        {panel === 'offline' && <OfflinePanel />}
+        {safetyAlert && <SafetyAlert />}
         {panel === 'trips' && <TripsPanel />}
         {tripImporting && <TripImportReview />}
         {poiDraft && <PoiEditor />}

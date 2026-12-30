@@ -3,6 +3,8 @@ import { startGps } from '@/features/gps/gpsService';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { acquireWakeLock, releaseWakeLock } from '@/features/gps/wakeLock';
 import { useNavStore } from '@/features/navigation/navStore';
+import { batterySaverActive } from '@/features/power/power';
+import { useSafetyStore } from '@/features/safety/safetyStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { endSession, createSession, LiveApiError, sendPosition } from './liveApi';
 import { cleanName, fitRoute, positionOf, shouldSend, type LastSent } from './liveCore';
@@ -21,6 +23,8 @@ let failures = 0;
 let inFlight = false;
 // Tracé de navigation déjà transmis (null : aucun), pour ne renvoyer le tracé que s'il change.
 let sentPath: unknown = null;
+// Heure de retour déjà transmise (null : aucune), pour ne la renvoyer que si elle change.
+let sentReturnBy: number | null = null;
 
 const set = useLiveStore.getState().set;
 const toast = (kind: 'info' | 'success' | 'error', message: string) => useToastStore.getState().push({ kind, message });
@@ -81,16 +85,20 @@ async function tick(force = false): Promise<void> {
   // Après un échec, le nouvel essai attend de plus en plus longtemps (jusqu'à une minute).
   if (!force && failures > 0 && now - lastAttemptAt < Math.min(60_000, 4_000 * 2 ** failures)) return;
   const position = positionOf(fix, gps.speed, gps.heading);
-  if (!force && failures === 0 && !shouldSend(lastSent, now, position)) return;
+  // Une heure de retour changée part tout de suite : elle compte plus que la fréquence d'envoi.
+  const returnBy = useSafetyStore.getState().returnBy;
+  const returnChanged = returnBy !== sentReturnBy;
+  if (!force && failures === 0 && !returnChanged && !shouldSend(lastSent, now, position, batterySaverActive())) return;
 
   const path = session.withRoute ? navRoute() : null;
   const routeChanged = session.withRoute && path !== sentPath;
   inFlight = true;
   lastAttemptAt = now;
   try {
-    await sendPosition(session.id, session.key, position, routeChanged ? (path ? fitRoute(path.coords) : null) : undefined);
+    await sendPosition(session.id, session.key, position, { route: routeChanged ? (path ? fitRoute(path.coords) : null) : undefined, returnBy: returnChanged ? returnBy : undefined });
     if (useLiveStore.getState().session?.id !== session.id) return;
     if (routeChanged) sentPath = path;
+    if (returnChanged) sentReturnBy = returnBy;
     lastSent = { at: now, lng: position.lng, lat: position.lat };
     failures = 0;
     set({ status: 'live', error: null, lastSentAt: now, sent: useLiveStore.getState().sent + 1 });
@@ -133,7 +141,9 @@ export async function startLive({ name, withRoute }: StartOptions): Promise<stri
   startGps();
   const path = withRoute ? navRoute() : null;
   try {
-    const created = await createSession({ name: cleanName(name), route: path ? fitRoute(path.coords) : null });
+    const returnBy = useSafetyStore.getState().returnBy;
+    const created = await createSession({ name: cleanName(name), route: path ? fitRoute(path.coords) : null, returnBy });
+    sentReturnBy = returnBy;
     sentPath = path;
     set({ session: { ...created, name: cleanName(name), startedAt: Date.now(), withRoute: withRoute && path !== null }, status: 'live', error: null, lastSentAt: null, sent: 0 });
     begin();

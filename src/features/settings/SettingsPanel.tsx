@@ -12,11 +12,14 @@ import { ACTIVITY_INFO } from '@/features/routes/activities';
 import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { useOfflineModeStore } from '@/features/offline/offlineMode';
 import { BackupSection } from '@/features/backup/BackupSection';
+import { SyncSection } from '@/features/sync/SyncSection';
+import { BatterySection, CrashReportSection, LanguageSection } from './ExtraSections';
 import { AccountSection } from '@/features/account/AccountSection';
 import { AboutSection } from './AboutSection';
 import { CalibrationSection } from '@/features/calibration/CalibrationSection';
 import { OFF_ROUTE_CHOICES, RECORD_STEP_CHOICES, REROUTE_MODES, useSettingsStore, type RerouteMode } from './settingsStore';
 import { THEMES, THEME_LABELS, type Theme } from './theme';
+import { t } from '@/i18n/i18n';
 
 const THEME_ICONS: Record<Theme, LucideIcon> = { light: Sun, dark: Moon, night: MoonStar };
 
@@ -108,6 +111,8 @@ export default function SettingsPanel() {
   const nav3d = useSettingsStore((s) => s.nav3d);
   const tapAddsPoints = useSettingsStore((s) => s.tapAddsPoints);
   const defaultActivity = useSettingsStore((s) => s.defaultActivity);
+  const avoidTolls = useSettingsStore((s) => s.avoidTolls);
+  const avoidMotorways = useSettingsStore((s) => s.avoidMotorways);
   const rerouteMode = useSettingsStore((s) => s.rerouteMode);
   const navDimMap = useSettingsStore((s) => s.navDimMap);
   const navWarnings = useSettingsStore((s) => s.navWarnings);
@@ -125,6 +130,8 @@ export default function SettingsPanel() {
   const setNav3d = useSettingsStore((s) => s.setNav3d);
   const setTapAddsPoints = useSettingsStore((s) => s.setTapAddsPoints);
   const setDefaultActivity = useSettingsStore((s) => s.setDefaultActivity);
+  const setAvoidTolls = useSettingsStore((s) => s.setAvoidTolls);
+  const setAvoidMotorways = useSettingsStore((s) => s.setAvoidMotorways);
   const setRerouteMode = useSettingsStore((s) => s.setRerouteMode);
   const setNavDimMap = useSettingsStore((s) => s.setNavDimMap);
   const setNavWarnings = useSettingsStore((s) => s.setNavWarnings);
@@ -135,11 +142,13 @@ export default function SettingsPanel() {
   const setOfflineMode = useOfflineModeStore((s) => s.setOn);
 
   return (
-    <Panel title="Paramètres">
+    <Panel title={t('Paramètres')}>
       <AccountSection />
 
-      <PanelSection title="Thème">
-        <div role="radiogroup" aria-label="Thème" className="grid grid-cols-3 gap-2">
+      <LanguageSection />
+
+      <PanelSection title={t('Thème')}>
+        <div role="radiogroup" aria-label={t('Thème')} className="grid grid-cols-3 gap-2">
           {THEMES.map((id) => {
             const Icon = THEME_ICONS[id];
             const selected = theme === id;
@@ -164,69 +173,82 @@ export default function SettingsPanel() {
           <Switch
             checked={themeAuto}
             onChange={setThemeAuto}
-            label="Thème nuit après le coucher du soleil"
-            description="Calculé sur l'appareil d'après la date et la position (GPS ou zone affichée) : rien n'est envoyé."
+            label={t('Thème nuit après le coucher du soleil')}
+            description={t('Calculé sur l\'appareil d\'après la date et la position (GPS ou zone affichée) : rien n\'est envoyé.')}
           />
         </div>
       </PanelSection>
 
-      <PanelSection title="Ergonomie">
-        <Switch checked={gloveMode} onChange={setGloveMode} label="Mode gants / véhicule" />
+      <PanelSection title={t('Ergonomie')}>
+        <Switch checked={gloveMode} onChange={setGloveMode} label={t('Mode gants / véhicule')} />
       </PanelSection>
 
-      <PanelSection title="GPS">
+      <PanelSection title={t('GPS')}>
         <Switch
           checked={keepAwake}
           onChange={setKeepAwake}
-          label="Garder l'écran allumé"
-          description="Le GPS s'arrête si l'écran se verrouille."
+          label={t('Garder l\'écran allumé')}
+          description={t('Le GPS s\'arrête si l\'écran se verrouille.')}
         />
       </PanelSection>
 
-      <PanelSection title="Hors ligne">
+      <BatterySection />
+
+      <PanelSection title={t('Hors ligne')}>
         <Switch
           checked={offlineMode}
           onChange={setOfflineMode}
-          label="Mode hors ligne"
-          description="N'interroge aucun service en ligne : seules les cartes téléchargées (détail d'un parcours, Carte hors ligne) s'affichent. Navigation, GPS et parcours enregistrés fonctionnent ; calcul d'itinéraire, recherche d'adresse et analyse sont indisponibles."
+          label={t('Mode hors ligne')}
+          description={t('N\'interroge aucun service en ligne : seules les cartes téléchargées (détail d\'un parcours, Carte hors ligne) s\'affichent. Navigation, GPS et parcours enregistrés fonctionnent ; calcul d\'itinéraire, recherche d\'adresse et analyse sont indisponibles.')}
         />
       </PanelSection>
 
-      <PanelSection title="Itinéraire automatique">
+      <PanelSection title={t('Itinéraire automatique')}>
         <Switch
           checked={routingConsent}
           onChange={setRoutingConsent}
-          label="Calcul d'itinéraire en ligne"
-          description="Envoie les points du parcours au serveur d'itinéraire."
+          label={t('Calcul d\'itinéraire en ligne')}
+          description={t('Envoie les points du parcours au serveur d\'itinéraire.')}
         />
         <RouterUrlField />
       </PanelSection>
 
-      <PanelSection title="Création de parcours">
+      <PanelSection title={t('Création de parcours')}>
         <Choices
-          label="Véhicule par défaut"
+          label={t('Véhicule par défaut')}
           value={defaultActivity}
           options={ACTIVITY_ORDER}
           onChange={setDefaultActivity}
           format={(id) => ACTIVITY_INFO[id].label}
         />
         <div className="mt-3">
-          <Switch checked={tapAddsPoints} onChange={setTapAddsPoints} label="Poser des points en touchant la carte" />
+          <Switch checked={tapAddsPoints} onChange={setTapAddsPoints} label={t('Poser des points en touchant la carte')} />
+        </div>
+        <div className="mt-3">
+          <Switch
+            checked={avoidTolls}
+            onChange={setAvoidTolls}
+            label={t('Éviter les péages')}
+            description={t('Véhicules à moteur : valeur proposée aux nouveaux parcours et trajets rapides, modifiable pour chacun. Un péage reste emprunté si aucune autre voie n\'existe.')}
+          />
+        </div>
+        <div className="mt-3">
+          <Switch checked={avoidMotorways} onChange={setAvoidMotorways} label={t('Éviter les autoroutes')} />
         </div>
       </PanelSection>
 
-      <PanelSection title="Services en ligne">
+      <PanelSection title={t('Services en ligne')}>
         <Switch
           checked={geocodingConsent}
           onChange={setGeocodingConsent}
-          label="Recherche d'adresse en ligne"
+          label={t('Recherche d\'adresse en ligne')}
           description={`Envoie le texte saisi à ${GEOCODER_HOST}, ou à ${EXACT_GEOCODER_HOST} pour une adresse exacte, et en dernier secours à ${FALLBACK_GEOCODER_HOST} pour les villes.`}
         />
         <div className="mt-2">
           <Switch
             checked={osmConsent}
             onChange={setOsmConsent}
-            label="Analyse des traces enregistrées"
+            label={t('Analyse des traces enregistrées')}
             description={`Envoie le tracé simplifié à ${OVERPASS_HOST}. La recherche de lieux n'en a pas besoin : elle lit les tuiles de la carte.`}
           />
         </div>
@@ -234,13 +256,13 @@ export default function SettingsPanel() {
           <Switch
             checked={weatherConsent}
             onChange={setWeatherConsent}
-            label="Météo d'un parcours"
+            label={t('Météo d\'un parcours')}
             description={`Envoie quelques coordonnées du parcours (arrondies à 1 km environ) à ${WEATHER_HOST}. Ni le nom, ni les horaires. Le lever et le coucher du soleil se calculent sur l'appareil, sans envoi.`}
           />
         </div>
       </PanelSection>
 
-      <PanelSection title="Garage">
+      <PanelSection title={t('Garage')}>
         <button
           type="button"
           onClick={() => useUiStore.getState().togglePanel('garage')}
@@ -250,10 +272,10 @@ export default function SettingsPanel() {
         </button>
       </PanelSection>
 
-      <PanelSection title="Enregistrement">
+      <PanelSection title={t('Enregistrement')}>
         <p className="mb-2 text-sm text-muted">Distance entre deux points</p>
         <Choices
-          label="Distance minimale entre deux points"
+          label={t('Distance minimale entre deux points')}
           value={recordStepM}
           options={RECORD_STEP_CHOICES}
           onChange={setRecordStepM}
@@ -261,10 +283,10 @@ export default function SettingsPanel() {
         />
       </PanelSection>
 
-      <PanelSection title="Navigation">
+      <PanelSection title={t('Navigation')}>
         <p className="mb-2 text-sm text-muted">Alerte de sortie de parcours</p>
         <Choices
-          label="Seuil de sortie de parcours"
+          label={t('Seuil de sortie de parcours')}
           value={offRouteM}
           options={OFF_ROUTE_CHOICES}
           onChange={setOffRouteM}
@@ -273,17 +295,17 @@ export default function SettingsPanel() {
         <div className="mt-3 space-y-2">
           <p className="text-sm text-muted">Recalcul en cas de sortie</p>
           <Choices
-            label="Recalcul en cas de sortie de parcours"
+            label={t('Recalcul en cas de sortie de parcours')}
             value={rerouteMode}
             options={REROUTE_MODES}
             onChange={setRerouteMode}
             format={(m) => REROUTE_LABEL[m]}
           />
-          <Switch checked={navWarnings} onChange={setNavWarnings} label="Points d'attention" description="Passages difficiles, arrivée de nuit et coucher du soleil, météo du parcours si elle est autorisée." />
-          <Switch checked={navDimMap} onChange={setNavDimMap} label="Atténuer les autres routes" />
-          <Switch checked={nav3d} onChange={setNav3d} label="Navigation en 3D" />
-          <Switch checked={navVibrate} onChange={setNavVibrate} label="Vibration" />
-          {canSpeak && <Switch checked={navVoice} onChange={setNavVoice} label="Annonces vocales" />}
+          <Switch checked={navWarnings} onChange={setNavWarnings} label={t('Points d\'attention')} description={t('Passages difficiles, arrivée de nuit et coucher du soleil, météo du parcours si elle est autorisée.')} />
+          <Switch checked={navDimMap} onChange={setNavDimMap} label={t('Atténuer les autres routes')} />
+          <Switch checked={nav3d} onChange={setNav3d} label={t('Navigation en 3D')} />
+          <Switch checked={navVibrate} onChange={setNavVibrate} label={t('Vibration')} />
+          {canSpeak && <Switch checked={navVoice} onChange={setNavVoice} label={t('Annonces vocales')} />}
         </div>
       </PanelSection>
 
@@ -291,7 +313,11 @@ export default function SettingsPanel() {
 
       <BackupSection />
 
-      <PanelSection title="Confidentialité">
+      <SyncSection />
+
+      <CrashReportSection />
+
+      <PanelSection title={t('Confidentialité')}>
         <p className="text-sm text-muted">
           Position, traces, parcours et réglages restent sur cet appareil, dans l'espace de votre profil : Groad n'a pas de serveur. Seuls les services autorisés
           ci-dessus reçoivent des données ; les fonds de carte viennent de leurs fournisseurs. Le suivi en direct, que vous démarrez vous-même (Outils), envoie votre position au service de suivi du site jusqu'à l'arrêt du partage.

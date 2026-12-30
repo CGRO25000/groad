@@ -44,8 +44,22 @@ export function glyphUrls(): string[] {
   );
 }
 
+// Rayons proposés pour une zone (m) autour du centre de la carte.
+export const ZONE_RADII_M = [5000, 10_000, 20_000, 30_000] as const;
+
+// Zone circulaire : au moins aussi détaillée qu'un couloir de parcours, jusqu'au zoom 14 (celui du routeur local) et au zoom 13 pour le relief.
+export function zoneRadii(radiusM: number): { vector: Record<number, number>; dem: Record<number, number> } {
+  const vector: Record<number, number> = {};
+  for (const [zoom, radius] of Object.entries(VECTOR_RADIUS)) vector[Number(zoom)] = Math.max(radius, radiusM);
+  const dem: Record<number, number> = {};
+  for (const [zoom, radius] of Object.entries(DEM_RADIUS)) if (Number(zoom) <= 13) dem[Number(zoom)] = Math.max(radius, radiusM);
+  return { vector, dem };
+}
+
+export const planZone = (center: LngLat, radiusM: number, vectorTemplate: string, withRelief: boolean): Plan => planCorridor([center], vectorTemplate, withRelief, zoneRadii(radiusM));
+
 // Liste des tuiles à télécharger pour un tracé. vectorTemplate vient du TileJSON du service (sa version courante).
-export function planCorridor(line: LngLat[], vectorTemplate: string, withRelief: boolean): Plan {
+export function planCorridor(line: LngLat[], vectorTemplate: string, withRelief: boolean, radii: { vector: Record<number, number>; dem: Record<number, number> } = { vector: VECTOR_RADIUS, dem: DEM_RADIUS }): Plan {
   const jobs: TileJob[] = [];
   let vector = 0;
   let relief = 0;
@@ -69,8 +83,8 @@ export function planCorridor(line: LngLat[], vectorTemplate: string, withRelief:
     }
   };
 
-  add(vectorTemplate, VECTOR_RADIUS, 'vector');
-  if (withRelief) add(TERRARIUM_URL, DEM_RADIUS, 'relief');
+  add(vectorTemplate, radii.vector, 'vector');
+  if (withRelief) add(TERRARIUM_URL, radii.dem, 'relief');
   if (jobs.length > MAX_TILES) tooLarge = true;
 
   const glyphs = glyphUrls();

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { legKey, pointKey } from '@/features/routing/path';
 import { profileKey } from '@/features/routing/profiles';
+import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useEditorStore } from './editorStore';
 import type { Route } from './types';
 
@@ -174,6 +175,56 @@ describe('editorStore — itinéraire automatique', () => {
 
     store().setActivity('vtt');
     expect(store().path.pending).toBe(1);
+  });
+
+  it('évite péages et autoroutes : un autre réglage recalcule, le même réutilise les tronçons', () => {
+    store().addPoint(A);
+    store().addPoint(B);
+    store().setLeg(legKey(A, B, engine()), routed);
+    expect(store().avoid).toEqual({});
+
+    store().setAvoid({ tolls: true, motorways: false });
+    expect(store().avoid).toEqual({ tolls: true });
+    expect(store().dirty).toBe(true);
+    expect(store().path.pending).toBe(1);
+
+    store().setLeg(legKey(A, B, profileKey(store().activity, store().terrain, store().difficulty, { tolls: true })), routed);
+    expect(store().path.pending).toBe(0);
+    store().setAvoid({});
+    expect(store().path.pending).toBe(0);
+  });
+
+  it('reprend le réglage d’évitement d’un parcours et de son brouillon', () => {
+    const route: Route = {
+      id: 'r2',
+      name: 'Sans autoroute',
+      activity: '4x4',
+      points: [A, B],
+      closed: false,
+      avoid: { motorways: true },
+      legs: [{ coords: [A, B], split: { road: 0, track: 10, path: 0 } }],
+      stats: { distanceM: 1, ascentM: null, descentM: null, minEleM: null, maxEleM: null, durationS: 1 },
+      profile: null,
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    store().startFrom(route);
+    expect(store().avoid).toEqual({ motorways: true });
+    expect(store().path.pending).toBe(0);
+    store().setAvoid({});
+    expect(store().path.pending).toBe(1);
+
+    store().restore({ key: 'editor', updatedAt: 1, routeId: null, createdAt: null, name: 'x', activity: 'moto', points: [A, B], closed: false, avoid: { tolls: true, motorways: false } });
+    expect(store().avoid).toEqual({ tolls: true });
+  });
+
+  it('démarre un parcours avec les réglages d’évitement par défaut', () => {
+    useSettingsStore.setState({ avoidTolls: true, avoidMotorways: false });
+    store().start();
+    expect(store().avoid).toEqual({ tolls: true });
+    useSettingsStore.setState({ avoidTolls: false, avoidMotorways: false });
+    store().start();
+    expect(store().avoid).toEqual({});
   });
 
   it('arrondit la préférence terrain par pas de 10', () => {

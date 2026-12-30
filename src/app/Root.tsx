@@ -5,6 +5,7 @@ import { activeProfile, readSessionId, type Profile } from '@/features/account/a
 import { AuthScreen } from '@/features/account/AuthScreen';
 import { SESSION_KEY } from '@/features/account/namespace';
 import { purgeDeletedProfiles } from '@/features/account/purge';
+import { useLanguage } from '@/i18n/useLanguage';
 
 // L'application (et ses stores, qui lisent l'espace du profil à leur chargement) n'est importée qu'une fois la session ouverte.
 const App = lazy(async () => {
@@ -42,6 +43,8 @@ export default function Root() {
   const [usable] = useState(storageUsable);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
+  // Changer de langue remonte l'application : tous les textes sont relus.
+  const language = useLanguage();
 
   useEffect(() => {
     if (!usable) return;
@@ -69,7 +72,7 @@ export default function Root() {
   if (!profile) return <AuthScreen onAuthenticated={setProfile} />;
   return (
     <Suspense fallback={<Splash message={`Bonjour ${profile.name}`} />}>
-      <App />
+      <App key={language} />
     </Suspense>
   );
 }

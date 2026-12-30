@@ -5,6 +5,9 @@ interface ImportMetaEnv {
   readonly VITE_FEEDBACK_URL?: string;
   // Adresse qui reçoit les suggestions par e-mail (lien « mailto: »).
   readonly VITE_FEEDBACK_EMAIL?: string;
+  // Service de suivi en direct (/api/live par défaut) et de synchronisation (/api/sync par défaut), s'ils sont hébergés ailleurs que le site.
+  readonly VITE_LIVE_API_URL?: string;
+  readonly VITE_SYNC_API_URL?: string;
 }
 
 // Version de package.json, injectée par vite.config.ts.

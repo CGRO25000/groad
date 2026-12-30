@@ -171,7 +171,7 @@ test.describe('garage : catalogue, manuel, 3D et rappels', () => {
     await expect(fiche.getByRole('button', { name: /variateur/i }).first()).toBeVisible();
   });
 
-  test('une marque sans page de manuels connue renvoie vers une recherche web ciblée', async ({ page }) => {
+  test('une marque sans page de manuels connue renvoie vers une recherche limitée à son site officiel', async ({ page }) => {
     const garage = await openGarage(page);
     await garage.getByRole('button', { name: 'Ajouter un véhicule' }).click();
     await garage.getByRole('radiogroup', { name: 'Type de véhicule' }).getByRole('radio', { name: 'Voiture' }).click();
@@ -183,7 +183,8 @@ test.describe('garage : catalogue, manuel, 3D et rappels', () => {
     await garage.getByRole('button', { name: /^Manuel et vue 3D/ }).click();
     const fiche = page.getByRole('dialog', { name: 'Suzuki Jimny' });
     const link = fiche.getByRole('link', { name: /Chercher le manuel officiel Suzuki Jimny/ });
-    await expect(link).toHaveAttribute('href', /^https:\/\/duckduckgo\.com\/\?q=Suzuki/);
+    await expect(link).toHaveAttribute('href', /^https:\/\/duckduckgo\.com\/\?q=site%3Asuzuki\.fr%20Jimny/);
     await expect(link).toHaveAttribute('target', '_blank');
+    await expect(fiche.getByText(/Recherche limitée au site officiel du constructeur \(suzuki\.fr\)/)).toBeVisible();
   });
 });

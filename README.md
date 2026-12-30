@@ -47,6 +47,8 @@ Panneau « Outils » (carte, colonne de gauche) ; « Marquer ici » est aussi su
 - **Statistiques et entretien** : kilomètres, heures et dénivelé par année et par véhicule ; rappels d'entretien (vidange, chaîne, pneus…) calculés d'après les traces enregistrées avec ce véhicule. Un rappel peut se compter en kilomètres, en heures de sortie (durée des traces) ou en mois : le premier seuil atteint le déclenche.
 - **Garage** : accès direct depuis Outils aux véhicules, au manuel d'entretien et à la vue 3D (voir « Garage » ci-dessous).
 - **Suivi en direct** : un lien que l'on envoie à un proche, qui voit votre position sur une carte, en direct, dans son navigateur (voir « Suivi en direct » ci-dessous).
+- **Sécurité** : détection de chute, minuterie de retour, contact d'urgence et demande d'aide (voir « Sécurité » ci-dessous).
+- **Cartes hors ligne** : télécharger une zone de 5 à 30 km sans parcours (voir « Cartes hors ligne par zone » ci-dessous).
 - **Aide** : guide d'utilisation (voir « Aide et suggestions » ci-dessous).
 - **Suggestions** : un formulaire pour proposer une amélioration ou signaler un problème (voir « Aide et suggestions » ci-dessous).
 
@@ -60,7 +62,7 @@ Les conversions suisses utilisent des formules approchées (environ 1 m) : à ne
 
 | Réglage | Effet |
 | --- | --- |
-| `VITE_FEEDBACK_URL` (HTTPS, ou `http://localhost` en développement) | « Envoyer » fait un `POST` JSON `{ kind, message, contact, createdAt, app }` (`app` : informations techniques ou `null`) ; toute réponse 2xx vaut réception, l'envoi en erreur peut être relancé depuis la liste. Le service n'est **pas inclus** ; il doit autoriser l'origine de l'application (CORS) et limiter le débit. |
+| `VITE_FEEDBACK_URL` (HTTPS, ou `http://localhost` en développement) | « Envoyer » fait un `POST` JSON `{ kind, message, contact, createdAt, app }` (`app` : informations techniques ou `null`) ; toute réponse 2xx vaut réception, l'envoi en erreur peut être relancé depuis la liste. Le service fourni dans `api/` (`POST /api/feedback`, voir « Service d'API ») convient ; un autre doit autoriser l'origine de l'application (CORS) et limiter le débit. |
 | `VITE_FEEDBACK_EMAIL` | « Écrire l'e-mail » ouvre la messagerie de l'utilisateur avec le message prérempli. |
 | aucun | « Enregistrer sur cet appareil » : l'utilisateur copie ou partage la suggestion. |
 
@@ -75,7 +77,7 @@ Outils › Garage (ou Réglages › Garage) : chaque véhicule a un type (4x4, m
   - *Vue 3D* : rendu de studio (reflets, ombre douce) du gabarit du véhicule (moto tout-terrain, trail ou routière, quad utilitaire ou sport, 4x4, pick-up, voiture, fourgon, VTT), à la couleur du véhicule : il tourne seul, se fait pivoter et zoomer au doigt, et une *vue technique* rend la carrosserie transparente pour montrer moteur, transmission et châssis. Choisir un organe y amène la caméra. Des repères signalent les organes à entretenir (vert : en ordre, orange : bientôt, rouge : à faire) ; un toucher ouvre la fiche de l'organe avec sa fréquence et ses instructions. La liste des organes donne le même accès sans la 3D, et remplace la vue si WebGL est absent. Le moteur 3D (Three.js) ne se charge qu'à l'ouverture de l'onglet. Les modèles sont générés par le code : proportions et emplacements approximatifs, pas des plans du constructeur.
   - *Manuel* : fiche technique, liste des entretiens et recherche tolérante dans les instructions (« vidnage », « quand changer la chaîne ? »).
   - *Rappels* : suivre un entretien du manuel ou tous d'un coup ; ils se comptent en heures et kilomètres d'après les traces enregistrées, puis se retrouvent dans « Statistiques et entretien ».
-- **Manuel officiel du constructeur** : un bouton de la fiche ouvre, dans un nouvel onglet, la page de téléchargement des manuels de la marque (KTM, Husqvarna, GasGas, Yamaha, Honda, Kawasaki, BMW, Can-Am, Polaris, CFMOTO) ; vous y choisissez votre modèle et votre année. Pour les autres marques, il ouvre une recherche web du manuel du propriétaire. Aucun PDF n'est copié dans l'application.
+- **Manuel officiel du constructeur** : un bouton de la fiche ouvre, dans un nouvel onglet, la page des manuels de la marque pour 17 constructeurs (KTM, Husqvarna, GasGas, Yamaha, Honda, Kawasaki, BMW, BMW Motorrad, Can-Am, Polaris, CFMOTO, Beta, Sherco, Rieju, Royal Enfield, Harley-Davidson, Indian) ; vous y choisissez votre modèle et votre année. Pour une centaine d'autres marques (motos, quads, 4x4, voitures, utilitaires, VTT électriques), il lance une recherche limitée au site officiel de la marque, avec le modèle et l'année ; sans site connu, c'est une recherche web du manuel du propriétaire. Seul un lien est ouvert, en vous laissant choisir : aucun manuel n'est copié ni stocké dans l'application ou sur l'appareil, et la requête (marque, modèle, année) ne part vers le moteur de recherche que lorsque vous touchez le bouton.
 - **Exemple** : « Exemple : Husqvarna FE 350 Enduro » crée la moto avec son manuel détaillé et ses rappels. Les intervalles (huile, soupapes, filtre à air, liquide de frein…) dépendent de l'année modèle (2023 et avant, 2024 et après) ; sans année, les plus prudents sont retenus. Ils viennent du carnet d'entretien Husqvarna tel que relayé par des guides ; les autres (bougie, piston, roulements…) sont marqués « indicatif ». Les autres véhicules reçoivent un manuel générique de leur gabarit, entièrement indicatif.
 
 Le manuel est un résumé simplifié : le manuel du constructeur et votre atelier font foi, en particulier pour les couples de serrage, les quantités et les organes de sécurité.
@@ -98,20 +100,47 @@ Outils › « Suivi en direct » : l'application envoie la position au service d
 - Un site web ne peut envoyer la position que **application ouverte, écran allumé** (l'écran est maintenu allumé pendant le partage). Un suivi écran verrouillé demanderait une application native.
 - Aucune donnée n'est envoyée tant que l'utilisateur n'a pas touché « Démarrer le partage en direct ».
 
-Service attendu (même site, `/api/live` ; `VITE_LIVE_API_URL` en désigne un autre qui autorise l'origine de l'application). Il n'est **pas inclus** dans ce dépôt : sans lui, le panneau répond que le suivi n'est pas disponible.
+Service attendu (même site, `/api/live` ; `VITE_LIVE_API_URL` en désigne un autre qui autorise l'origine de l'application). Il est fourni dans `api/` (voir « Service d'API ») : sans lui, le panneau répond que le suivi n'est pas disponible.
 
 | Requête | Rôle |
 | --- | --- |
-| `POST /api/live` avec `{ name, route }` | crée le partage ; répond `201 { id, key }` (`id` : 22 caractères base64url, `key` : clé d'écriture secrète) |
-| `PUT /api/live/{id}` avec `Authorization: Bearer <key>` et `{ position: { lng, lat, accuracy, speed, heading, at }, route? }` | met à jour la position (et le tracé s'il change) ; `204` ; `401`, `403` ou `404` si le partage est fini ou la clé fausse |
+| `POST /api/live` avec `{ name, route, returnBy? }` | crée le partage ; répond `201 { id, key }` (`id` : 22 caractères base64url, `key` : clé d'écriture secrète) |
+| `PUT /api/live/{id}` avec `Authorization: Bearer <key>` et `{ position: { lng, lat, accuracy, speed, heading, at }, route?, returnBy? }` | met à jour la position (et le tracé ou l'heure de retour s'ils changent ; `returnBy` : ms, `null` pour l'effacer) ; `204` ; `401`, `403` ou `404` si le partage est fini ou la clé fausse ; `429` au-delà d'une mise à jour toutes les 2 s |
 | `DELETE /api/live/{id}` avec `Authorization: Bearer <key>` | arrête et efface la position ; `204` |
-| `GET /api/live/{id}` | lecture publique : `{ name, route, position, ended, startedAt, updatedAt, now }` (`now` : heure du serveur) ; `404` si inconnu ou expiré |
+| `GET /api/live/{id}` | lecture publique : `{ name, route, position, returnBy, ended, startedAt, updatedAt, now }` (`now` : heure du serveur) ; `404` si inconnu ou expiré |
+| `GET /api/live?ids=a,b,c` | lecture de 1 à 10 partages d'un coup (sortie de groupe) : `{ now, shares: { <id>: instantané ou null } }` |
 
 Le serveur doit valider chaque champ (bornes, tailles), comparer la clé par empreinte, refuser plus d'une mise à jour toutes les 2 s par partage, effacer la position à l'arrêt et au plus tard 12 h après la dernière mise à jour, et répondre `Cache-Control: no-store`.
 
+## Sécurité
+
+Outils › « Sécurité ». Rien ne part tout seul vers les secours ni vers un proche : l'application prépare l'alerte, vous l'envoyez d'un toucher.
+
+- **Détection de chute** : tant que le GPS est actif, les capteurs de mouvement guettent un choc violent (4,5 g, ou 6,5 g en sensibilité « prudente ») alors que le véhicule roulait à plus de 9 km/h, suivi de 6 secondes d'immobilité sans reprise de la route. Un compte à rebours de 30 secondes (son et vibration) demande « Je vais bien » ; sans réponse, l'alarme sonne et l'écran propose d'appeler le 112 (et 144, Rega, SAMU), d'appeler ou d'écrire au contact d'urgence (SMS, WhatsApp, partage) avec un message contenant la position et le lien de suivi. Le suivi en direct démarre alors tout seul (réglable). Sur iOS, l'accès aux capteurs se demande au moment de l'activation.
+- **Minuterie de retour** : une heure de retour annoncée ; à son terme, même compte à rebours (2 minutes), avec « Je suis rentré » ou « Encore 30 minutes ». Quand le suivi en direct est actif, l'heure est aussi envoyée au service : la page de suivi affiche « heure dépassée de N min », même si le téléphone ne répond plus.
+- **Limites** : un site web ne tourne que si Groad reste ouvert, écran allumé, avec le GPS actif. La détection est réglée sur des chocs de véhicule (pas sur une chute à pied lent) et n'a pas été étalonnée sur des chutes réelles : seuils indicatifs, à essayer avec « Essayer l'alerte ». Ce n'est pas un appareil de secours.
+
+## Sortie de groupe
+
+Outils › Suivi en direct › « Sortie de groupe » : chacun démarre son partage, puis colle le lien de suivi des autres. Chaque membre apparaît sur la carte (repère coloré et nom), avec sa distance, l'âge de sa position, sa vitesse et un éventuel retard sur son heure de retour ; le plus éloigné est signalé. « Copier le lien du groupe » donne un lien `live.html#a,b,c` qui ouvre une page de suivi de tout le groupe, sans application. 10 membres au plus ; la lecture passe par `GET /api/live?ids=`.
+
+## Cartes hors ligne par zone
+
+Outils › « Cartes hors ligne » télécharge fond de carte et relief dans un rayon de 5, 10, 20 ou 30 km autour du centre de la carte ou de votre position, sans parcours. La zone atteint le zoom 14 (celui du routeur local) : dans la zone, « Naviguer » et les recalculs en navigation se calculent sur l'appareil, sans réseau (même algorithme approximatif que pour le recalcul). « Naviguer » se rabat aussi sur ce calcul local quand le serveur d'itinéraire ne répond pas et que les cartes sont déjà là.
+
+## Synchronisation entre appareils
+
+Réglages › « Synchronisation entre appareils ». Un code de 20 caractères tiré au hasard (près de 100 bits) reste sur l'appareil ; il donne, par PBKDF2 (600 000 itérations), un identifiant, une clé d'accès et une clé de chiffrement AES-256-GCM distincts. La sauvegarde (celle du fichier, sans les photos, 8 Mo au plus) est chiffrée sur l'appareil puis envoyée à `PUT /api/sync/{id}` ; le service ne voit que des octets illisibles et l'empreinte de la clé d'accès. « Récupérer » la déchiffre et ouvre l'écran de restauration habituel : rien n'est remplacé sans confirmation. Sans le code, la sauvegarde est perdue pour tout le monde ; elle est effacée du service après un an sans renouvellement.
+
+## Économie de batterie, langues, rapports de plantage
+
+- **Économie de batterie** (Réglages) : jamais, automatique (sous 20 % hors charge, si le navigateur donne le niveau) ou toujours. Elle retire les animations, dessine la carte en résolution standard, n'allume pas la 3D en navigation et espace par deux les envois du suivi en direct et par trois les lectures du groupe.
+- **Langues** (Réglages) : français, allemand, italien, anglais. Le texte français sert de clé (`src/i18n`, `t('…')`) : un texte sans traduction reste en français. Sont traduits la barre du bas, les boutons de la carte, Outils, les titres de Réglages et les nouvelles fonctions ci-dessus ; le reste de l'interface (aide, garage, parcours…) est encore en français. Un test vérifie que tout texte passé à `t()` a ses trois traductions.
+- **Rapports de plantage** (Réglages, seulement si `VITE_FEEDBACK_URL` est défini) : désactivés par défaut ; si l'utilisateur les accepte, une erreur qui arrête l'application envoie au service de suggestions (kind `crash`) son message, sa pile d'appels, la version et le navigateur, dont les nombres décimaux (coordonnées), adresses e-mail et identifiants de suivi sont retirés. Un rapport par 10 minutes au plus.
+
 ## Créer et modifier un parcours
 
-Panneau « Créer » : départ et arrivée par adresse (numéro de rue compris), ma position ou toucher sur la carte, étapes, boucle, véhicule, terrain et difficulté. Sur téléphone, les chiffres clés (distance, dénivelé, durée, difficulté) restent visibles en haut de la feuille même réduite, et les réglages de véhicule et de boucle se déplient d'un toucher.
+Panneau « Créer » : départ et arrivée par adresse (numéro de rue compris), ma position ou toucher sur la carte, étapes, boucle, véhicule, terrain, difficulté et, pour les véhicules à moteur, « Éviter les péages » / « Éviter les autoroutes ». Sur téléphone, les chiffres clés (distance, dénivelé, durée, difficulté) restent visibles en haut de la feuille même réduite, et les réglages de véhicule et de boucle se déplient d'un toucher.
 
 - **Adresse exacte** : la liste distingue adresses, communes et lieux. Quand la saisie ressemble à une adresse (« 12 rue du Midi Bienne ») sans résultat portant le numéro, « Chercher l'adresse exacte » (ou Entrée) interroge le service d'adresses exactes.
 - **Fautes de frappe** : si aucun nom ne correspond à la saisie (« Biene », « Besanson », « St Imier », « 2605 Sonceboz Suisse »), l'application cherche aussi le début des mots, les abréviations développées et la saisie sans numéro ni pays (trois requêtes de plus au plus, seulement dans ce cas), classe les noms par ressemblance (accents, tirets, inversions et confusions courantes comme s/c tolérés) puis par proximité de la carte, et l'indique au-dessus de la liste (« Pas de nom identique »). Les arrêts et quais d'une même gare ne font qu'une ligne, classée après la commune. Si Photon ne répond pas, il est laissé de côté 30 secondes pour ne pas attendre son délai à chaque frappe, et les villes de secours bénéficient de la même tolérance.
@@ -122,6 +151,8 @@ Panneau « Créer » : départ et arrivée par adresse (numéro de rue compris),
 ## Calcul d'itinéraire
 
 Les requêtes au serveur d'itinéraire ont un délai maximal de 20 s et sont rejouées une fois en cas de panne réseau, de dépassement de délai ou de serveur surchargé. Les itinéraires déjà calculés pendant la session sont réutilisés (annuler, rétablir, revenir à un réglage), le profil du véhicule est envoyé dès le choix du véhicule, et la navigation rapide part de la position déjà connue sans attendre un signal plus précis. Dans un voyage, les lieux de pause d'une journée se cherchent ensemble.
+
+**Éviter les péages et les autoroutes** (4x4, moto et quad) : deux options dans « Créer › Véhicule et terrain », dans « Naviguer » (« Sans péages », « Sans autoroutes »), dans l'itinéraire automatique d'un voyage et, par défaut, dans Réglages › Création de parcours. Le choix est mémorisé avec chaque parcours (et son fichier, sa sauvegarde, son partage) et repris par les recalculs en navigation. Pour BRouter, les voies `toll=yes`, `motorway`, `motorway_link` et `motorroad=yes` coûtent 30 fois plus cher ; le routeur local de secours applique le même surcoût aux voies à péage et aux autoroutes des tuiles. Éviter n'est pas interdire : si aucune autre voie n'existe, le trajet les emprunte quand même. La vignette autoroutière suisse n'est pas un péage au sens d'OpenStreetMap : seule l'option « autoroutes » l'évite. Un profil différent est envoyé au serveur par combinaison de réglages ; le vélo et la randonnée ne sont pas concernés.
 
 ## Voyages
 
@@ -179,6 +210,15 @@ Sans serveur, la signature du jeton Google n'est pas vérifiée : Google sert à
 - La page `public/phone.html` (simulateur téléphone) et `public/demo-services.js` ne sont pas inclus dans le build, sauf avec `GROAD_PHONE=1`.
 - `live.html` est la page de suivi ouverte par les personnes qui n'ont pas l'application : construite avec elle, elle n'est ni mise hors ligne ni remplacée par elle. Le suivi en direct a besoin du service décrit dans la section « Suivi en direct ».
 
+## Service d'API
+
+`api/` contient les fonctions Azure (modèle v4, Node 22) que Azure Static Web Apps héberge avec le site, sous `/api` : suivi en direct (`/api/live`), suggestions et rapports de plantage (`POST /api/feedback`, 5 par heure et par adresse, adresse hachée) et synchronisation chiffrée (`/api/sync/{id}`). La logique (`api/src/core`) est séparée d'Azure et testée avec `npm test` dans `api/` (`node:test`).
+
+- Stockage : un conteneur Azure Blob (`groad`) ; chaîne de connexion dans le réglage d'application `GROAD_STORAGE_CONNECTION`. Sans lui, les données restent en mémoire (développement seulement, tout est perdu au redémarrage). Ajoutez une règle de cycle de vie du conteneur qui supprime les blobs de plus de 2 jours dans `live/` et `rate/`, et de plus d'un an dans `sync/` : le code refuse déjà de servir un document expiré mais ne supprime pas tout.
+- Les suggestions arrivent dans `feedback/` du conteneur (lisibles avec l'Explorateur de stockage). `GROAD_RATE_SALT` sale l'empreinte des adresses ; `GROAD_ALLOWED_ORIGIN` autorise une autre origine (CORS).
+- Déploiement : `api_location: api` dans l'action Azure Static Web Apps. Non déployé ni essayé sur Azure depuis ce dépôt : seuls la logique et la compilation sont testées ici.
+- Local : `cd api && npm install && npm start` (Azure Functions Core Tools), avec `VITE_LIVE_API_URL=http://localhost:7071/api/live` et `VITE_SYNC_API_URL=http://localhost:7071/api/sync` côté application.
+
 ## Services tiers
 
 Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Réglages), sauf les fonds de carte. L'ajout du service d'adresses de secours nécessite de réautoriser la recherche d'adresse sur les profils existants :
@@ -194,6 +234,8 @@ Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Régl
 | Connexion Google (facultative) | accounts.google.com |
 | Suivi en direct (si démarré) | service de suivi du site (`/api/live`) |
 | Suggestions (si « Envoyer » est configuré) | service défini par `VITE_FEEDBACK_URL`, au toucher du bouton seulement |
+| Synchronisation (si utilisée) | service du site (`/api/sync`), sauvegarde chiffrée sur l'appareil |
+| Export vers Strava ou Garmin Connect | simples liens ouverts dans un nouvel onglet : Groad n'y envoie rien |
 
 ## Avant une diffusion large
 
@@ -201,4 +243,4 @@ Les services publics ci-dessus sont gratuits mais à usage raisonnable : pour be
 
 ## Pistes hors périmètre actuel
 
-Ces fonctions demandent un serveur (comptes réels, base partagée) : partage de parcours entre utilisateurs de l'application, notifications d'arrivée et de départ, synchronisation entre appareils, récupération de mot de passe.
+Ces fonctions demandent un serveur ou une application native : partage de parcours entre utilisateurs de l'application, notifications d'arrivée et de départ, récupération de mot de passe. Une enveloppe native (Capacitor) donnerait le GPS et le suivi écran verrouillé ; elle demande Android Studio ou Xcode et des essais sur appareil, et n'est pas faite.

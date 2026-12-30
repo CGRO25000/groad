@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AVOID_FACTOR } from '@/features/routing/avoid';
 import { buildGraph, metersPerUnit, nearestNode, nodeWays, shortestPath, toGlobal, toLngLat, wayUsage, type RawWay } from './localRouter';
 
 const [BX, BY] = toGlobal([7.1, 47.2]).map(Math.round);
@@ -8,8 +9,8 @@ const way = (pts: [number, number][], extra: Partial<RawWay> = {}): RawWay => ({
   ...extra,
 });
 const at = (x: number, y: number) => toLngLat(BX + x, BY + y);
-const route = (ways: RawWay[], activity: Parameters<typeof buildGraph>[1], from: [number, number], to: [number, number]) => {
-  const g = buildGraph(ways, activity);
+const route = (ways: RawWay[], activity: Parameters<typeof buildGraph>[1], from: [number, number], to: [number, number], avoid?: Parameters<typeof buildGraph>[2]) => {
+  const g = buildGraph(ways, activity, avoid);
   const a = nearestNode(g, at(...from), 500);
   const b = nearestNode(g, at(...to), 500);
   return a === null || b === null ? null : shortestPath(g, a, b);
@@ -75,6 +76,31 @@ describe('routeur local', () => {
     expect(wayUsage({ pts: [], cls: 'path', subclass: 'steps' }, 'vtt')).toBeNull();
     expect(wayUsage({ pts: [], cls: 'path', subclass: 'steps' }, 'rando')).not.toBeNull();
     expect(wayUsage({ pts: [], cls: 'service', surface: 'unpaved' }, '4x4')?.kind).toBe('track');
+  });
+
+  it('contourne autoroutes et péages quand on les évite, sans les interdire', () => {
+    const motorway = way([[0, 0], [1000, 0]], { cls: 'motorway' });
+    const toll = way([[0, 0], [1000, 0]], { cls: 'primary', toll: true });
+    const express = way([[0, 0], [1000, 0]], { cls: 'trunk', expressway: true });
+    const back = way([[0, 0], [500, 1500], [1000, 0]], { cls: 'tertiary' });
+    const cost = (ways: RawWay[], avoid?: Parameters<typeof buildGraph>[2]) => route(ways, '4x4', [0, 0], [1000, 0], avoid)!;
+
+    expect(cost([motorway, back]).distanceM).toBeLessThan(cost([motorway, back], { motorways: true }).distanceM);
+    expect(cost([motorway, back], { tolls: true }).distanceM).toBeLessThan(cost([motorway, back], { motorways: true }).distanceM);
+    expect(cost([toll, back]).distanceM).toBeLessThan(cost([toll, back], { tolls: true }).distanceM);
+    expect(cost([toll, back], { motorways: true }).distanceM).toBe(cost([toll, back]).distanceM);
+    expect(cost([express, back]).distanceM).toBeLessThan(cost([express, back], { motorways: true }).distanceM);
+    // Aucune autre voie : le trajet reste possible.
+    expect(route([motorway], '4x4', [0, 0], [1000, 0], { motorways: true, tolls: true })).not.toBeNull();
+    // Le vélo n'est pas concerné.
+    expect(wayUsage(toll, 'vtt', { tolls: true })?.factor).toBe(wayUsage(toll, 'vtt')?.factor);
+  });
+
+  it('majore le coût des voies évitées du facteur prévu', () => {
+    const base = wayUsage({ pts: [], cls: 'primary' }, 'moto')!.factor;
+    expect(wayUsage({ pts: [], cls: 'primary', toll: true }, 'moto', { tolls: true })!.factor).toBe(base * AVOID_FACTOR);
+    expect(wayUsage({ pts: [], cls: 'primary', toll: true }, 'moto', { motorways: true })!.factor).toBe(base);
+    expect(wayUsage({ pts: [], cls: 'motorway' }, 'moto', { motorways: true })!.factor).toBeGreaterThan(wayUsage({ pts: [], cls: 'motorway' }, 'moto')!.factor);
   });
 
   it("enchaîne des voies de part et d'autre d'une limite de tuile", () => {

@@ -7,6 +7,7 @@ import { searchInTiles, searchTilesFor } from '@/features/poi/poiTiles';
 import { chooseStepM, densify } from '@/features/routes/geometry';
 import type { Activity } from '@/features/routes/types';
 import { fetchLeg, RoutingError } from '@/features/routing/brouter';
+import { avoidKey, hasAvoid, type Avoid } from '@/features/routing/avoid';
 import { profileSpec } from '@/features/routing/profiles';
 import type { RoutedLeg } from '@/features/routing/types';
 import { interpolateAlong, type LngLat } from '@/lib/geo';
@@ -83,6 +84,7 @@ export interface AutoPlanResult {
   signature: string;
   activity: Activity;
   terrain: number;
+  avoid?: Avoid;
   waypoints: TripWaypoint[];
   joined: Joined;
   days: DayPlan[];
@@ -97,6 +99,8 @@ export interface AutoInput {
   trip: Trip;
   activity: Activity;
   terrain: number;
+  // Péages et autoroutes évités ; déjà limité aux véhicules à moteur par l'appelant.
+  avoid?: Avoid;
   vehicle: Vehicle | null;
   routerUrl: string;
 }
@@ -108,7 +112,7 @@ export interface AutoProgress {
 }
 
 // Tout ce qui, modifié, rend une proposition périmée.
-export function autoSignature(trip: Trip, activity: Activity, terrain: number, vehicleId: string | null): string {
+export function autoSignature(trip: Trip, activity: Activity, terrain: number, vehicleId: string | null, avoid?: Avoid): string {
   return JSON.stringify([
     (trip.waypoints ?? []).map((w) => [w.lngLat[0], w.lngLat[1], w.overnight === true]),
     activity,
@@ -118,6 +122,7 @@ export function autoSignature(trip: Trip, activity: Activity, terrain: number, v
     trip.startTime ?? DEFAULT_START_TIME,
     trip.startDate ?? null,
     vehicleId,
+    ...(hasAvoid(avoid) ? [avoidKey(avoid)] : []),
   ]);
 }
 
@@ -208,13 +213,13 @@ const pointName = (m: number): string => `Point de la route (km ${Math.round(m /
 
 // Itinéraire automatique : calcule le trajet entre les lieux saisis, découpe les journées, propose pauses, hébergements et heures de départ.
 export async function computeAutoPlan(input: AutoInput, signal: AbortSignal, onProgress: (progress: AutoProgress) => void): Promise<AutoPlanResult> {
-  const { trip, activity, terrain, vehicle } = input;
+  const { trip, activity, terrain, vehicle, avoid } = input;
   const waypoints = trip.waypoints ?? [];
   if (waypoints.length < 2) throw new AutoPlanError('Ajoutez au moins un départ et une arrivée.');
   const points = waypoints.map((w) => w.lngLat);
 
   // 1. Itinéraire entre chaque paire de lieux.
-  const spec = profileSpec(activity, terrain);
+  const spec = profileSpec(activity, terrain, 'medium', avoid);
   const legs: RoutedLeg[] = new Array(points.length - 1);
   let routed = 0;
   onProgress({ phase: 'routing', done: 0, total: legs.length });
@@ -341,9 +346,10 @@ export async function computeAutoPlan(input: AutoInput, signal: AbortSignal, onP
   }
 
   return {
-    signature: autoSignature(trip, activity, terrain, vehicle?.id ?? null),
+    signature: autoSignature(trip, activity, terrain, vehicle?.id ?? null, avoid),
     activity,
     terrain,
+    avoid: hasAvoid(avoid) ? avoid : undefined,
     waypoints,
     joined,
     days,

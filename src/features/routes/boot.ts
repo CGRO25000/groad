@@ -21,6 +21,7 @@ function currentDraft(): EditorDraft | null {
     closed: s.closed,
     terrain: s.terrain,
     difficulty: s.difficulty,
+    avoid: s.avoid,
     labels: s.labels,
     pendingEnd: s.pendingEnd,
     pois: s.pois,
@@ -68,6 +69,7 @@ async function run(): Promise<void> {
       state.closed === previous.closed &&
       state.terrain === previous.terrain &&
       state.difficulty === previous.difficulty &&
+      state.avoid === previous.avoid &&
       state.labels === previous.labels &&
       state.pendingEnd === previous.pendingEnd &&
       state.pois === previous.pois &&

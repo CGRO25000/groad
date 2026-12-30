@@ -118,6 +118,7 @@ describe('sauvegarde', () => {
   });
 
   it('refuse un serveur non http(s), un thème inconnu et des seuils hors choix', () => {
+    expect(sanitizeSettings({ avoidTolls: true, avoidMotorways: 'oui' })).toEqual({ avoidTolls: true });
     expect(sanitizeSettings({ routerUrl: 'javascript:alert(1)', theme: 'rose', offRouteM: 7, recordStepM: 10 })).toEqual({ recordStepM: 10 });
   });
 

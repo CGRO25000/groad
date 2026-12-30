@@ -114,6 +114,10 @@ describe('fichier Groad', () => {
     expect(shared.route.id).not.toBe('r1');
     expect(shared.route.name).toBe(route.name);
     expect(shared.route.difficulty).toBe('hard');
+    expect(shared.route.avoid).toBeUndefined();
+    const sansPeage = parseGroadFile(toGroadFile({ kind: 'route', route: { ...route, avoid: { tolls: true, motorways: false } } }), newId, 10);
+    if (sansPeage.kind !== 'route') throw new Error('route attendue');
+    expect(sansPeage.route.avoid).toEqual({ tolls: true });
     expect(shared.route.legs?.[0].surface).toEqual([
       [0, 'road'],
       [1000, 'track'],

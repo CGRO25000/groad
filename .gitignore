@@ -5,5 +5,6 @@ dev-dist
 .env
 .DS_Store
 *.tsbuildinfo
+local.settings.json
 test-results
 playwright-report

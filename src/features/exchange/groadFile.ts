@@ -6,6 +6,7 @@ import type { Track, TrackAnalysis, TrackPoint } from '@/features/recording/type
 import { normalizeActivity } from '@/features/routes/activities';
 import { computeStats } from '@/features/routes/stats';
 import type { Route, StoredLeg } from '@/features/routes/types';
+import { hasAvoid, normalizeAvoid } from '@/features/routing/avoid';
 import { routePath } from '@/features/routing/path';
 import type { RouterManeuver, SurfaceKind, SurfaceRun, SurfaceSplit } from '@/features/routing/types';
 import { SURFACE_ORDER } from '@/features/routing/surfaces';
@@ -199,6 +200,7 @@ function cleanRoute(v: unknown, newId: () => string, now: number): Route {
     closed: v.closed === true && points.length >= 3,
     terrain: isNum(v.terrain) ? Math.min(100, Math.max(0, v.terrain)) : undefined,
     difficulty: DIFFICULTIES.find((d) => d === v.difficulty),
+    avoid: hasAvoid(normalizeAvoid(v.avoid)) ? normalizeAvoid(v.avoid) : undefined,
     legs: legs(v.legs),
     events: Array.isArray(v.events) ? events(v.events) : undefined,
     rating: RATINGS.find((r) => r === v.rating),

@@ -12,6 +12,8 @@ import { useToolsMap } from '@/features/measure/useToolsMap';
 import { usePickPoint } from '@/features/coords/usePickPoint';
 import { useTripMap } from '@/features/trips/useTripMap';
 import { useGpsStore } from '@/features/gps/gpsStore';
+import { useGroupMap } from '@/features/live/group/useGroupMap';
+import { useBatterySaver } from '@/features/power/power';
 import { useFollowCamera } from '@/features/gps/useFollowCamera';
 import { useNavMap } from '@/features/navigation/useNavMap';
 import { useNavStore } from '@/features/navigation/navStore';
@@ -55,6 +57,7 @@ export default function MapScreen() {
   const flying = useFlyoverStore((s) => s.active);
   const vehicle = useGarageStore(activeVehicle);
   const setSharedMap = useMapStore((s) => s.setMap);
+  const saver = useBatterySaver();
 
   useEffect(() => {
     const container = containerRef.current;
@@ -128,6 +131,11 @@ export default function MapScreen() {
     if (map && ready) applyMapState(map, { theme, base, overlays, restrictedMode, view3d, dim });
   }, [map, ready, theme, base, overlays, restrictedMode, view3d, dim]);
 
+  // Économie de batterie : un pixel par pixel css, soit deux à quatre fois moins de pixels à dessiner.
+  useEffect(() => {
+    if (map && ready) map.setPixelRatio(saver ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  }, [map, ready, saver]);
+
   // Pendant le suivi, le contrôleur de caméra dessine le repère image par image ; pendant le survol, c'est celui du survol.
   useEffect(() => {
     if (!map || !ready || follow !== 'off' || flying) return;
@@ -148,6 +156,7 @@ export default function MapScreen() {
   useTripMap(map, ready);
   useQuickNavMap(map, ready);
   useNavMap(map, ready);
+  useGroupMap(map, ready);
 
   if (error) {
     return (
