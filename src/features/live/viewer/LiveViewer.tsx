@@ -104,7 +104,7 @@ export function Message({ title, text }: { title: string; text: string }) {
       <div className="max-w-sm space-y-3">
         <h1 className="text-xl font-semibold">{title}</h1>
         <p className="text-sm text-muted">{text}</p>
-        <a href="/" className="inline-flex min-h-11 items-center rounded-2xl bg-surface-2 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent">
+        <a href={import.meta.env.BASE_URL} className="inline-flex min-h-11 items-center rounded-2xl bg-surface-2 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent">
           Découvrir Groad
         </a>
       </div>

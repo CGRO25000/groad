@@ -23,7 +23,7 @@ function Card({ title, children }: { title: string; children?: ReactNode }) {
 const Text = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted">{children}</p>;
 
 const OpenGroad = () => (
-  <a href="/" className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-accent px-5 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+  <a href={import.meta.env.BASE_URL} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-accent px-5 font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
     Ouvrir Groad
   </a>
 );

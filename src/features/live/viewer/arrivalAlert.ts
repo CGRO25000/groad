@@ -47,7 +47,7 @@ export async function fireAlert(title: string, body: string): Promise<void> {
   navigator.vibrate?.([300, 150, 300]);
   beep();
   if (alertPermission() !== 'granted') return;
-  const options = { body, tag: 'groad-live', icon: '/pwa-192x192.png' };
+  const options = { body, tag: 'groad-live', icon: `${import.meta.env.BASE_URL}pwa-192x192.png` };
   // Chrome sur Android n'accepte les notifications que par un service worker.
   let registration: ServiceWorkerRegistration | undefined;
   try {

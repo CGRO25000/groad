@@ -10,6 +10,11 @@ import { defineConfig } from 'vitest/config';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
+// Chemin du site : « / » (domaine propre, Netlify) ou « /groad/ » (GitHub Pages), fixé par GROAD_BASE à la construction.
+const baseSegment = (process.env.GROAD_BASE ?? '').trim().replace(/^\/+|\/+$/g, '');
+const base = baseSegment ? `/${baseSegment}/` : '/';
+const atBase = (page: string) => new RegExp(`^${base.replace(/\//g, '\\/')}${page}`);
+
 // Le simulateur téléphone (public/phone.html) et ses services simulés (public/demo-services.js) restent hors de la version publiée ; GROAD_PHONE=1 les garde pour les essais.
 function withoutPhoneTestPage(): Plugin {
   let config: ResolvedConfig;
@@ -58,6 +63,7 @@ export default defineConfig(({ mode }) => {
   const googleSignIn = /\.apps\.googleusercontent\.com$/.test(loadEnv(mode, process.cwd(), 'VITE_').VITE_GOOGLE_CLIENT_ID?.trim() ?? '');
   return {
     define: { __APP_VERSION__: JSON.stringify(version) },
+    base,
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
@@ -71,13 +77,13 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         includeAssets: ['icon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
         manifest: {
-          id: '/',
+          id: base,
           name: 'Groad',
           short_name: 'Groad',
           description: 'Navigation GPS off-road, hors ligne : voiture, moto, quad, vélo, randonnée.',
           lang: 'fr',
-          start_url: '/',
-          scope: '/',
+          start_url: base,
+          scope: base,
           display: 'standalone',
           orientation: 'any',
           background_color: '#1e2126',
@@ -95,7 +101,7 @@ export default defineConfig(({ mode }) => {
           // La page de test « affichage téléphone » et la page de suivi en direct (autonome, ouverte par des personnes qui n'ont pas l'application) ne sont ni mises hors ligne ni remplacées par l'application.
           globIgnores: ['phone.html', 'demo-services.js', 'live.html', 'account.html', 'privacy.html', 'terms.html'],
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/phone\.html/, /^\/live\.html/, /^\/account\.html/, /^\/privacy\.html/, /^\/terms\.html/, /^\/api\//],
+          navigateFallbackDenylist: [atBase('phone\\.html'), atBase('live\\.html'), atBase('account\\.html'), atBase('privacy\\.html'), atBase('terms\\.html'), atBase('api\\/')],
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           // Cartes téléchargées pour l'usage hors ligne (voir public/offline-tiles-sw.js).
