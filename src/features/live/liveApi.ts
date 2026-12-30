@@ -1,5 +1,6 @@
 import { cloudConfigured } from '@/features/cloud/config';
 import { CloudError, rpc } from '@/features/cloud/rpc';
+import { isNative } from '@/lib/platform';
 import { parseCreated, parseGroup, parseSnapshot, type Created, type LivePosition, type LiveSnapshot } from './liveCore';
 import type { LngLat } from '@/lib/geo';
 
@@ -8,6 +9,8 @@ import type { LngLat } from '@/lib/geo';
 export const LIVE_API: string = ((import.meta.env.VITE_LIVE_API_URL as string | undefined)?.trim().replace(/\/+$/, '') || '/api/live') as string;
 
 const TIMEOUT_MS = 15_000;
+
+const NOT_CONFIGURED = "Le suivi en direct n'est pas disponible dans cette version : le service en ligne n'est pas configuré.";
 
 export class LiveApiError extends Error {
   constructor(
@@ -27,6 +30,8 @@ function statusError(status: number): LiveApiError {
 }
 
 async function call(path: string, init: RequestInit, key?: string, signal?: AbortSignal): Promise<Response> {
+  // L'application Android n'a pas de site : sans service en ligne configuré, /api/live n'existe pas.
+  if (isNative() && LIVE_API.startsWith('/')) throw new LiveApiError(NOT_CONFIGURED, 404);
   const headers = new Headers(init.headers);
   if (key) headers.set('Authorization', `Bearer ${key}`);
   if (init.body) headers.set('Content-Type', 'application/json');
@@ -44,8 +49,10 @@ async function call(path: string, init: RequestInit, key?: string, signal?: Abor
     clearTimeout(timer);
     signal?.removeEventListener('abort', forward);
   }
-  if (response.ok) return response;
-  throw statusError(response.status);
+  if (!response.ok) throw statusError(response.status);
+  // Un hébergeur statique répond « 200 » avec la page d'accueil quand /api/live n'existe pas.
+  if ((init.method === 'GET' || init.method === 'POST') && !/json/i.test(response.headers.get('Content-Type') ?? '')) throw new LiveApiError(NOT_CONFIGURED, 404);
+  return response;
 }
 
 // Fonction de la base en ligne : mêmes erreurs que le service HTTP, pour que le reste de l'application n'ait pas à distinguer les deux.

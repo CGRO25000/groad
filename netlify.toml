@@ -1,0 +1,8 @@
+# Netlify lit ce fichier à chaque déploiement. Valeurs publiques du service en ligne (Supabase) : elles finissent de toute façon dans le JavaScript du site.
+# Les modifier ici revient à modifier les variables d'environnement du site (utile quand l'interface de Netlify ne le permet pas).
+[build.environment]
+  VITE_SUPABASE_URL = "https://jcicqcfzayhanvqtsaqr.supabase.co"
+  VITE_SUPABASE_ANON_KEY = "sb_publishable_uxROzw_2_OIYGuDqqdAfpw_x9fgg6zz"
+  VITE_PUBLIC_URL = "https://groad-app.netlify.app"
+  # Le contrôle de secrets de Netlify ne doit pas bloquer le déploiement à cause de ces valeurs publiques.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY,VITE_PUBLIC_URL"

@@ -1,5 +1,6 @@
 import { cloudConfigured } from '@/features/cloud/config';
 import { CloudError, rpc } from '@/features/cloud/rpc';
+import { isNative } from '@/lib/platform';
 import type { Encrypted } from './syncCrypto';
 
 // Service de synchronisation : la base en ligne (Supabase) quand elle est configurée ; sinon par défaut sur le même site (/api/sync),
@@ -7,6 +8,8 @@ import type { Encrypted } from './syncCrypto';
 export const SYNC_API: string = ((import.meta.env.VITE_SYNC_API_URL as string | undefined)?.trim().replace(/\/+$/, '') || '/api/sync') as string;
 
 const TIMEOUT_MS = 120_000;
+
+const NOT_CONFIGURED = "La synchronisation n'est pas disponible dans cette version : le service en ligne n'est pas configuré.";
 
 export class SyncApiError extends Error {
   constructor(
@@ -27,6 +30,8 @@ function statusError(status: number): SyncApiError {
 }
 
 async function call(id: string, authKey: string, init: RequestInit): Promise<Response> {
+  // L'application Android n'a pas de site : sans service en ligne configuré, /api/sync n'existe pas.
+  if (isNative() && SYNC_API.startsWith('/')) throw new SyncApiError(NOT_CONFIGURED, 404);
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${authKey}`);
   if (init.body) headers.set('Content-Type', 'application/json');
@@ -40,8 +45,10 @@ async function call(id: string, authKey: string, init: RequestInit): Promise<Res
   } finally {
     clearTimeout(timer);
   }
-  if (response.ok) return response;
-  throw statusError(response.status);
+  if (!response.ok) throw statusError(response.status);
+  // Un hébergeur statique répond « 200 » avec la page d'accueil quand /api/sync n'existe pas.
+  if (init.method !== 'DELETE' && !/json/i.test(response.headers.get('Content-Type') ?? '')) throw new SyncApiError(NOT_CONFIGURED, 404);
+  return response;
 }
 
 // Fonction de la base en ligne : la clé d'accès (dérivée de la phrase secrète) est comparée par empreinte, jamais gardée.

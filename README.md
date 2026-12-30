@@ -228,7 +228,7 @@ Une base PostgreSQL gérée par [Supabase](https://supabase.com) rassemble ce qu
 1. Créer un projet sur supabase.com, dans une région européenne.
 2. Créer la base : coller `supabase/migrations/20261230090000_groad_init.sql` dans SQL Editor › Run, ou `npx supabase link --project-ref <réf>` puis `npx supabase db push`, ou Actions › « Base de données » › Run workflow (variable `SUPABASE_PROJECT_REF`, secrets `SUPABASE_ACCESS_TOKEN` et `SUPABASE_DB_PASSWORD`).
 3. Authentication › Providers › Email : pour une inscription sans courriel de confirmation, désactiver « Confirm email ». Avec la confirmation, le lien du courriel ouvre l'adresse du site (Authentication › URL Configuration), qui ne sera plus servie par Netlify une fois l'application retirée.
-4. Project Settings › API : copier « Project URL » et la clé « anon » (ou « publishable »). Netlify › Site configuration › Environment variables : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`, puis relancer un déploiement.
+4. Project Settings › API : copier « Project URL » et la clé « anon » (ou « publishable »). Netlify : soit Site configuration › Environment variables (`VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`), soit la section `[build.environment]` de `netlify.toml` à la racine du dépôt (déjà renseignée pour le projet actuel ; ces valeurs sont publiques), puis relancer un déploiement.
 
 | Table (schéma `public`) | Contenu | Écrite par |
 | --- | --- | --- |
