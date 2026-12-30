@@ -1,0 +1,26 @@
+name: Garder la base active
+
+# Le plan gratuit de Supabase met un projet en pause après une semaine sans activité : un appel tous les 3 jours l'évite.
+# L'adresse et la clé publique sont lues dans netlify.toml ; l'échec de ce travail (envoyé par courriel par GitHub) signale une base en pause ou injoignable.
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Interroger la base
+        run: |
+          url=$(sed -n 's/^ *VITE_SUPABASE_URL *= *"\(.*\)".*/\1/p' netlify.toml)
+          key=$(sed -n 's/^ *VITE_SUPABASE_ANON_KEY *= *"\(.*\)".*/\1/p' netlify.toml)
+          if [ -z "$url" ] || [ -z "$key" ]; then echo "Adresse ou clé introuvable dans netlify.toml" >&2; exit 1; fi
+          reply=$(curl -sS --max-time 30 -X POST "$url/rest/v1/rpc/live_read" -H "apikey: $key" -H 'Content-Type: application/json' -d '{"p_id":"AAAAAAAAAAAAAAAAAAAAAA"}')
+          echo "$reply"
+          echo "$reply" | grep -Eq '"error": ?"not_found"'
