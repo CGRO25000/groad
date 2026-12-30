@@ -3,7 +3,7 @@ import { Check, Copy, ExternalLink, Navigation } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { directionsUrl, osmUrl, type SharedPosition } from '@/features/share/positionLink';
 import { ageText } from '../liveCore';
-import { useMap } from './LiveViewer';
+import { cameraPadding, useMap } from './LiveViewer';
 
 const clockOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const BUTTON = 'flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
@@ -13,6 +13,7 @@ const OLD_MS = 15 * 60_000;
 // Position envoyée une seule fois par un proche : une carte avec le point, l'heure de la mesure et de quoi s'y rendre.
 export default function PositionViewer({ position }: { position: SharedPosition }) {
   const container = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
   const map = useMap(container, () => {});
   const [now, setNow] = useState(() => Date.now());
   const [copied, setCopied] = useState(false);
@@ -26,7 +27,7 @@ export default function PositionViewer({ position }: { position: SharedPosition 
   useEffect(() => {
     if (!map) return;
     (map.getSource('pos') as GeoJSONSource).setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [position.lng, position.lat] } }] });
-    map.jumpTo({ center: [position.lng, position.lat], zoom: 16 });
+    map.jumpTo({ center: [position.lng, position.lat], zoom: 16, padding: cameraPadding(card.current) });
   }, [map, position]);
 
   const copy = async () => {
@@ -42,8 +43,10 @@ export default function PositionViewer({ position }: { position: SharedPosition 
   const ageMs = position.at === null ? null : Math.max(0, now - position.at);
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-surface text-fg">
-      <div ref={container} role="application" aria-label="Carte de la position partagée" className="absolute inset-0" />
-      <section aria-label="Position partagée" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 max-h-[calc(100dvh-var(--safe-top)-1.5rem)] space-y-2 overflow-y-auto rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
+      <div className="absolute inset-0">
+        <div ref={container} role="application" aria-label="Carte de la position partagée" className="size-full" />
+      </div>
+      <section ref={card} aria-label="Position partagée" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 max-h-[calc(100dvh-var(--safe-top)-1.5rem)] space-y-2 overflow-y-auto rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
         <h1 className="text-lg leading-6 font-semibold break-words">{position.name ? `Position de ${position.name}` : 'Position partagée'}</h1>
         <p className="text-sm text-muted">
           {position.at === null || ageMs === null ? 'Heure de la mesure inconnue.' : `Relevée à ${clockOf(position.at)} (${ageText(ageMs)}).`}

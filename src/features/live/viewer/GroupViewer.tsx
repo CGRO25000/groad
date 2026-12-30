@@ -89,7 +89,9 @@ export default function GroupViewer({ ids }: { ids: string[] }) {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-surface text-fg">
-      <div ref={container} role="application" aria-label="Carte du groupe" className="absolute inset-0" />
+      <div className="absolute inset-0">
+        <div ref={container} role="application" aria-label="Carte du groupe" className="size-full" />
+      </div>
       <section aria-label="Suivi du groupe" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 max-h-[50dvh] space-y-2 overflow-y-auto rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
         <h1 className="text-lg font-semibold">Suivi du groupe</h1>
         {!state.loaded && <p role="status" className="text-sm text-muted">Chargement du suivi…</p>}

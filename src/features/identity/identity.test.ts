@@ -45,5 +45,6 @@ describe('partage de position', () => {
     expect(text).toContain('±8 m');
     expect(text.split('\n')[1]).toBe(link);
     expect(text).toContain('Coordonnées : 47.19678, 7.17973');
+    expect(text).toContain("Si le lien ne s'ouvre pas : https://maps.google.com/?q=47.19678,7.17973");
   });
 });

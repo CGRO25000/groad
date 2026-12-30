@@ -57,6 +57,8 @@ test.describe('lien de position', () => {
     await expect(page.getByRole('link', { name: 'Itinéraire' })).toHaveAttribute('href', /destination=47\.13680,7\.24760/);
     await expect(page.getByRole('link', { name: 'Ouvrir dans OpenStreetMap' })).toHaveAttribute('href', /mlat=47\.13680&mlon=7\.24760/);
     await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible();
+    // La carte remplit l'écran : sans hauteur, elle serait invisible alors que son canevas existe.
+    expect((await page.getByRole('application', { name: 'Carte de la position partagée' }).boundingBox())!.height).toBeGreaterThan(300);
     // La page n'embarque pas l'application.
     await expect(page.getByRole('button', { name: 'Mes parcours' })).toHaveCount(0);
   });
@@ -108,8 +110,9 @@ test.describe('lien de position', () => {
       const url = /(http:\/\/127\.0\.0\.1:4303\/live\.html#pos=\S+)/.exec(shared.text ?? '')?.[1];
       expect(url).toMatch(/#pos=47\.1368\d?,7\.2476\d?,\d+,\d{10}&n=Testeur$/);
       expect(shared.text).toContain('Coordonnées : 47.1368');
-      // Le lien reçu ouvre la carte, sans OpenStreetMap ni Google.
-      expect(shared.text).not.toMatch(/openstreetmap|google/i);
+      // Le lien Groad vient en premier ; seule une adresse de secours mentionne une autre carte.
+      expect(shared.text).not.toMatch(/openstreetmap/i);
+      expect(shared.text).toContain("Si le lien ne s'ouvre pas : https://maps.google.com/?q=47.1368");
       await page.goto(url!);
       await expect(page.getByRole('heading', { name: 'Position de Testeur' })).toBeVisible();
       await expect(page.getByText(/Relevée à \d{2}:\d{2}/)).toBeVisible();
@@ -136,6 +139,7 @@ test.describe('suivi du trajet sur la page de suivi', () => {
     await page.goto(url);
     const trip = page.getByRole('group', { name: 'Avancement du trajet' });
     await expect(trip).toBeVisible();
+    expect((await page.getByRole('application', { name: 'Carte de la position suivie' }).boundingBox())!.height).toBeGreaterThan(300);
     await expect(trip).toContainText('Arrivée estimée');
     await expect(trip).toContainText(/\d{2}:\d{2}/);
     await expect(trip).toContainText(/dans 1 min/);

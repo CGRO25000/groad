@@ -6,10 +6,15 @@ import { positionUrl } from './positionLink';
 
 const push = (kind: 'info' | 'success' | 'error', message: string) => useToastStore.getState().push({ kind, message });
 
-// Message avec la position actuelle : le lien ouvre une carte Groad dans le navigateur du destinataire, les coordonnées servent de secours.
+// Message avec la position actuelle : le lien ouvre une carte Groad dans le navigateur du destinataire ; les coordonnées et un lien de carte servent de secours.
 export function positionMessage(lat: number, lng: number, accuracyM: number, at: Date, link: string): string {
   const time = at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  return [`Ma position à ${time} (précision ±${Math.round(accuracyM)} m) :`, link, `Coordonnées : ${lat.toFixed(5)}, ${lng.toFixed(5)}`].join('\n');
+  return [
+    `Ma position à ${time} (précision ±${Math.round(accuracyM)} m) :`,
+    link,
+    `Coordonnées : ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+    `Si le lien ne s'ouvre pas : https://maps.google.com/?q=${lat.toFixed(5)},${lng.toFixed(5)}`,
+  ].join('\n');
 }
 
 function senderName(): string {

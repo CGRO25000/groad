@@ -73,6 +73,12 @@ export function useMap(container: React.RefObject<HTMLDivElement | null>, onUser
 
 const clockOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+// La fiche d'information cache une partie de la carte (le bas sur téléphone, le côté gauche sur grand écran) : le point suivi se centre dans ce qui reste visible.
+export function cameraPadding(card: HTMLElement | null): { top: number; right: number; bottom: number; left: number } {
+  if (!card) return { top: 0, right: 0, bottom: 0, left: 0 };
+  return window.innerWidth >= 768 ? { top: 0, right: 0, bottom: 0, left: card.offsetWidth + 32 } : { top: 0, right: 0, bottom: card.offsetHeight + 16, left: 0 };
+}
+
 // Heure de retour annoncée par la personne suivie : un retard reste visible même si son téléphone n'envoie plus rien.
 function ReturnNote({ returnBy, nowMs, ageMs }: { returnBy: number; nowMs: number; ageMs: number | null }) {
   const lateMin = Math.floor((nowMs - returnBy) / 60_000);
@@ -151,9 +157,10 @@ interface CardProps {
   finish: Finish;
   armed: boolean;
   onArm: () => void;
+  cardRef: React.RefObject<HTMLElement | null>;
 }
 
-function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter, progress, etaS, finish, armed, onArm }: CardProps) {
+function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter, progress, etaS, finish, armed, onArm, cardRef }: CardProps) {
   const p = snapshot.position;
   const stale = ageMs !== null && ageMs > STALE_MS && !snapshot.ended;
   const subtitle = snapshot.ended
@@ -166,7 +173,7 @@ function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter, progress
         ? `Position mise à jour ${ageText(ageMs)}`
         : 'En attente de la première position…';
   return (
-    <section aria-label="Suivi en direct" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 max-h-[calc(100dvh-var(--safe-top)-1.5rem)] space-y-2 overflow-y-auto rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
+    <section ref={cardRef} aria-label="Suivi en direct" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 max-h-[calc(100dvh-var(--safe-top)-1.5rem)] space-y-2 overflow-y-auto rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className={`mt-1.5 size-3 shrink-0 rounded-full ${snapshot.ended || stale || finish ? 'bg-muted' : 'animate-pulse bg-emerald-400'}`} />
         <div className="min-w-0 flex-1">
@@ -268,6 +275,7 @@ export default function LiveViewer() {
   const armedRef = useRef(false);
   const tracker = useRef(new TripTracker());
   const alerted = useRef<Finish>(null);
+  const cardRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -308,7 +316,8 @@ export default function LiveViewer() {
       framed.current = true;
       const lngs = route.map((c) => c[0]);
       const lats = route.map((c) => c[1]);
-      map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 60, duration: 0 });
+      const pad = cameraPadding(cardRef.current);
+      map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: 60 + pad.top, right: 60 + pad.right, bottom: 60 + pad.bottom, left: 60 + pad.left }, duration: 0 });
     }
   }, [map, route, position]);
 
@@ -322,10 +331,11 @@ export default function LiveViewer() {
     (map.getSource('trail') as GeoJSONSource).setData(line(trail.current));
     (map.getSource('pos') as GeoJSONSource).setData(dot(shown));
     if (shown && following) {
+      const padding = cameraPadding(cardRef.current);
       if (!framed.current || map.getZoom() < 12) {
         framed.current = true;
-        map.jumpTo({ center: [shown.lng, shown.lat], zoom: 15 });
-      } else map.easeTo({ center: [shown.lng, shown.lat], duration: 800 });
+        map.jumpTo({ center: [shown.lng, shown.lat], zoom: 15, padding });
+      } else map.easeTo({ center: [shown.lng, shown.lat], duration: 800, padding });
     }
   }, [map, position, ended, following]);
 
@@ -334,7 +344,9 @@ export default function LiveViewer() {
   const ageMs = snapshot && snapshot.updatedAt !== null ? snapshot.now - snapshot.updatedAt + (now - fetchedAt) : null;
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-surface text-fg">
-      <div ref={container} role="application" aria-label="Carte de la position suivie" className="absolute inset-0" />
+      <div className="absolute inset-0">
+        <div ref={container} role="application" aria-label="Carte de la position suivie" className="size-full" />
+      </div>
       {loaded && !snapshot ? (
         <Message
           title={problem === 'gone' ? 'Ce partage n’existe plus' : 'Service injoignable'}
@@ -353,6 +365,7 @@ export default function LiveViewer() {
           finish={finish}
           armed={armed}
           onArm={arm}
+          cardRef={cardRef}
         />
       ) : (
         <p role="status" className="fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 rounded-3xl bg-surface/95 p-4 text-sm shadow-xl ring-1 ring-line md:inset-x-auto md:left-4 md:w-96">
