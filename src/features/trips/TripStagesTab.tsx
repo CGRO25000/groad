@@ -5,6 +5,7 @@ import { RatingBadge } from '@/features/analysis/EventList';
 import { showRoute, startNewRoute } from '@/features/routes/routeActions';
 import { formatDate, formatDistance, formatDuration, formatElevation } from '@/lib/format';
 import { BREAK_ID } from './autoPlan';
+import { tripCurrency } from './money';
 import { clock, type StagePlan } from './plan';
 import { interestPois, namesOf } from './stagePois';
 import { TripAutoSection } from './TripAutoSection';
@@ -98,8 +99,8 @@ function StageDetails({ data, stage, last }: { data: TripData; stage: StagePlan;
       <div className="grid grid-cols-2 gap-3">
         <CommitField label="Téléphone" type="tel" value={stay.phone ?? ''} maxLength={40} onCommit={(v) => setStay('phone', v)} />
         <CommitField label="Référence" value={stay.ref ?? ''} maxLength={60} onCommit={(v) => setStay('ref', v)} />
-        <CommitField label={`Coût de la nuit (${trip.currency ?? 'CHF'})`} inputMode="decimal" value={info.lodgingCost ? String(info.lodgingCost) : ''} onCommit={money('lodgingCost')} />
-        <CommitField label={`Autres frais (${trip.currency ?? 'CHF'})`} inputMode="decimal" value={info.otherCost ? String(info.otherCost) : ''} onCommit={money('otherCost')} />
+        <CommitField label={`Coût de la nuit (${tripCurrency(trip)})`} inputMode="decimal" value={info.lodgingCost ? String(info.lodgingCost) : ''} onCommit={money('lodgingCost')} />
+        <CommitField label={`Autres frais (${tripCurrency(trip)})`} inputMode="decimal" value={info.otherCost ? String(info.otherCost) : ''} onCommit={money('otherCost')} />
       </div>
       <CommitField label="Notes de l’étape" multiline maxLength={LIMITS.note} value={info.note ?? ''} placeholder="Points d’attention, réservations, idées de visite…" onCommit={(v) => patch({ note: v.trim() || undefined })} />
       <div className="space-y-1.5">

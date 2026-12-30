@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { EMERGENCY_LABELS } from '@/features/country/countries';
 import de from './de';
 import en from './en';
 import { format, installDictionary, t } from './i18n';
 import it_ from './it';
 
 // Textes passés à t() par une variable : les clés sont écrites ailleurs et doivent aussi être traduites.
-const DYNAMIC = ['Urgences (Europe)', 'Ambulance (Suisse)', 'Rega, secours aérien (Suisse)', 'SAMU (France)'];
+const DYNAMIC = EMERGENCY_LABELS;
 
 const SOURCES = import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/*.test.*', '!/src/i18n/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 

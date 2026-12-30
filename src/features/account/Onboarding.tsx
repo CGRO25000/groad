@@ -2,6 +2,9 @@ import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, LocateFixed } from 'lucide-r
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Switch } from '@/components/Switch';
 import { resourceOf } from '@/features/autonomy/autonomy';
+import { countryOptions, currencyFor, emergencyNumbersFor, guessCountry } from '@/features/country/countries';
+import { BODY_LABEL, canonicalMake, suggestMakes, suggestModels, type ModelChoice } from '@/features/garage/catalog';
+import { SuggestInput } from '@/features/garage/SuggestInput';
 import { vehiclePreview } from '@/features/garage/vehicleImages';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
 import { ACTIVITY_ORDER, type Activity } from '@/features/routes/types';
@@ -12,11 +15,13 @@ import { createLock } from './password';
 import { SERVICE_HOSTS } from './services';
 import { FIELD, PRIMARY, SECONDARY, SECONDARY_AUTO } from './ui';
 
-type Step = 'identity' | 'vehicle' | 'services';
+type Step = 'identity' | 'country' | 'vehicle' | 'services';
 type GpsState = 'idle' | 'asking' | 'granted' | 'denied' | 'unavailable';
 
 // Aspect du véhicule proposé pour chaque type (même choix que le garage).
 const PREVIEW_ICON = { '4x4': 'suv', moto: 'moto', quad: 'quad', vtt: 'bike', rando: 'arrow' } as const;
+
+const COUNTRY_OPTIONS = countryOptions('fr');
 
 function parseAmount(text: string, max: number): number | undefined {
   const n = Number(text.trim().replace(',', '.'));
@@ -38,7 +43,11 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [adopt, setAdopt] = useState(legacy);
+  // Pays déduit de la langue de l'appareil (« fr-CH » donne la Suisse) : à confirmer ou corriger.
+  const [country, setCountry] = useState(() => guessCountry(navigator.language) ?? '');
   const [activity, setActivity] = useState<Activity>('4x4');
+  const [make, setMake] = useState('');
+  const [model, setModel] = useState('');
   const [vehicleName, setVehicleName] = useState('');
   const [tank, setTank] = useState('');
   const [consumption, setConsumption] = useState('');
@@ -49,11 +58,14 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   // Les données reprises ont déjà leurs réglages et leur garage : seule l'identité est demandée.
-  const steps: Step[] = adopt ? ['identity'] : ['identity', 'vehicle', 'services'];
+  const steps: Step[] = adopt ? ['identity'] : ['identity', 'country', 'vehicle', 'services'];
   const step = steps[Math.min(index, steps.length - 1)];
   const last = index >= steps.length - 1;
   const water = resourceOf(activity) === 'water';
   const allOn = Object.values(consents).every(Boolean);
+  const knownMake = canonicalMake(activity, make);
+  const makeText = cleanName(make);
+  const vehicleLabel = [knownMake ?? makeText, cleanName(model)].filter(Boolean).join(' ');
 
   useEffect(() => {
     heading.current?.focus();
@@ -85,7 +97,10 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
       const setup: ProfileSetup | undefined = adopt
         ? undefined
         : {
+            country: country || undefined,
             activity,
+            make: knownMake ?? (makeText || undefined),
+            model: cleanName(model) || undefined,
             vehicleName: cleanName(vehicleName) || undefined,
             tankL: parseAmount(tank, 2000),
             consumption: parseAmount(consumption, 100),
@@ -226,6 +241,41 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
         </div>
       )}
 
+      {step === 'country' && (
+        <div key="country" className="animate-step space-y-4">
+          <div>
+            <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">
+              D'où venez-vous ?
+            </h2>
+            <p className="mt-1 text-sm text-muted">Groad règle pour vous les numéros d'urgence, la devise des budgets de voyage et la zone affichée sur la carte au départ. Modifiable à tout moment dans les Paramètres.</p>
+          </div>
+          <div>
+            <label htmlFor="profile-country" className="mb-1 block text-sm font-medium">
+              Pays d'origine
+            </label>
+            <select id="profile-country" value={country} onChange={(e) => setCountry(e.target.value)} className={FIELD}>
+              <option value="">Autre pays ou non précisé</option>
+              {COUNTRY_OPTIONS.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="rounded-2xl bg-surface-2 p-4 ring-1 ring-line">
+            <p className="font-medium">Numéros d'urgence</p>
+            <ul aria-live="polite" className="mt-1 space-y-0.5 text-sm text-muted">
+              {emergencyNumbersFor(country || null).map((n) => (
+                <li key={n.number}>
+                  <span className="font-semibold text-fg tabular-nums">{n.number}</span> {n.label}
+                </li>
+              ))}
+            </ul>
+            {country && <p className="mt-2 text-sm text-muted">Devise des budgets de voyage : {currencyFor(country)}</p>}
+          </div>
+        </div>
+      )}
+
       {step === 'vehicle' && (
         <div key="vehicle" className="animate-step space-y-4">
           <div>
@@ -241,7 +291,12 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
                 type="button"
                 role="radio"
                 aria-checked={activity === id}
-                onClick={() => setActivity(id)}
+                onClick={() => {
+                  if (id === activity) return;
+                  setActivity(id);
+                  setMake('');
+                  setModel('');
+                }}
                 className={`flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 p-3 ring-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                   activity === id ? 'ring-accent' : 'ring-transparent hover:ring-line'
                 }`}
@@ -251,11 +306,24 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
               </button>
             ))}
           </div>
+          <SuggestInput label="Marque" value={make} onChange={setMake} onPick={(picked: string) => setMake(picked)} suggest={(query) => suggestMakes(activity, query)} textOf={(picked) => picked} />
+          <SuggestInput<ModelChoice>
+            label="Modèle"
+            value={model}
+            onChange={setModel}
+            onPick={(choice) => {
+              setMake(choice.make);
+              setModel(choice.model);
+            }}
+            suggest={(query) => suggestModels(activity, make, query)}
+            textOf={(choice) => (knownMake ? choice.model : `${choice.make} ${choice.model}`)}
+            detailOf={(choice) => BODY_LABEL[choice.kind]}
+          />
           <div>
             <label htmlFor="vehicle-name" className="mb-1 block text-sm font-medium">
               Nom du véhicule <span className="font-normal text-muted">(facultatif)</span>
             </label>
-            <input id="vehicle-name" value={vehicleName} onChange={(e) => setVehicleName(e.target.value)} maxLength={40} placeholder="Mon Jimny, ma KTM…" className={FIELD} />
+            <input id="vehicle-name" value={vehicleName} onChange={(e) => setVehicleName(e.target.value)} maxLength={40} placeholder={vehicleLabel || 'Mon Jimny, ma KTM…'} className={FIELD} />
           </div>
           <details className="rounded-2xl bg-surface-2 ring-1 ring-line">
             <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent">Autonomie (facultatif)</summary>

@@ -1,3 +1,4 @@
+import { countryOf } from '@/features/country/countries';
 import { normalizeActivity } from '@/features/routes/activities';
 import type { Activity } from '@/features/routes/types';
 import { ACCOUNTS_KEY, LEGACY_NS, NS_PATTERN, PURGE_KEY, SESSION_KEY } from './namespace';
@@ -14,7 +15,11 @@ export interface PasswordLock {
 
 // Réponses de l'assistant d'accueil, appliquées aux réglages au premier démarrage du profil.
 export interface ProfileSetup {
+  // Pays d'origine (code ISO), choisi à l'accueil.
+  country?: string;
   activity: Activity;
+  make?: string;
+  model?: string;
   vehicleName?: string;
   tankL?: number;
   consumption?: number;
@@ -83,7 +88,10 @@ function readLock(raw: unknown): PasswordLock | undefined {
 function readSetup(raw: unknown): ProfileSetup | undefined {
   if (!isObject(raw)) return undefined;
   return {
+    country: typeof raw.country === 'string' && countryOf(raw.country) ? raw.country : undefined,
     activity: normalizeActivity(raw.activity),
+    make: text(raw.make, MAX_NAME_CHARS),
+    model: text(raw.model, 60),
     vehicleName: text(raw.vehicleName, MAX_NAME_CHARS),
     tankL: num(raw.tankL, 1, 2000),
     consumption: num(raw.consumption, 0.1, 100),

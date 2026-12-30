@@ -157,6 +157,21 @@ describe('registre des profils', () => {
     expect(only.setup?.tankL).toBeUndefined();
   });
 
+  it('garde le pays, la marque et le modèle du véhicule, et écarte un pays inconnu', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      ACCOUNTS_KEY,
+      JSON.stringify([
+        { id: 'fr', ns: 'groad-fr', name: 'Fr', setup: { country: 'FR', activity: 'moto', make: 'KTM', model: '690 Enduro R' } },
+        { id: 'zz', ns: 'groad-zz', name: 'Zz', setup: { country: 'ZZ', make: 42 } },
+      ]),
+    );
+    const [fr, zz] = loadProfiles(storage);
+    expect(fr.setup).toMatchObject({ country: 'FR', activity: 'moto', make: 'KTM', model: '690 Enduro R' });
+    expect(zz.setup?.country).toBeUndefined();
+    expect(zz.setup?.make).toBeUndefined();
+  });
+
   it('conserve la version du consentement de recherche uniquement si elle est reconnue', () => {
     const storage = new MemoryStorage();
     storage.setItem(ACCOUNTS_KEY, JSON.stringify([

@@ -116,7 +116,7 @@ Le serveur doit valider chaque champ (bornes, tailles), comparer la clé par emp
 
 Outils › « Sécurité ». Rien ne part tout seul vers les secours ni vers un proche : l'application prépare l'alerte, vous l'envoyez d'un toucher.
 
-- **Détection de chute** : tant que le GPS est actif, les capteurs de mouvement guettent un choc violent (4,5 g, ou 6,5 g en sensibilité « prudente ») alors que le véhicule roulait à plus de 9 km/h, suivi de 6 secondes d'immobilité sans reprise de la route. Un compte à rebours de 30 secondes (son et vibration) demande « Je vais bien » ; sans réponse, l'alarme sonne et l'écran propose d'appeler le 112 (et 144, Rega, SAMU), d'appeler ou d'écrire au contact d'urgence (SMS, WhatsApp, partage) avec un message contenant la position et le lien de suivi. Le suivi en direct démarre alors tout seul (réglable). Sur iOS, l'accès aux capteurs se demande au moment de l'activation.
+- **Détection de chute** : tant que le GPS est actif, les capteurs de mouvement guettent un choc violent (4,5 g, ou 6,5 g en sensibilité « prudente ») alors que le véhicule roulait à plus de 9 km/h, suivi de 6 secondes d'immobilité sans reprise de la route. Un compte à rebours de 30 secondes (son et vibration) demande « Je vais bien » ; sans réponse, l'alarme sonne et l'écran propose d'appeler les numéros d'urgence du pays choisi (112 par défaut ; en Suisse aussi 144, 117, 118 et la Rega, en France le 15, 17 et 18, etc.), d'appeler ou d'écrire au contact d'urgence (SMS, WhatsApp, partage) avec un message contenant la position et le lien de suivi. Le suivi en direct démarre alors tout seul (réglable). Sur iOS, l'accès aux capteurs se demande au moment de l'activation.
 - **Minuterie de retour** : une heure de retour annoncée ; à son terme, même compte à rebours (2 minutes), avec « Je suis rentré » ou « Encore 30 minutes ». Quand le suivi en direct est actif, l'heure est aussi envoyée au service : la page de suivi affiche « heure dépassée de N min », même si le téléphone ne répond plus.
 - **Limites** : un site web ne tourne que si Groad reste ouvert, écran allumé, avec le GPS actif. La détection est réglée sur des chocs de véhicule (pas sur une chute à pied lent) et n'a pas été étalonnée sur des chutes réelles : seuils indicatifs, à essayer avec « Essayer l'alerte ». Ce n'est pas un appareil de secours.
 
@@ -188,7 +188,7 @@ Seules les tuiles de carte et de relief sont chargées, au lancement du survol ;
 
 ## Profils et connexion
 
-- Au premier lancement, l'écran de connexion propose de créer un profil (assistant en 3 étapes : nom, véhicule, services en ligne et position GPS) ou de se connecter avec Google.
+- Au premier lancement, l'écran de connexion propose de créer un profil (assistant en 4 étapes : nom ; pays d'origine, qui règle les numéros d'urgence de l'alerte, la devise des voyages et la zone affichée sur la carte au départ, modifiable dans les Paramètres ; véhicule avec type, marque et modèle, nom et autonomie ; services en ligne et position GPS) ou de se connecter avec Google.
 - Un profil est **local à l'appareil** : parcours, traces, photos, garage et réglages vivent dans un espace de stockage (localStorage + IndexedDB) propre au profil. Plusieurs profils peuvent coexister sur un même appareil.
 - Le mot de passe facultatif d'un profil (PBKDF2-SHA-256, salé) en verrouille l'ouverture ; les données ne sont pas chiffrées pour autant. Il n'existe aucun moyen de le récupérer.
 - Réglages › Compte : modifier le nom, verrouiller, changer de profil, supprimer le profil et ses données.

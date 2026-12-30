@@ -46,6 +46,8 @@ interface SettingsState {
   avoidMotorways: boolean;
   // Accord pour envoyer des statistiques d'usage anonymes (jamais de position ni de contenu) au service en ligne.
   usageStats: boolean;
+  // Pays d'origine (code ISO) : règle les numéros d'urgence, la devise des voyages et le point de départ de la carte.
+  country: string | null;
   rerouteMode: RerouteMode;
   // Atténue les routes et chemins du fond de carte pendant la navigation, pour faire ressortir le parcours.
   navDimMap: boolean;
@@ -72,6 +74,7 @@ interface SettingsState {
   setAvoidTolls: (avoidTolls: boolean) => void;
   setAvoidMotorways: (avoidMotorways: boolean) => void;
   setUsageStats: (usageStats: boolean) => void;
+  setCountry: (country: string | null) => void;
   setRerouteMode: (rerouteMode: RerouteMode) => void;
   setNavDimMap: (navDimMap: boolean) => void;
   setNavWarnings: (navWarnings: boolean) => void;
@@ -100,6 +103,7 @@ export const useSettingsStore = create<SettingsState>()(
       avoidTolls: false,
       avoidMotorways: false,
       usageStats: false,
+      country: null,
       rerouteMode: 'ask',
       navDimMap: true,
       navWarnings: true,
@@ -123,6 +127,7 @@ export const useSettingsStore = create<SettingsState>()(
       setAvoidTolls: (avoidTolls) => set({ avoidTolls }),
       setAvoidMotorways: (avoidMotorways) => set({ avoidMotorways }),
       setUsageStats: (usageStats) => set({ usageStats }),
+      setCountry: (country) => set({ country }),
       setRerouteMode: (rerouteMode) => set({ rerouteMode }),
       setNavDimMap: (navDimMap) => set({ navDimMap }),
       setNavWarnings: (navWarnings) => set({ navWarnings }),
@@ -156,6 +161,7 @@ export const useSettingsStore = create<SettingsState>()(
         avoidTolls: s.avoidTolls,
         avoidMotorways: s.avoidMotorways,
         usageStats: s.usageStats,
+        country: s.country,
         rerouteMode: s.rerouteMode,
         navDimMap: s.navDimMap,
         navWarnings: s.navWarnings,

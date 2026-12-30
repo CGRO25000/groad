@@ -1,9 +1,11 @@
 import { publicLink } from '@/features/cloud/config';
+import { mainEmergencyNumber } from '@/features/country/countries';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { startGps } from '@/features/gps/gpsService';
 import { useLiveStore } from '@/features/live/liveStore';
 import { startLive } from '@/features/live/liveController';
 import { viewerUrl } from '@/features/live/liveCore';
+import { useSettingsStore } from '@/features/settings/settingsStore';
 import { t } from '@/i18n/i18n';
 import { alertText, type AlertReason } from './alertMessage';
 import { CrashDetector } from './crash';
@@ -91,6 +93,7 @@ export function currentAlertText(reason: AlertReason): string {
     position: fix ? { lat: fix.lat, lng: fix.lng, at: fix.timestamp } : null,
     liveUrl: session ? viewerUrl(publicLink().origin, publicLink().base, session.id) : null,
     returnBy: state.returnBy,
+    emergency: mainEmergencyNumber(useSettingsStore.getState().country),
     now: Date.now(),
   });
 }

@@ -39,6 +39,11 @@ describe('alertText', () => {
   it('prend un nom par défaut', () => {
     expect(alertText({ ...base, name: ' ', reason: 'crash' })).toContain('Un utilisateur de Groad');
   });
+
+  it('cite le numéro des secours du pays, 112 par défaut', () => {
+    expect(alertText({ ...base, reason: 'manual' })).toContain('alertez les secours (112)');
+    expect(alertText({ ...base, reason: 'manual', emergency: '911' })).toContain('alertez les secours (911)');
+  });
 });
 
 describe('liens', () => {

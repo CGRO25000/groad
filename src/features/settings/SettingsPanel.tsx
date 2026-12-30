@@ -14,6 +14,7 @@ import { useOfflineModeStore } from '@/features/offline/offlineMode';
 import { BackupSection } from '@/features/backup/BackupSection';
 import { SyncSection } from '@/features/sync/SyncSection';
 import { CloudSection } from '@/features/cloud/CloudSection';
+import { CountrySection } from '@/features/country/CountrySection';
 import { BatterySection, CrashReportSection, LanguageSection } from './ExtraSections';
 import { AccountSection } from '@/features/account/AccountSection';
 import { AboutSection } from './AboutSection';
@@ -147,6 +148,7 @@ export default function SettingsPanel() {
       <AccountSection />
 
       <LanguageSection />
+<CountrySection />
 
       <PanelSection title={t('Thème')}>
         <div role="radiogroup" aria-label={t('Thème')} className="grid grid-cols-3 gap-2">

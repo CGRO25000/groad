@@ -2,6 +2,7 @@ import { Copy, RotateCcw, Trash2, Wrench } from 'lucide-react';
 import { useUiStore } from '@/app/uiStore';
 import { useToastStore } from '@/components/toastStore';
 import { deleteWithUndo } from '@/components/undoDelete';
+import { tripCurrency } from './money';
 import { validDay } from './sanitize';
 import { resetProgress } from './tripEdit';
 import { useTripRunStore } from './tripRunStore';
@@ -96,10 +97,10 @@ export function TripSettingsTab({ data, onDeleted }: { data: TripData; onDeleted
       <Block title="Carburant et budget">
         <div className="space-y-1 text-sm">
           <span className="font-medium">Devise</span>
-          <Segmented label="Devise" value={trip.currency ?? 'CHF'} options={CURRENCIES.map((c) => ({ id: c as Currency, label: c }))} onChange={(currency) => patch({ currency })} />
+          <Segmented label="Devise" value={tripCurrency(trip)} options={CURRENCIES.map((c) => ({ id: c as Currency, label: c }))} onChange={(currency) => patch({ currency })} />
         </div>
         <CommitField
-          label={`Prix du carburant (${trip.currency ?? 'CHF'} par litre)`}
+          label={`Prix du carburant (${tripCurrency(trip)} par litre)`}
           inputMode="decimal"
           value={trip.fuelPrice ? String(trip.fuelPrice) : ''}
           placeholder="1.85"

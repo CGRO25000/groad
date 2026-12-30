@@ -2,19 +2,6 @@ import { t } from '@/i18n/i18n';
 
 export type AlertReason = 'crash' | 'timer' | 'manual';
 
-export interface EmergencyNumber {
-  number: string;
-  label: string;
-}
-
-// 112 fonctionne dans toute l'Europe et, sur mobile, sur n'importe quel réseau disponible.
-export const EMERGENCY_NUMBERS: EmergencyNumber[] = [
-  { number: '112', label: 'Urgences (Europe)' },
-  { number: '144', label: 'Ambulance (Suisse)' },
-  { number: '1414', label: 'Rega, secours aérien (Suisse)' },
-  { number: '15', label: 'SAMU (France)' },
-];
-
 // Numéro de téléphone nettoyé : chiffres, un « + » initial. Vide si ce n'est pas un numéro plausible.
 export function cleanPhone(input: string): string {
   const trimmed = input.trim();
@@ -33,13 +20,15 @@ export interface AlertInput {
   liveUrl: string | null;
   // Heure de retour annoncée (ms), pour la minuterie.
   returnBy: number | null;
+  // Numéro des secours cité dans le message.
+  emergency?: string;
   now: number;
 }
 
 const clock = (ms: number): string => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 // Message envoyé au contact d'urgence : qui, pourquoi, où, et le lien pour voir la position en direct.
-export function alertText({ reason, name, position, liveUrl, returnBy, now }: AlertInput): string {
+export function alertText({ reason, name, position, liveUrl, returnBy, emergency = '112', now }: AlertInput): string {
   const who = name.trim() || t('Un utilisateur de Groad');
   const lines: string[] = [];
   if (reason === 'crash') lines.push(t('ALERTE : {who} a peut-être fait une chute et ne répond pas.', { who }));
@@ -53,7 +42,7 @@ export function alertText({ reason, name, position, liveUrl, returnBy, now }: Al
     lines.push(t('Position GPS inconnue.'));
   }
   if (liveUrl) lines.push(t('Suivi en direct : {link}', { link: liveUrl }));
-  lines.push(t("Envoyé par Groad. Appelez-moi, et si je ne réponds pas, alertez les secours (112)."));
+  lines.push(t("Envoyé par Groad. Appelez-moi, et si je ne réponds pas, alertez les secours ({number}).", { number: emergency }));
   return lines.join('\n');
 }
 

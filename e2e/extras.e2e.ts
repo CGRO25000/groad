@@ -71,6 +71,29 @@ test.describe('sécurité', () => {
     await expect(alert).toBeHidden();
   });
 
+  test('l\'alerte propose les numéros d\'urgence du pays choisi dans les paramètres', async ({ page }) => {
+    await mockGps(page);
+    await mockLiveApi(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Paramètres' }).click();
+    const settings = page.getByRole('dialog', { name: 'Paramètres' });
+    await settings.getByLabel("Pays d'origine").selectOption('GB');
+    await expect(settings.getByText(/Numéros d'urgence : 999, 112\./)).toBeVisible();
+    // Le réglage est conservé : le panneau de sécurité se rouvre avec le pays choisi.
+    await page.reload();
+    const panel = await openToolsTile(page, /^Sécurité/, 'Sécurité');
+    await panel.getByLabel('Votre nom (dans le message)').fill('Marie');
+    await panel.getByRole('button', { name: 'Demander de l’aide' }).click();
+    const alert = page.getByRole('alertdialog');
+    await expect(alert.getByRole('link', { name: /999/ })).toHaveAttribute('href', 'tel:999');
+    await expect(alert.getByRole('link', { name: /112/ })).toHaveAttribute('href', 'tel:112');
+    await expect(alert.getByText(/Numéros pour : Royaume-Uni/)).toBeVisible();
+    await expect(alert.getByRole('region', { name: "Message d'alerte" })).toContainText('alertez les secours (999)');
+    expect(await violations(page)).toEqual([]);
+    await alert.getByRole('button', { name: /Arrêter l’alarme/ }).click();
+    await expect(alert).toBeHidden();
+  });
+
   test('l\'heure de retour est transmise au suivi en direct', async ({ page }) => {
     await mockGps(page);
     const api = await mockLiveApi(page);

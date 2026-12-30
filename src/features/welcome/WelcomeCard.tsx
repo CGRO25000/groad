@@ -4,7 +4,7 @@ import { startGps } from '@/features/gps/gpsService';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { useWelcomeStore } from './welcomeStore';
 
-// Premier lancement : la carte s'ouvre sur la Suisse. Propose de la centrer sur la position, sans rien demander avant le toucher.
+// Premier lancement : la carte s'ouvre sur le pays choisi à l'accueil (la Suisse par défaut). Propose de la centrer sur la position, sans rien demander avant le toucher.
 export function WelcomeCard() {
   const done = useWelcomeStore((s) => s.done);
   const gps = useGpsStore((s) => s.status);

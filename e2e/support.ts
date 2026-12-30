@@ -57,13 +57,16 @@ export function sharePayload(name: string, coords: [number, number][]): string {
 export const SHARED_COORDS: [number, number][] = Array.from({ length: 12 }, (_, i) => [7.1 + i * 0.002, 47.2 + i * 0.0015 + Math.sin(i) * 0.0004]);
 
 // Crée un profil par l'assistant d'accueil (écran de connexion affiché) et attend la carte.
-export async function createProfileViaUi(page: Page, name: string, options: { password?: string; activity?: string; vehicleName?: string } = {}): Promise<void> {
+export async function createProfileViaUi(page: Page, name: string, options: { password?: string; country?: string; activity?: string; vehicleName?: string } = {}): Promise<void> {
   await page.getByRole('button', { name: /Créer mon profil|Ajouter un profil/ }).click();
   await page.getByLabel('Votre nom').fill(name);
   if (options.password) {
     await page.getByRole('switch', { name: /Verrouiller avec un mot de passe/ }).click();
     await page.getByLabel(/^Mot de passe/).fill(options.password);
   }
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('heading', { name: "D'où venez-vous ?" })).toBeVisible();
+  if (options.country) await page.getByLabel("Pays d'origine").selectOption(options.country);
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByRole('heading', { name: 'Comment roulez-vous ?' })).toBeVisible();
   if (options.activity) await page.getByRole('radio', { name: options.activity }).click();

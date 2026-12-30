@@ -5,6 +5,7 @@ import type { Activity } from '@/features/routes/types';
 import { routeSplit } from '@/features/routing/path';
 import { emptySplit, sumSplits, splitTotalM, terrainM } from '@/features/routing/surfaces';
 import type { SurfaceSplit } from '@/features/routing/types';
+import { tripCurrency } from './money';
 import type { StagePlan, TripPlan } from './plan';
 import type { Currency, Trip } from './types';
 
@@ -135,7 +136,7 @@ export function summarizeTrip(trip: Trip, plan: TripPlan): TripSummary {
     alerts: known.reduce((sum, s) => sum + s.alerts, 0),
     fuelStops: known.reduce((sum, s) => sum + s.fuelStops, 0),
     budget: {
-      currency: trip.currency ?? 'CHF',
+      currency: tripCurrency(trip),
       fuelL,
       fuel,
       lodging,

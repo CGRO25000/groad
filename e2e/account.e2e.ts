@@ -34,8 +34,18 @@ test.describe('connexion et profils', () => {
 
     await page.getByLabel('Votre nom').fill('Camille');
     await page.getByRole('button', { name: 'Continuer' }).click();
+    await expect(page.getByRole('heading', { name: "D'où venez-vous ?" })).toBeVisible();
+    // Le pays est proposé d'après la langue du navigateur (anglais américain dans ces tests) : on le corrige.
+    await expect(page.getByLabel("Pays d'origine")).toHaveValue('US');
+    await expect(page.getByText('911', { exact: true })).toBeVisible();
+    await page.getByLabel("Pays d'origine").selectOption('CH');
+    await expect(page.getByText('Rega, secours aérien (Suisse)')).toBeVisible();
+    await expect(page.getByText('Devise des budgets de voyage : CHF')).toBeVisible();
+    await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page.getByRole('heading', { name: 'Comment roulez-vous ?' })).toBeVisible();
     await page.getByRole('radio', { name: 'Moto' }).click();
+    await page.getByRole('combobox', { name: 'Marque' }).fill('KTM');
+    await page.getByRole('combobox', { name: 'Modèle' }).fill('790 Adventure');
     await page.getByLabel(/^Nom du véhicule/).fill('Ma KTM');
     await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page.getByRole('heading', { name: 'Vos données, vos choix' })).toBeVisible();
@@ -50,6 +60,7 @@ test.describe('connexion et profils', () => {
     await expect(settings(page).getByRole('switch', { name: /Recherche d'adresse/ })).not.toBeChecked();
     await expect(settings(page).getByRole('radio', { name: 'Moto' })).toBeChecked();
     await expect(settings(page).getByRole('button', { name: 'Actif : Ma KTM' })).toBeVisible();
+    await expect(settings(page).getByLabel("Pays d'origine")).toHaveValue('CH');
     await expect(settings(page).getByRole('button', { name: 'Partager Groad' })).toBeVisible();
     await expect(settings(page).getByText(/^Groad \d+\.\d+\.\d+ ·/)).toBeVisible();
 
@@ -163,7 +174,7 @@ test.describe('accessibilité de la connexion', () => {
     return result.violations.map((v) => `${v.id} (${v.impact}) : ${v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join(' | ')}`);
   }
 
-  test('accueil et assistant (3 étapes)', async ({ page }) => {
+  test('accueil et assistant (4 étapes)', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
     expect(await violations(page)).toEqual([]);
@@ -173,6 +184,9 @@ test.describe('accessibilité de la connexion', () => {
     expect(await violations(page)).toEqual([]);
     await page.getByLabel('Votre nom').fill('Hugo');
     await page.getByLabel(/^Mot de passe/).fill('un-bon-mot-de-passe');
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await expect(page.getByRole('heading', { name: "D'où venez-vous ?" })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page.getByRole('heading', { name: 'Comment roulez-vous ?' })).toBeVisible();
     expect(await violations(page)).toEqual([]);

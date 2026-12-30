@@ -1,3 +1,4 @@
+import { countryOf } from '@/features/country/countries';
 import {
   clipText,
   isNum,
@@ -53,6 +54,7 @@ export type SettingsSnapshot = Partial<
     | 'defaultActivity'
     | 'avoidTolls'
     | 'avoidMotorways'
+    | 'country'
     | 'rerouteMode'
     | 'navDimMap'
     | 'navWarnings'
@@ -224,6 +226,7 @@ export function sanitizeSettings(v: unknown): SettingsSnapshot | null {
   const step = pick(v.recordStepM, RECORD_STEP_CHOICES);
   if (step !== undefined) out.recordStepM = step;
   if (v.defaultActivity !== undefined) out.defaultActivity = normalizeActivity(v.defaultActivity);
+  if (typeof v.country === 'string' && countryOf(v.country)) out.country = v.country;
   const reroute = REROUTE_MODES.find((m) => m === v.rerouteMode);
   if (reroute) out.rerouteMode = reroute;
   return out;
@@ -384,6 +387,7 @@ export function snapshotSettings(): SettingsSnapshot {
     defaultActivity: s.defaultActivity,
     avoidTolls: s.avoidTolls,
     avoidMotorways: s.avoidMotorways,
+    country: s.country,
     rerouteMode: s.rerouteMode,
     navDimMap: s.navDimMap,
     navWarnings: s.navWarnings,

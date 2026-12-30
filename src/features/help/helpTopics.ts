@@ -183,7 +183,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: "Prévenir un proche si vous ne rentrez pas ou après une chute, sans jamais d'envoi automatique à votre place.",
     steps: [
       "Outils › Sécurité › « Détection de chute » : un choc violent à vitesse de route suivi d'une immobilité lance un compte à rebours de 30 secondes. Sans réponse, l'alarme sonne et le message d'alerte est préparé avec votre position.",
-      "Renseignez un contact d'urgence : l'alerte propose de l'appeler, de lui écrire (SMS, WhatsApp) ou de partager le message. Le 112 est toujours proposé.",
+      "Renseignez un contact d'urgence : l'alerte propose de l'appeler, de lui écrire (SMS, WhatsApp) ou de partager le message. Les numéros d'urgence de votre pays (Paramètres › Pays) sont proposés, le 112 par défaut.",
       "Minuterie de retour : annoncez l'heure à laquelle vous comptez être rentré. Sans réponse à cette heure, l'alerte se prépare ; si le suivi en direct est actif, votre contact voit aussi l'heure dépassée, même si votre téléphone ne répond plus.",
       "« Essayer l'alerte » montre le déroulement sans rien envoyer ; « Demander de l'aide » ouvre aussitôt l'alerte.",
     ],

@@ -2,9 +2,11 @@ import { BellRing, Copy, MessageCircle, MessageSquareText, Phone, Share2, Shield
 import { useEffect, useRef } from 'react';
 import { useNow } from '@/app/useNow';
 import { useToastStore } from '@/components/toastStore';
-import { t } from '@/i18n/i18n';
+import { getLanguage, t } from '@/i18n/i18n';
 import { useLanguage } from '@/i18n/useLanguage';
-import { EMERGENCY_NUMBERS, smsUrl, whatsappUrl } from './alertMessage';
+import { countryName, countryOf, emergencyNumbersFor } from '@/features/country/countries';
+import { useSettingsStore } from '@/features/settings/settingsStore';
+import { smsUrl, whatsappUrl } from './alertMessage';
 import { alertTitle, currentAlertText, dismissAlert, snoozeTimer } from './safetyController';
 import { useSafetyStore } from './safetyStore';
 
@@ -16,6 +18,7 @@ export default function SafetyAlert() {
   const alert = useSafetyStore((s) => s.alert)!;
   const contactName = useSafetyStore((s) => s.contactName);
   const contactPhone = useSafetyStore((s) => s.contactPhone);
+  const country = useSettingsStore((s) => s.country);
   const now = useNow(250);
   const okRef = useRef<HTMLButtonElement>(null);
 
@@ -73,7 +76,7 @@ export default function SafetyAlert() {
               {t("Alerte prête. Appelez les secours si besoin, et prévenez votre contact : le message contient votre position.")}
             </p>
             <div className="grid grid-cols-2 gap-2">
-              {EMERGENCY_NUMBERS.map((n) => (
+              {emergencyNumbersFor(country).map((n) => (
                 <a key={n.number} href={`tel:${n.number}`} className={`${BUTTON} flex-col gap-0 text-danger ring-2 ring-danger`}>
                   <span className="flex items-center gap-2 text-lg">
                     <Phone className="size-5" aria-hidden="true" />
@@ -83,6 +86,11 @@ export default function SafetyAlert() {
                 </a>
               ))}
             </div>
+            {countryOf(country) && (
+              <p className="text-center text-xs text-muted">
+                {t('Numéros pour : {country}. Modifiable dans Paramètres › Pays.', { country: countryName(country!, getLanguage()) })}
+              </p>
+            )}
             {contactPhone && (
               <div className="grid grid-cols-2 gap-2">
                 <a href={`tel:${contactPhone}`} className={`${BUTTON} col-span-2`}>

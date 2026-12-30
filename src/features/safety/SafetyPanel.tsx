@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { useNow } from '@/app/useNow';
 import { Panel } from '@/components/Panel';
 import { Switch } from '@/components/Switch';
+import { phonePlaceholder } from '@/features/country/countries';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { startGps } from '@/features/gps/gpsService';
+import { useSettingsStore } from '@/features/settings/settingsStore';
 import { t } from '@/i18n/i18n';
 import { useLanguage } from '@/i18n/useLanguage';
 import { cleanPhone, nextTimeOfDay } from './alertMessage';
@@ -82,6 +84,7 @@ function ContactSection() {
   const autoLive = useSafetyStore((s) => s.autoLive);
   const set = useSafetyStore.getState().set;
   const [phone, setPhone] = useState(contactPhone);
+  const country = useSettingsStore((s) => s.country);
   const invalid = phone.trim() !== '' && cleanPhone(phone) === '';
 
   return (
@@ -101,7 +104,7 @@ function ContactSection() {
           type="tel"
           inputMode="tel"
           value={phone}
-          placeholder="+41 79 123 45 67"
+          placeholder={phonePlaceholder(country)}
           aria-invalid={invalid}
           onChange={(e) => {
             setPhone(e.target.value);
