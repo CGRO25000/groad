@@ -10,6 +10,13 @@ export function platformOf(userAgent: string, maxTouchPoints = 0): Platform {
   return 'desktop';
 }
 
+// Application Android installée : réglages du téléphone, pas ceux d'un navigateur.
+export const NATIVE_LOCATION_STEPS = [
+  'Activez la localisation du téléphone (volet de réglages rapides, icône « Localisation »).',
+  'Ouvrez les réglages de l’application ci-dessous > Autorisations > Position : « Autoriser pendant l’utilisation de l’appli », avec « Utiliser la position exacte ».',
+  'À l’intérieur, le GPS met longtemps à accrocher : sortez ou approchez-vous d’une fenêtre.',
+];
+
 // Étapes pour rendre la position accessible à l'application, selon l'appareil.
 export function locationSteps(platform: Platform): string[] {
   switch (platform) {

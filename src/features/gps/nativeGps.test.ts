@@ -88,8 +88,17 @@ describe('observateur de position natif', () => {
     expect(h.onFix).toHaveBeenCalledTimes(1);
     callback(undefined, { code: 'OTHER' });
     expect(h.onDenied).not.toHaveBeenCalled();
-    callback(undefined, { code: 'NOT_AUTHORIZED' });
+    callback(undefined, { code: 'NOT_AUTHORIZED', message: 'User denied location permission' });
     expect(h.onDenied).toHaveBeenCalledTimes(1);
+    expect(h.onDenied).toHaveBeenLastCalledWith('permission');
+  });
+
+  it('distingue la localisation de l\'appareil éteinte d\'une autorisation refusée', async () => {
+    const h = handlers();
+    await createNativeWatch(h).setBackground(false);
+    const callback = plugin.addWatcher.mock.calls[0][1] as (location?: unknown, error?: unknown) => void;
+    callback(undefined, { code: 'NOT_AUTHORIZED', message: 'Location services disabled.' });
+    expect(h.onDenied).toHaveBeenCalledWith('services');
   });
 
   it('s\'arrête en retirant l\'observateur, et ignore les demandes suivantes', async () => {

@@ -1,4 +1,4 @@
-import type { Fix } from './gpsStore';
+import type { Fix, GpsIssue } from './gpsStore';
 
 // Position et suivi en arrière-plan sous Android/iOS (application Capacitor) : le navigateur coupe la position dès que l'écran se verrouille,
 // le plugin la garde grâce à un service au premier plan (notification permanente) pendant un enregistrement, une navigation ou un partage.
@@ -55,7 +55,7 @@ export interface NativeWatch {
 
 export interface NativeHandlers {
   onFix: (fix: Fix) => void;
-  onDenied: () => void;
+  onDenied: (reason: GpsIssue) => void;
   // Le plugin est absent ou refuse de démarrer.
   onFailure: () => void;
 }
@@ -90,7 +90,8 @@ export function createNativeWatch(handlers: NativeHandlers): NativeWatch {
       { requestPermissions: true, stale: false, distanceFilter: 0, ...(wanted ? { backgroundTitle: BACKGROUND_TITLE, backgroundMessage: BACKGROUND_MESSAGE } : {}) },
       (location, error) => {
         if (error) {
-          if (error.code === 'NOT_AUTHORIZED') handlers.onDenied();
+          // Le plugin répond « Location services disabled. » quand la localisation de l'appareil est éteinte.
+          if (error.code === 'NOT_AUTHORIZED') handlers.onDenied(/disabled/i.test(error.message ?? '') ? 'services' : 'permission');
           return;
         }
         const fix = location ? fixFromNative(location) : null;
