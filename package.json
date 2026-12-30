@@ -14,6 +14,7 @@
     "phone:touch": "node scripts/phone-touch.mjs",
     "icons": "pwa-assets-generator",
     "android": "npm run build && cap sync android",
+    "android:site": "npm run build && cap sync android && node scripts/android-server-url.mjs",
     "android:open": "cap open android",
     "e2e:cloud": "node scripts/e2e-cloud.mjs"
   },

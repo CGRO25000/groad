@@ -32,6 +32,11 @@ jobs:
           VITE_PUBLIC_URL: ${{ vars.VITE_PUBLIC_URL }}
       - name: Projet Android
         run: npx cap sync android
+      # Variable CAPACITOR_SERVER_URL (ex. https://groad-app.netlify.app) : l'application charge ce site au lieu de sa copie embarquée.
+      - name: Site distant
+        run: node scripts/android-server-url.mjs
+        env:
+          CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
       - name: APK de test
         working-directory: android
         run: |
