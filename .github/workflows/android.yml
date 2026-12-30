@@ -1,0 +1,44 @@
+name: Android
+
+# APK installable directement sur un téléphone Android (« sources inconnues »), sans Android Studio : à lancer à la main
+# (Actions > Android > Run workflow) ou en poussant une étiquette « android-… ». Le fichier se télécharge dans les artefacts du lancement.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['android-*']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      # Adresse et clé publique du service en ligne, adresse publique de la page de suivi : Settings > Secrets and variables > Actions > Variables.
+      - name: Build web
+        run: npx vite build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_PUBLIC_URL: ${{ vars.VITE_PUBLIC_URL }}
+      - name: Projet Android
+        run: npx cap sync android
+      - name: APK de test
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: groad-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

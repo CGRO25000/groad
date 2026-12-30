@@ -1,4 +1,5 @@
 import { useToastStore } from '@/components/toastStore';
+import { useLiveStore } from '@/features/live/liveStore';
 import { useNavStore } from '@/features/navigation/navStore';
 import { useRecorderStore } from '@/features/recording/recorderStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -6,6 +7,8 @@ import { evaluateFix, isBetterStart, nextHeading } from './filter';
 import { checkGeolocationSupport, failureFromError, GPS_MESSAGES, toFix, type GpsFailure } from './geolocation';
 import { useGpsHelpStore } from './gpsHelpStore';
 import { INITIAL_GPS, useGpsStore, type Fix } from './gpsStore';
+import { isNative } from '@/lib/platform';
+import type { NativeWatch } from './nativeGps';
 import { acquireWakeLock, releaseWakeLock } from './wakeLock';
 
 const LOST_AFTER_MS = 15_000;
@@ -17,6 +20,10 @@ let watchId: number | null = null;
 let lostTimer: ReturnType<typeof setInterval> | null = null;
 let lastAccepted: Fix | null = null;
 let lastReceivedAt = 0;
+let started = false;
+// Application Android/iOS : la position vient du plugin de géolocalisation, qui continue écran verrouillé (voir nativeGps).
+let nativeWatch: NativeWatch | null = null;
+let stopBackgroundWatch: (() => void) | null = null;
 
 const set = useGpsStore.setState;
 const get = useGpsStore.getState;
@@ -33,7 +40,10 @@ function reportFailure(failure: GpsFailure) {
 }
 
 function onPosition(position: GeolocationPosition) {
-  const fix = toFix(position);
+  onFix(toFix(position));
+}
+
+function onFix(fix: Fix) {
   lastReceivedAt = Date.now();
 
   const decision = evaluateFix(lastAccepted, fix);
@@ -64,7 +74,48 @@ function onError(error: GeolocationPositionError) {
   if (get().status === 'active') set({ status: 'lost' });
 }
 
+function onDenied() {
+  stopGps();
+  set({ status: 'denied' });
+  reportFailure('denied');
+}
+
+// Le suivi en arrière-plan n'est demandé que pendant un enregistrement, une navigation ou un partage : sinon le GPS et sa notification n'ont pas à rester.
+const needsBackground = (): boolean =>
+  useRecorderStore.getState().status === 'recording' || useNavStore.getState().status === 'running' || ['starting', 'live'].includes(useLiveStore.getState().status);
+
+function beginNativeWatch() {
+  void import('./nativeGps').then(({ createNativeWatch }) => {
+    if (!started || nativeWatch) return;
+    const watch = createNativeWatch({
+      onFix,
+      onDenied,
+      onFailure: () => {
+        if (get().status !== 'searching') return;
+        stopGps();
+        set({ status: 'unavailable' });
+        reportFailure('unavailable');
+      },
+    });
+    nativeWatch = watch;
+    let wanted: boolean | null = null;
+    const refresh = () => {
+      const next = needsBackground();
+      if (next === wanted) return;
+      wanted = next;
+      void watch.setBackground(next);
+    };
+    const stops = [useRecorderStore.subscribe(refresh), useNavStore.subscribe(refresh), useLiveStore.subscribe(refresh)];
+    stopBackgroundWatch = () => stops.forEach((stop) => stop());
+    refresh();
+  });
+}
+
 function beginWatch() {
+  if (isNative()) {
+    beginNativeWatch();
+    return;
+  }
   watchId = navigator.geolocation.watchPosition(onPosition, onError, {
     enableHighAccuracy: true,
     maximumAge: 1000,
@@ -83,6 +134,10 @@ function beginWatch() {
 function endWatch() {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
+  stopBackgroundWatch?.();
+  stopBackgroundWatch = null;
+  void nativeWatch?.stop();
+  nativeWatch = null;
 }
 
 function checkLost() {
@@ -98,8 +153,8 @@ function onVisibilityChange() {
 }
 
 export function startGps(): void {
-  if (watchId !== null) return;
-  const unsupported = checkGeolocationSupport();
+  if (started) return;
+  const unsupported = isNative() ? null : checkGeolocationSupport();
   if (unsupported) {
     set({ status: 'unavailable' });
     reportFailure(unsupported);
@@ -108,6 +163,7 @@ export function startGps(): void {
   lastAccepted = null;
   lastReceivedAt = Date.now();
   set({ ...INITIAL_GPS, status: 'searching', follow: get().follow });
+  started = true;
   beginWatch();
   lostTimer = setInterval(checkLost, LOST_CHECK_MS);
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -115,6 +171,7 @@ export function startGps(): void {
 }
 
 export function stopGps(): void {
+  started = false;
   endWatch();
   if (lostTimer) clearInterval(lostTimer);
   lostTimer = null;

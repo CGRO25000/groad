@@ -1,0 +1,6 @@
+# Projet Supabase de Groad (CLI : https://supabase.com/docs/guides/cli). Les migrations de supabase/migrations décrivent toute la base ;
+# « supabase link --project-ref <réf> » puis « supabase db push » les appliquent au projet en ligne.
+project_id = "groad"
+
+[db]
+major_version = 17

@@ -13,6 +13,7 @@ import { ACTIVITY_ORDER } from '@/features/routes/types';
 import { useOfflineModeStore } from '@/features/offline/offlineMode';
 import { BackupSection } from '@/features/backup/BackupSection';
 import { SyncSection } from '@/features/sync/SyncSection';
+import { CloudSection } from '@/features/cloud/CloudSection';
 import { BatterySection, CrashReportSection, LanguageSection } from './ExtraSections';
 import { AccountSection } from '@/features/account/AccountSection';
 import { AboutSection } from './AboutSection';
@@ -315,11 +316,13 @@ export default function SettingsPanel() {
 
       <SyncSection />
 
+      <CloudSection />
+
       <CrashReportSection />
 
       <PanelSection title={t('Confidentialité')}>
         <p className="text-sm text-muted">
-          Position, traces, parcours et réglages restent sur cet appareil, dans l'espace de votre profil : Groad n'a pas de serveur. Seuls les services autorisés
+          Position, traces, parcours et réglages restent sur cet appareil, dans l'espace de votre profil : rien n'est envoyé à un serveur sans votre accord. Seuls les services autorisés
           ci-dessus reçoivent des données ; les fonds de carte viennent de leurs fournisseurs. Le suivi en direct, que vous démarrez vous-même (Outils), envoie votre position au service de suivi du site jusqu'à l'arrêt du partage.
         </p>
       </PanelSection>

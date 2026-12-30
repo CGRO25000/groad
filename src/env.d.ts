@@ -8,6 +8,11 @@ interface ImportMetaEnv {
   // Service de suivi en direct (/api/live par défaut) et de synchronisation (/api/sync par défaut), s'ils sont hébergés ailleurs que le site.
   readonly VITE_LIVE_API_URL?: string;
   readonly VITE_SYNC_API_URL?: string;
+  // Service en ligne Supabase : adresse du projet et clé publique (« anon » ou « publishable »). Sans eux, ni compte, ni statistiques, et les services /api du site restent utilisés.
+  readonly VITE_SUPABASE_URL?: string;
+  readonly VITE_SUPABASE_ANON_KEY?: string;
+  // Adresse publique du site qui sert la page de suivi (live.html), pour les liens partagés depuis l'application Android.
+  readonly VITE_PUBLIC_URL?: string;
 }
 
 // Version de package.json, injectée par vite.config.ts.

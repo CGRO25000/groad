@@ -4,6 +4,7 @@ import { useNow } from '@/app/useNow';
 import { Panel } from '@/components/Panel';
 import { Switch } from '@/components/Switch';
 import { useToastStore } from '@/components/toastStore';
+import { publicHost, publicLink } from '@/features/cloud/config';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { useNavStore } from '@/features/navigation/navStore';
 import { isLocalHost, QrCodeImage } from '@/features/share/ShareLinkSection';
@@ -17,7 +18,8 @@ const FIELD = 'min-h-11 w-full rounded-2xl bg-surface-2 px-4 text-base outline-n
 
 function LinkBlock({ id, name }: { id: string; name: string }) {
   const [showQr, setShowQr] = useState(false);
-  const url = viewerUrl(location.origin, import.meta.env.BASE_URL, id);
+  const link = publicLink();
+  const url = viewerUrl(link.origin, link.base, id);
   const text = `${name ? `${name} : ` : ''}suivez ma position en direct`;
   const toast = useToastStore.getState().push;
 
@@ -37,9 +39,9 @@ function LinkBlock({ id, name }: { id: string; name: string }) {
         <input type="text" readOnly value={url} onFocus={(e) => e.currentTarget.select()} className={`${FIELD} text-sm`} />
       </label>
       <p className="text-xs text-muted">Envoyez ce lien à la personne qui doit vous suivre : il suffit de l’ouvrir dans un navigateur, sans compte ni installation. Quiconque le possède voit votre position.</p>
-      {isLocalHost(location.hostname) && (
+      {isLocalHost(publicHost()) && (
         <p role="note" className="rounded-xl bg-surface-2 px-3 py-2 text-xs">
-          Cette application tourne à l’adresse locale {location.host} : un autre appareil ne pourra pas ouvrir le lien. Hébergez l’application pour que le suivi fonctionne.
+          Cette application tourne à l’adresse locale {new URL(url).host} : un autre appareil ne pourra pas ouvrir le lien. Hébergez l’application pour que le suivi fonctionne.
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">

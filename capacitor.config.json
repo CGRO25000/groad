@@ -1,0 +1,11 @@
+{
+  "appId": "app.groad.mobile",
+  "appName": "Groad",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "useLegacyBridge": true
+  }
+}

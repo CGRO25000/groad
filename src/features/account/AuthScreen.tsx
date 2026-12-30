@@ -227,7 +227,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (profile: Pro
         </div>
 
         <p className="mt-5 max-w-sm rounded-xl bg-surface/70 px-3 py-2 text-center text-xs text-muted backdrop-blur-sm">
-          Groad n'a pas de serveur : profils, parcours et traces sont enregistrés sur cet appareil. Les cartes viennent d'OpenStreetMap et d'OpenFreeMap.
+          Profils, parcours et traces sont enregistrés sur cet appareil, pas sur un serveur. Les cartes viennent d'OpenStreetMap et d'OpenFreeMap.
         </p>
       </main>
     </div>

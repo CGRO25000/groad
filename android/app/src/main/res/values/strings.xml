@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Groad</string>
+    <string name="title_activity_main">Groad</string>
+    <string name="package_name">app.groad.mobile</string>
+    <string name="custom_url_scheme">app.groad.mobile</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Position en arrière-plan</string>
+</resources>

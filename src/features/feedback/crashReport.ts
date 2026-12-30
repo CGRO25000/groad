@@ -1,3 +1,6 @@
+import { cloudConfigured } from '@/features/cloud/config';
+import { deviceId } from '@/features/cloud/device';
+import { rpc } from '@/features/cloud/rpc';
 import { FEEDBACK_URL, MESSAGE_MAX, techInfo } from './feedback';
 
 export const CRASH_FLAG_KEY = 'groad:crash-reports';
@@ -24,7 +27,7 @@ export function setCrashReports(on: boolean): void {
   }
 }
 
-export const crashReportsAvailable = (): boolean => FEEDBACK_URL !== '';
+export const crashReportsAvailable = (): boolean => cloudConfigured || FEEDBACK_URL !== '';
 
 // Retire ce qui pourrait trahir un lieu ou une personne : coordonnées décimales, adresses électroniques, identifiants de suivi en direct dans les adresses.
 export function redact(text: string): string {
@@ -45,6 +48,10 @@ export function sendCrashReport(error: unknown, componentStack?: string | null, 
   if (!crashReportsEnabled() || !crashReportsAvailable() || now - lastSentAt < MIN_GAP_MS) return;
   lastSentAt = now;
   try {
+    if (cloudConfigured) {
+      void rpc('submit_feedback', { p_kind: 'crash', p_message: crashMessage(error, componentStack), p_contact: null, p_created_at: now, p_app: techInfo(), p_device: deviceId() }, { keepalive: true }).catch(() => {});
+      return;
+    }
     void fetch(FEEDBACK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

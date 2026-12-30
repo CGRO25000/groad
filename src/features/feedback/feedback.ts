@@ -1,3 +1,5 @@
+import { cloudConfigured, cloudHost } from '@/features/cloud/config';
+
 export const FEEDBACK_KINDS = [
   { id: 'idea', label: 'Idée' },
   { id: 'problem', label: 'Problème' },
@@ -109,14 +111,16 @@ export const FEEDBACK_EMAIL: string = ((import.meta.env.VITE_FEEDBACK_EMAIL as s
 
 export type FeedbackChannel = 'post' | 'mail' | 'local';
 
-export function channelFor(url: string, email: string): FeedbackChannel {
+export function channelFor(url: string, email: string, cloud = false): FeedbackChannel {
+  // Le service en ligne (base de données) prime sur tout autre canal.
+  if (cloud) return 'post';
   // Les suggestions ne partent que chiffrées (HTTPS), sauf vers un serveur local de développement.
   if (/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)([:/]|$))/i.test(url)) return 'post';
   if (isEmail(email)) return 'mail';
   return 'local';
 }
 
-export const CHANNEL: FeedbackChannel = channelFor(FEEDBACK_URL, FEEDBACK_EMAIL);
+export const CHANNEL: FeedbackChannel = channelFor(FEEDBACK_URL, FEEDBACK_EMAIL, cloudConfigured);
 
 // Nom de l'hôte du service, pour l'indiquer à l'utilisateur avant l'envoi.
 export function hostOf(url: string): string {
@@ -126,3 +130,5 @@ export function hostOf(url: string): string {
     return url;
   }
 }
+
+export const feedbackHost = (): string => (cloudConfigured ? cloudHost() : hostOf(FEEDBACK_URL));

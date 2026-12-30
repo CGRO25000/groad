@@ -55,6 +55,30 @@ jobs:
             test-results
           retention-days: 7
 
+  # Le service en ligne (comptes, statistiques, suggestions, suivi en direct) : l'application est construite avec un Supabase factice (scripts/e2e-cloud.mjs).
+  e2e-cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Navigateur pour les tests E2E
+        run: npx playwright install --with-deps chromium
+      - name: Tests E2E du service en ligne
+        run: npm run e2e:cloud
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-cloud
+          path: |
+            playwright-report-cloud
+            test-results
+          retention-days: 7
+
   # La fonction d'API (suivi en direct, suggestions, synchronisation) se compile et se teste séparément.
   api:
     runs-on: ubuntu-latest

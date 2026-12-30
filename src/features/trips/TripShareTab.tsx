@@ -1,6 +1,7 @@
 import { CalendarPlus, FileDown, FileJson, Link2, Mail, MapPinned, MessageCircle, Share2, TextQuote } from 'lucide-react';
 import { useMemo } from 'react';
 import { useToastStore } from '@/components/toastStore';
+import { publicHost } from '@/features/cloud/config';
 import { canShare, downloadFile, shareFile, type ExportFile } from '@/features/exchange/exchangeActions';
 import { fileSlug } from '@/features/exchange/gpx';
 import { useMarksStore } from '@/features/marks/marksStore';
@@ -45,7 +46,7 @@ export function TripShareTab({ data }: { data: TripData }) {
   if (stages.length === 0) return <p className="rounded-2xl bg-surface-2 p-4 text-sm text-muted">Ajoutez des étapes avant de partager le voyage.</p>;
 
   const url = tripLinkUrl(appUrl(), link.payload);
-  const local = isLocalHost(location.hostname);
+  const local = isLocalHost(publicHost());
   const groad = (): ExportFile => ({ name: `${fileSlug(trip.name)}.groad.json`, mime: 'application/json', content: tripToFile(trip, routes) });
   const canShareFile = canShare({ name: 'voyage.groad.json', mime: 'application/json', content: '{}' });
 

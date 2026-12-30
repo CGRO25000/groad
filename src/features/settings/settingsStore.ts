@@ -44,6 +44,8 @@ interface SettingsState {
   // Évitement proposé par défaut aux nouveaux parcours et trajets rapides (véhicules à moteur) ; réglable pour chacun.
   avoidTolls: boolean;
   avoidMotorways: boolean;
+  // Accord pour envoyer des statistiques d'usage anonymes (jamais de position ni de contenu) au service en ligne.
+  usageStats: boolean;
   rerouteMode: RerouteMode;
   // Atténue les routes et chemins du fond de carte pendant la navigation, pour faire ressortir le parcours.
   navDimMap: boolean;
@@ -69,6 +71,7 @@ interface SettingsState {
   setDefaultActivity: (defaultActivity: Activity) => void;
   setAvoidTolls: (avoidTolls: boolean) => void;
   setAvoidMotorways: (avoidMotorways: boolean) => void;
+  setUsageStats: (usageStats: boolean) => void;
   setRerouteMode: (rerouteMode: RerouteMode) => void;
   setNavDimMap: (navDimMap: boolean) => void;
   setNavWarnings: (navWarnings: boolean) => void;
@@ -96,6 +99,7 @@ export const useSettingsStore = create<SettingsState>()(
       defaultActivity: '4x4',
       avoidTolls: false,
       avoidMotorways: false,
+      usageStats: false,
       rerouteMode: 'ask',
       navDimMap: true,
       navWarnings: true,
@@ -118,6 +122,7 @@ export const useSettingsStore = create<SettingsState>()(
       setDefaultActivity: (defaultActivity) => set({ defaultActivity }),
       setAvoidTolls: (avoidTolls) => set({ avoidTolls }),
       setAvoidMotorways: (avoidMotorways) => set({ avoidMotorways }),
+      setUsageStats: (usageStats) => set({ usageStats }),
       setRerouteMode: (rerouteMode) => set({ rerouteMode }),
       setNavDimMap: (navDimMap) => set({ navDimMap }),
       setNavWarnings: (navWarnings) => set({ navWarnings }),
@@ -150,6 +155,7 @@ export const useSettingsStore = create<SettingsState>()(
         defaultActivity: s.defaultActivity,
         avoidTolls: s.avoidTolls,
         avoidMotorways: s.avoidMotorways,
+        usageStats: s.usageStats,
         rerouteMode: s.rerouteMode,
         navDimMap: s.navDimMap,
         navWarnings: s.navWarnings,

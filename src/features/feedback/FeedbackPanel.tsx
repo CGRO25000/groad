@@ -12,9 +12,8 @@ import {
   CONTACT_MAX,
   FEEDBACK_EMAIL,
   FEEDBACK_KINDS,
-  FEEDBACK_URL,
+  feedbackHost,
   formatSuggestion,
-  hostOf,
   kindLabel,
   MESSAGE_MAX,
   mailtoUrl,
@@ -33,7 +32,7 @@ const toast = (kind: 'success' | 'error' | 'info', message: string) => useToastS
 const techOf = (item: Suggestion) => (item.withTech ? techInfo() : null);
 
 function channelNote(): string {
-  if (CHANNEL === 'post') return `Le message est envoyé au service de suggestions (${hostOf(FEEDBACK_URL)}). Rien ne part avant que vous touchiez « Envoyer ».`;
+  if (CHANNEL === 'post') return `Le message est envoyé au service de suggestions (${feedbackHost()}). Rien ne part avant que vous touchiez « Envoyer ».`;
   if (CHANNEL === 'mail') return `Le message s'ouvre dans votre messagerie, adressé à ${FEEDBACK_EMAIL} : vous le relisez et l'envoyez vous-même.`;
   return "Aucun service de réception n'est configuré sur cette installation : votre suggestion est gardée sur cet appareil. Copiez-la ou partagez-la pour la transmettre.";
 }

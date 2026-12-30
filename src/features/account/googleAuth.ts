@@ -1,5 +1,6 @@
 // Connexion Google (Google Identity Services). Sans serveur, la signature du jeton n'est pas vérifiée : l'identité Google sert à ouvrir
 // un profil local (nom, e-mail, photo), jamais à protéger des données distantes.
+import { isNative } from '@/lib/platform';
 
 export interface GoogleIdentity {
   sub: string;
@@ -19,7 +20,8 @@ const CLIENT_ID_PATTERN = /^[\w-]+(\.[\w-]+)*\.apps\.googleusercontent\.com$/;
 const ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 
 export const GOOGLE_CLIENT_ID: string = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
-export const googleConfigured = CLIENT_ID_PATTERN.test(GOOGLE_CLIENT_ID);
+// Le bouton Google ne peut pas s'afficher dans l'application Android (origine de la WebView non autorisée) : les profils locaux et le compte en ligne y suffisent.
+export const googleConfigured = CLIENT_ID_PATTERN.test(GOOGLE_CLIENT_ID) && !isNative();
 
 export function decodeJwtPayload(jwt: string): Record<string, unknown> {
   const parts = jwt.split('.');

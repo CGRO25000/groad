@@ -2,6 +2,7 @@ import { Link2, Plus, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNow } from '@/app/useNow';
 import { useToastStore } from '@/components/toastStore';
+import { publicLink } from '@/features/cloud/config';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { useMapStore } from '@/features/map/mapStore';
 import { formatDistance } from '@/lib/format';
@@ -41,7 +42,7 @@ export function GroupSection() {
 
   const copyGroup = async () => {
     try {
-      await navigator.clipboard.writeText(groupLink(location.origin, import.meta.env.BASE_URL, ids));
+      await navigator.clipboard.writeText(groupLink(publicLink().origin, publicLink().base, ids));
       toast({ kind: 'success', message: t('Lien du groupe copié.') });
     } catch {
       toast({ kind: 'error', message: t('Copie impossible.') });

@@ -1,7 +1,10 @@
+import { cloudConfigured } from '@/features/cloud/config';
+import { CloudError, rpc } from '@/features/cloud/rpc';
 import { parseCreated, parseGroup, parseSnapshot, type Created, type LivePosition, type LiveSnapshot } from './liveCore';
 import type { LngLat } from '@/lib/geo';
 
-// Service de suivi en direct : par défaut sur le même site (/api/live) ; VITE_LIVE_API_URL en désigne un autre (il doit alors autoriser l'origine de l'application).
+// Service de suivi en direct : la base en ligne (Supabase) quand elle est configurée ; sinon par défaut sur le même site (/api/live),
+// ou à l'adresse VITE_LIVE_API_URL (elle doit alors autoriser l'origine de l'application).
 export const LIVE_API: string = ((import.meta.env.VITE_LIVE_API_URL as string | undefined)?.trim().replace(/\/+$/, '') || '/api/live') as string;
 
 const TIMEOUT_MS = 15_000;
@@ -13,6 +16,14 @@ export class LiveApiError extends Error {
   ) {
     super(message);
   }
+}
+
+function statusError(status: number): LiveApiError {
+  if (status === 404 || status === 405) return new LiveApiError("Le suivi en direct n'est pas disponible ici, ou ce partage n'existe plus.", status);
+  if (status === 401 || status === 403) return new LiveApiError('Ce partage a pris fin ou la clé est invalide.', status);
+  if (status === 429) return new LiveApiError('Trop de requêtes : nouvel essai dans un instant.', 429);
+  if (status === 0) return new LiveApiError('Le service de suivi est injoignable.', 0);
+  return new LiveApiError('Le service de suivi a répondu par une erreur.', status);
 }
 
 async function call(path: string, init: RequestInit, key?: string, signal?: AbortSignal): Promise<Response> {
@@ -34,16 +45,25 @@ async function call(path: string, init: RequestInit, key?: string, signal?: Abor
     signal?.removeEventListener('abort', forward);
   }
   if (response.ok) return response;
-  if (response.status === 404 || response.status === 405) throw new LiveApiError("Le suivi en direct n'est pas disponible ici, ou ce partage n'existe plus.", response.status);
-  if (response.status === 401 || response.status === 403) throw new LiveApiError('Ce partage a pris fin ou la clé est invalide.', response.status);
-  if (response.status === 429) throw new LiveApiError('Trop de requêtes : nouvel essai dans un instant.', 429);
-  throw new LiveApiError('Le service de suivi a répondu par une erreur.', response.status);
+  throw statusError(response.status);
+}
+
+// Fonction de la base en ligne : mêmes erreurs que le service HTTP, pour que le reste de l'application n'ait pas à distinguer les deux.
+async function cloudCall(fn: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+  try {
+    return await rpc(fn, args, { signal, timeoutMs: TIMEOUT_MS });
+  } catch (error) {
+    if (signal?.aborted || !(error instanceof CloudError)) throw error;
+    throw statusError(error.status);
+  }
 }
 
 export async function createSession(input: { name: string; route: LngLat[] | null; returnBy?: number | null }): Promise<Created> {
   const body = { name: input.name, route: input.route, ...(input.returnBy != null ? { returnBy: input.returnBy } : {}) };
-  const response = await call('', { method: 'POST', body: JSON.stringify(body) });
-  const created = parseCreated(await response.json().catch(() => null));
+  const json = cloudConfigured
+    ? await cloudCall('live_create', { p_name: body.name, p_route: body.route, ...(body.returnBy !== undefined ? { p_return_by: body.returnBy } : {}) })
+    : await (await call('', { method: 'POST', body: JSON.stringify(body) })).json().catch(() => null);
+  const created = parseCreated(json);
   if (!created) throw new LiveApiError('Réponse inattendue du service de suivi.', 502);
   return created;
 }
@@ -53,24 +73,28 @@ export async function sendPosition(id: string, key: string, position: LivePositi
   const body: Record<string, unknown> = { position };
   if (extra.route !== undefined) body.route = extra.route;
   if (extra.returnBy !== undefined) body.returnBy = extra.returnBy;
-  await call(`/${id}`, { method: 'PUT', body: JSON.stringify(body) }, key);
+  if (cloudConfigured) await cloudCall('live_update', { p_id: id, p_key: key, p_body: body });
+  else await call(`/${id}`, { method: 'PUT', body: JSON.stringify(body) }, key);
 }
 
 export async function endSession(id: string, key: string): Promise<void> {
-  await call(`/${id}`, { method: 'DELETE' }, key);
+  if (cloudConfigured) await cloudCall('live_end', { p_id: id, p_key: key });
+  else await call(`/${id}`, { method: 'DELETE' }, key);
 }
 
 export async function fetchSnapshot(id: string, signal?: AbortSignal): Promise<LiveSnapshot> {
-  const response = await call(`/${id}`, { method: 'GET' }, undefined, signal);
-  const snapshot = parseSnapshot(await response.json().catch(() => null));
+  const json = cloudConfigured ? await cloudCall('live_read', { p_id: id }, signal) : await (await call(`/${id}`, { method: 'GET' }, undefined, signal)).json().catch(() => null);
+  const snapshot = parseSnapshot(json);
   if (!snapshot) throw new LiveApiError('Réponse inattendue du service de suivi.', 502);
   return snapshot;
 }
 
 // Plusieurs partages d'un coup (sortie de groupe) : un instantané par identifiant, null pour un partage terminé ou inconnu.
 export async function fetchGroup(ids: string[], signal?: AbortSignal): Promise<Record<string, LiveSnapshot | null>> {
-  const response = await call(`?ids=${ids.map(encodeURIComponent).join(',')}`, { method: 'GET' }, undefined, signal);
-  const group = parseGroup(await response.json().catch(() => null), ids);
+  const json = cloudConfigured
+    ? await cloudCall('live_read_group', { p_ids: ids }, signal)
+    : await (await call(`?ids=${ids.map(encodeURIComponent).join(',')}`, { method: 'GET' }, undefined, signal)).json().catch(() => null);
+  const group = parseGroup(json, ids);
   if (!group) throw new LiveApiError('Réponse inattendue du service de suivi.', 502);
   return group;
 }

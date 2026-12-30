@@ -2,12 +2,13 @@ import { CircleHelp, Download, MessageSquarePlus, QrCode, Share2 } from 'lucide-
 import { useState } from 'react';
 import { PanelSection } from '@/components/Panel';
 import { useToastStore } from '@/components/toastStore';
+import { publicLink } from '@/features/cloud/config';
 import { isIos, isStandalone, promptInstall, useCanInstall } from '@/app/installPrompt';
 import { useUiStore } from '@/app/uiStore';
 import { QrCodeImage } from '@/features/share/ShareLinkSection';
 
 const BUTTON = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent';
-const appUrl = () => `${location.origin}${import.meta.env.BASE_URL}`;
+const appUrl = () => `${publicLink().origin}${publicLink().base}`;
 
 // Version, installation sur l'écran d'accueil et invitation à utiliser Groad.
 export function AboutSection() {

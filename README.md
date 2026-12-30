@@ -1,6 +1,6 @@
 # Groad
 
-Navigation GPS off-road, hors ligne : voiture, moto, quad, vélo, randonnée. Application web installable (PWA), sans serveur : tout reste sur l'appareil.
+Navigation GPS off-road, hors ligne : voiture, moto, quad, vélo, randonnée. Application web installable (PWA), ou application Android : tout reste sur l'appareil, sauf ce que l'on choisit d'envoyer à un service en ligne (suivi en direct, synchronisation chiffrée, suggestions, et statistiques d'usage si on les accepte ; voir « Base de données en ligne »).
 
 ## Développer
 
@@ -212,12 +212,61 @@ Sans serveur, la signature du jeton Google n'est pas vérifiée : Google sert à
 
 ## Service d'API
 
-`api/` contient les fonctions Azure (modèle v4, Node 22) que Azure Static Web Apps héberge avec le site, sous `/api` : suivi en direct (`/api/live`), suggestions et rapports de plantage (`POST /api/feedback`, 5 par heure et par adresse, adresse hachée) et synchronisation chiffrée (`/api/sync/{id}`). La logique (`api/src/core`) est séparée d'Azure et testée avec `npm test` dans `api/` (`node:test`).
+`api/` contient les fonctions Azure (modèle v4, Node 22) que Azure Static Web Apps héberge avec le site, sous `/api` : suivi en direct (`/api/live`), suggestions et rapports de plantage (`POST /api/feedback`, 5 par heure et par adresse, adresse hachée) et synchronisation chiffrée (`/api/sync/{id}`). La logique (`api/src/core`) est séparée d'Azure et testée avec `npm test` dans `api/` (`node:test`). Quand `VITE_SUPABASE_URL` est renseigné, l'application utilise la base Supabase à la place de ces trois fonctions (voir « Base de données en ligne »).
 
 - Stockage : un conteneur Azure Blob (`groad`) ; chaîne de connexion dans le réglage d'application `GROAD_STORAGE_CONNECTION`. Sans lui, les données restent en mémoire (développement seulement, tout est perdu au redémarrage). Ajoutez une règle de cycle de vie du conteneur qui supprime les blobs de plus de 2 jours dans `live/` et `rate/`, et de plus d'un an dans `sync/` : le code refuse déjà de servir un document expiré mais ne supprime pas tout.
 - Les suggestions arrivent dans `feedback/` du conteneur (lisibles avec l'Explorateur de stockage). `GROAD_RATE_SALT` sale l'empreinte des adresses ; `GROAD_ALLOWED_ORIGIN` autorise une autre origine (CORS).
 - Déploiement : `api_location: api` dans l'action Azure Static Web Apps. Non déployé ni essayé sur Azure depuis ce dépôt : seuls la logique et la compilation sont testées ici.
 - Local : `cd api && npm install && npm start` (Azure Functions Core Tools), avec `VITE_LIVE_API_URL=http://localhost:7071/api/live` et `VITE_SYNC_API_URL=http://localhost:7071/api/sync` côté application.
+
+## Base de données en ligne (Supabase)
+
+Une base PostgreSQL gérée par [Supabase](https://supabase.com) rassemble ce que l'application envoie à un serveur : comptes, suggestions, rapports de plantage, statistiques d'usage, suivi en direct et synchronisation chiffrée. Quand elle est configurée, elle remplace `api/` (Azure) ; sans elle, rien ne change et les services `/api` du site restent utilisés : l'application publiée sur Netlify continue de fonctionner telle quelle tant que les variables ci-dessous ne sont pas posées.
+
+**Mise en place (une fois)**
+
+1. Créer un projet sur supabase.com, dans une région européenne.
+2. Créer la base : coller `supabase/migrations/20261230090000_groad_init.sql` dans SQL Editor › Run, ou `npx supabase link --project-ref <réf>` puis `npx supabase db push`, ou Actions › « Base de données » › Run workflow (variable `SUPABASE_PROJECT_REF`, secrets `SUPABASE_ACCESS_TOKEN` et `SUPABASE_DB_PASSWORD`).
+3. Authentication › Providers › Email : pour une inscription sans courriel de confirmation, désactiver « Confirm email ». Avec la confirmation, le lien du courriel ouvre l'adresse du site (Authentication › URL Configuration), qui ne sera plus servie par Netlify une fois l'application retirée.
+4. Project Settings › API : copier « Project URL » et la clé « anon » (ou « publishable »). Netlify › Site configuration › Environment variables : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`, puis relancer un déploiement.
+
+| Table (schéma `public`) | Contenu | Écrite par |
+| --- | --- | --- |
+| `profiles` | un profil par compte en ligne : e-mail, plateforme, version, dernière activité | inscription, `touch_profile` |
+| `feedback` | suggestions et rapports de plantage, avec `status` (new, read, done, ignored) et `note` à renseigner | `submit_feedback` |
+| `usage_events` | statistiques d'usage : nom de l'événement, appareil (identifiant aléatoire), plateforme, version | `log_events` |
+| `live_sessions` | partages de position en direct (effacés au plus tard 12 h après la dernière position) | `live_create`, `live_update`, `live_end` |
+| `sync_backups` | sauvegardes chiffrées de bout en bout (illisibles sans la phrase secrète) | `sync_put` |
+
+**Y accéder facilement** : tableau de bord Supabase › Table Editor (filtrer, modifier `status`, exporter en CSV) ; le schéma `admin` (liste déroulante du Table Editor) contient des vues prêtes à lire, aussi dans SQL Editor :
+
+```sql
+select * from admin.feedback_inbox;  -- suggestions, les nouvelles d'abord, avec l'e-mail du compte
+select * from admin.users;           -- comptes, dernière connexion et dernière activité
+select * from admin.daily_usage;     -- appareils et comptes actifs par jour
+select * from admin.feature_usage;   -- fonctions les plus utilisées (30 jours)
+select * from admin.live_now;        -- partages en cours
+select admin.purge_old_data();       -- ménage : événements de plus de 400 jours, partages et sauvegardes périmés
+```
+
+Pour planifier le ménage chaque nuit : activer l'extension `pg_cron` (Database › Extensions) puis `select cron.schedule('groad-purge', '0 3 * * *', 'select admin.purge_old_data()');`.
+
+**Sécurité** : les tables sont fermées (RLS activée, droits retirés aux rôles `anon` et `authenticated`) ; l'application n'appelle que des fonctions qui valident, bornent et limitent le débit par adresse hachée et salée (suggestions 5/h, partages 20/h, événements 120/h par appareil). La clé « anon » est publique par conception : les droits sont dans la base. `npm test` rejoue la migration dans PostgreSQL (PGlite) et vérifie les droits, les limites et les formats (`src/features/cloud/schema.test.ts`) ; la base n'a pas été essayée sur un vrai projet Supabase depuis ce dépôt.
+
+**Confidentialité** : les statistiques d'usage sont proposées dans Réglages › « Compte en ligne » › « Statistiques d'usage anonymes », désactivées par défaut. Elles envoient des noms d'événements (panneau ouvert, navigation, enregistrement ou partage lancé…) avec un identifiant aléatoire d'installation, la plateforme et la version, jamais une position, un nom de parcours ou un texte libre. Le compte en ligne (e-mail et mot de passe, gérés par Supabase Auth) est facultatif ; « Supprimer mon compte en ligne » efface le compte, son profil et ses statistiques (les suggestions restent, sans l'identité). Le suivi en direct (lien secret) et la synchronisation (sauvegarde chiffrée) gardent la confidentialité décrite plus haut.
+
+**Faire évoluer la base** : ajouter un nouveau fichier `supabase/migrations/AAAAMMJJHHMMSS_nom.sql` (jamais modifier un fichier déjà appliqué), l'appliquer comme à l'étape 2, ajouter un test dans `schema.test.ts`.
+
+## Application Android (enregistrement écran verrouillé)
+
+Le même code tourne dans une application Android (Capacitor, dossier `android/`). Un navigateur coupe la position dès que l'écran se verrouille ; l'application la garde grâce à un service au premier plan (notification « Groad »), **seulement** pendant un enregistrement, une navigation ou un partage en direct, et le GPS ordinaire reste au premier plan le reste du temps. Les envois du suivi passent par le client HTTP natif, car Android freine les requêtes de la WebView après quelques minutes en arrière-plan.
+
+- **Obtenir l'APK sans Android Studio** : Actions › « Android » › Run workflow, puis télécharger l'artefact `groad-android-debug` et l'installer sur le téléphone (autoriser les sources inconnues). Variables du dépôt à renseigner (Settings › Secrets and variables › Actions › Variables) : `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_PUBLIC_URL`.
+- **En local** (Node 24 minimum, exigé par Capacitor 9, JDK 21 et Android SDK) : `npm run android` (build web puis `cap sync`), puis soit `npm run android:open` et ▶ dans Android Studio, soit `cd android && ./gradlew assembleDebug` : l'APK est dans `android/app/build/outputs/apk/debug/`.
+- **Installer une nouvelle version de test** : l'APK de test est signé avec une clé de debug propre à chaque machine ou exécution. Pour remplacer une version déjà installée par un APK construit ailleurs, désinstaller d'abord l'ancienne (les données locales de l'application sont alors perdues). Une clé de signature fixe sera créée avec la publication sur Google Play.
+- **Réglages du téléphone** : localisation « tout le temps » ou « pendant l'utilisation », notifications autorisées, et Paramètres › Applications › Groad › Batterie › « Sans restriction » (sinon Android peut arrêter le suivi).
+- **`VITE_PUBLIC_URL`** (ex. `https://groad.example`) : adresse publique qui sert `live.html`. L'application Android n'a pas d'adresse web : ses liens de suivi, de groupe et de partage pointent là. Après le retrait de l'application de Netlify, `live.html` (la page ouverte par les proches, qui n'ont pas l'application) doit rester servie quelque part : le même site Netlify réduit à cette page, ou GitHub Pages.
+- **Limites** : connexion Google non proposée (profils locaux et compte en ligne) ; identifiant `app.groad.mobile` (`capacitor.config.json`, `android/app/build.gradle`) à choisir avant toute publication, puis à ne plus changer ; l'APK de test est signé avec la clé de debug (une publication sur le Play Store demande une clé de signature). Le projet Android est généré et la logique testée (`nativeGps.test.ts`), mais il n'a pas été compilé ni essayé sur un téléphone depuis ce dépôt (aucun SDK Android ici) : faire un premier essai de bout en bout (enregistrement écran éteint) avant de retirer le site de Netlify.
 
 ## Services tiers
 
@@ -232,9 +281,10 @@ Appelés uniquement avec l'accord de l'utilisateur (assistant d'accueil ou Régl
 | Analyse des traces | overpass-api.de |
 | Météo | api.open-meteo.com |
 | Connexion Google (facultative) | accounts.google.com |
-| Suivi en direct (si démarré) | service de suivi du site (`/api/live`) |
-| Suggestions (si « Envoyer » est configuré) | service défini par `VITE_FEEDBACK_URL`, au toucher du bouton seulement |
-| Synchronisation (si utilisée) | service du site (`/api/sync`), sauvegarde chiffrée sur l'appareil |
+| Suivi en direct (si démarré) | base Supabase si `VITE_SUPABASE_URL` est renseigné, sinon service de suivi du site (`/api/live`) |
+| Suggestions (si « Envoyer » est configuré) | base Supabase, sinon service défini par `VITE_FEEDBACK_URL` ; au toucher du bouton seulement |
+| Synchronisation (si utilisée) | base Supabase, sinon service du site (`/api/sync`) ; sauvegarde chiffrée sur l'appareil |
+| Compte en ligne et statistiques d'usage (facultatifs, si Supabase est configuré) | base Supabase : compte à la demande, statistiques seulement après accord |
 | Export vers Strava ou Garmin Connect | simples liens ouverts dans un nouvel onglet : Groad n'y envoie rien |
 
 ## Avant une diffusion large

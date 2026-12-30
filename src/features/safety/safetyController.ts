@@ -1,3 +1,4 @@
+import { publicLink } from '@/features/cloud/config';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { startGps } from '@/features/gps/gpsService';
 import { useLiveStore } from '@/features/live/liveStore';
@@ -88,7 +89,7 @@ export function currentAlertText(reason: AlertReason): string {
     reason,
     name: state.ownerName,
     position: fix ? { lat: fix.lat, lng: fix.lng, at: fix.timestamp } : null,
-    liveUrl: session ? viewerUrl(location.origin, import.meta.env.BASE_URL, session.id) : null,
+    liveUrl: session ? viewerUrl(publicLink().origin, publicLink().base, session.id) : null,
     returnBy: state.returnBy,
     now: Date.now(),
   });

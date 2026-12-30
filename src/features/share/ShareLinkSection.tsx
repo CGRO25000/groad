@@ -1,6 +1,7 @@
 import { Link2, MessageCircle, MessageSquareText, QrCode, Share2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useToastStore } from '@/components/toastStore';
+import { publicHost, publicLink } from '@/features/cloud/config';
 import type { Route } from '@/features/routes/types';
 import { routePath } from '@/features/routing/path';
 import { formatDistance } from '@/lib/format';
@@ -10,7 +11,7 @@ const BUTTON =
   'flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent';
 
 // Adresse de l'application sans fragment : c'est elle qui ouvrira le parcours chez le destinataire.
-export const appUrl = () => `${location.origin}${import.meta.env.BASE_URL}`;
+export const appUrl = () => `${publicLink().origin}${publicLink().base}`;
 
 export const isLocalHost = (host: string) =>
   /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host.endsWith('.local') || host === '[::1]';
@@ -71,7 +72,7 @@ export function ShareLinkSection({ route }: { route: Route }) {
   const url = shareUrl(base, share.link.payload);
   const qrUrl = shareUrl(base, share.qr.payload);
   const text = `${route.name} — parcours Groad`;
-  const local = isLocalHost(location.hostname);
+  const local = isLocalHost(publicHost());
   const toast = useToastStore.getState().push;
 
   const copy = async () => {

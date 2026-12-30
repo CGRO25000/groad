@@ -207,6 +207,10 @@ export default function App() {
       if (unmounted) return;
       stopTrips = m.bootTripRun();
     });
+    let stopCloud: (() => void) | null = null;
+    void import('@/features/cloud/boot').then((m) => {
+      if (!unmounted) stopCloud = m.bootCloud();
+    });
     // Les panneaux sont chargés en tâche de fond une fois la carte affichée : leur ouverture est alors immédiate.
     const prefetch = () => {
       void import('@/features/quicknav/QuickNavSheet');
@@ -227,6 +231,7 @@ export default function App() {
       stopPower();
       unmounted = true;
       stopTrips?.();
+      stopCloud?.();
       if (idle) window.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
     };
