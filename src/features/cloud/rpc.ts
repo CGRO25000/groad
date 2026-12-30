@@ -2,7 +2,7 @@ import { isNative } from '@/lib/platform';
 import { CLOUD_KEY, CLOUD_URL } from './config';
 
 // Les fonctions de la base renvoient toujours un objet JSON ; { error } désigne un refus, avec le même sens que les codes HTTP de l'ancien service.
-const STATUS_OF: Record<string, number> = { invalid: 400, unauthorized: 401, forbidden: 403, not_found: 404, too_big: 413, rate_limited: 429 };
+const STATUS_OF: Record<string, number> = { invalid: 400, unauthorized: 401, forbidden: 403, consent_required: 403, too_young: 403, not_found: 404, active_subscription: 409, too_big: 413, rate_limited: 429 };
 
 export class CloudError extends Error {
   constructor(

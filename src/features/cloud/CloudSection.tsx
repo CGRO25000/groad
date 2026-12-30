@@ -3,11 +3,14 @@ import { PanelSection } from '@/components/Panel';
 import { Switch } from '@/components/Switch';
 import { useToastStore } from '@/components/toastStore';
 import { FIELD, PRIMARY, SECONDARY } from '@/features/account/ui';
+import { MIN_AGE, legalUrl } from '@/features/legal/legal';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { t } from '@/i18n/i18n';
 import { useLanguage } from '@/i18n/useLanguage';
-import { deleteAccount, signIn, signOut, signUp, useCloudStore } from './auth';
+import { deleteAccount, resetPassword, signIn, signOut, signUp, useCloudStore } from './auth';
 import { cloudConfigured } from './config';
+import { OnlineProfile } from './OnlineProfile';
+import { setConsent } from './profile';
 
 const LABEL = 'mb-1 block text-sm font-medium';
 
@@ -23,6 +26,7 @@ export function CloudSection() {
   const setUsageStats = useSettingsStore((s) => s.setUsageStats);
   const [mail, setMail] = useState('');
   const [password, setPassword] = useState('');
+  const [accepted, setAccepted] = useState(false);
 
   if (!cloudConfigured) return null;
 
@@ -41,6 +45,7 @@ export function CloudSection() {
       {status === 'signedIn' ? (
         <div className="space-y-3">
           <p className="text-sm">{t('Connecté : {email}', { email: email ?? '' })}</p>
+          <OnlineProfile />
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" disabled={busy} onClick={() => void signOut()} className={SECONDARY}>
               {t('Se déconnecter')}
@@ -65,14 +70,29 @@ export function CloudSection() {
             </label>
             <input id="cloud-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" maxLength={200} aria-invalid={error !== null} className={FIELD} />
           </div>
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-accent" />
+            <span>{t("J'ai {age} ans ou plus et j'accepte les conditions d'utilisation et la politique de confidentialité.", { age: MIN_AGE })}</span>
+          </label>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <a href={legalUrl('terms')} target="_blank" rel="noopener noreferrer" className="underline focus-visible:outline-2 focus-visible:outline-accent">
+              {t("Lire les conditions d'utilisation")}
+            </a>
+            <a href={legalUrl('privacy')} target="_blank" rel="noopener noreferrer" className="underline focus-visible:outline-2 focus-visible:outline-accent">
+              {t('Lire la politique de confidentialité')}
+            </a>
+          </p>
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="submit" disabled={busy} className={PRIMARY}>
               {t('Se connecter')}
             </button>
-            <button type="button" disabled={busy} onClick={() => void signUp(mail, password).then((ok) => ok && setPassword(''))} className={SECONDARY}>
+            <button type="button" disabled={busy} onClick={() => void signUp(mail, password, accepted).then((ok) => ok && setPassword(''))} className={SECONDARY}>
               {t('Créer un compte')}
             </button>
           </div>
+          <button type="button" disabled={busy} onClick={() => void resetPassword(mail)} className="min-h-11 text-sm underline focus-visible:outline-2 focus-visible:outline-accent">
+            {t('Mot de passe oublié ?')}
+          </button>
         </form>
       )}
       <p role="status" className="mt-2 min-h-5 text-sm text-muted">
@@ -86,7 +106,10 @@ export function CloudSection() {
       <div className="mt-3">
         <Switch
           checked={usageStats}
-          onChange={setUsageStats}
+          onChange={(on) => {
+            setUsageStats(on);
+            if (status === 'signedIn') void setConsent('analytics', on);
+          }}
           label={t("Statistiques d'usage anonymes")}
           description={t("Envoie quelques événements (panneau ouvert, navigation lancée…) pour améliorer l'application. Jamais de position, de parcours, de nom ni de photo. Désactivé par défaut.")}
         />

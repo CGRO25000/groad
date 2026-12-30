@@ -226,13 +226,15 @@ Une base PostgreSQL gérée par [Supabase](https://supabase.com) rassemble ce qu
 **Mise en place (une fois)**
 
 1. Créer un projet sur supabase.com, dans une région européenne.
-2. Créer la base : coller `supabase/migrations/20261230090000_groad_init.sql` dans SQL Editor › Run, ou `npx supabase link --project-ref <réf>` puis `npx supabase db push`, ou Actions › « Base de données » › Run workflow (variable `SUPABASE_PROJECT_REF`, secrets `SUPABASE_ACCESS_TOKEN` et `SUPABASE_DB_PASSWORD`).
+2. Créer la base : coller dans SQL Editor › Run chaque fichier de `supabase/migrations/`, dans l'ordre (`20261230090000_groad_init.sql`, puis `20261230180000_groad_accounts.sql`), ou `npx supabase link --project-ref <réf>` puis `npx supabase db push`, ou Actions › « Base de données » › Run workflow (variable `SUPABASE_PROJECT_REF`, secrets `SUPABASE_ACCESS_TOKEN` et `SUPABASE_DB_PASSWORD`).
 3. Authentication › Providers › Email : pour une inscription sans courriel de confirmation, désactiver « Confirm email ». Avec la confirmation, le lien du courriel ouvre l'adresse du site (Authentication › URL Configuration), qui ne sera plus servie par Netlify une fois l'application retirée.
 4. Project Settings › API : copier « Project URL » et la clé « anon » (ou « publishable »). Netlify : soit Site configuration › Environment variables (`VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`), soit la section `[build.environment]` de `netlify.toml` à la racine du dépôt (déjà renseignée pour le projet actuel ; ces valeurs sont publiques), puis relancer un déploiement.
 
 | Table (schéma `public`) | Contenu | Écrite par |
 | --- | --- | --- |
-| `profiles` | un profil par compte en ligne : e-mail, plateforme, version, dernière activité | inscription, `touch_profile` |
+| `profiles` | un profil par compte en ligne : e-mail, nom, plateforme, version, jours d'activité, accords en vigueur et, avec accord, profil détaillé | inscription, `touch_profile`, `update_my_profile`, `record_consent` |
+| `consents` | registre des accords, une ligne par décision (type, version, date, empreinte de l'adresse IP) | `record_consent` |
+| `plans`, `subscriptions`, `entitlement_grants`, `billing_events` | offres, abonnements, droits accordés à la main, évènements des services de paiement (rien n'est payant aujourd'hui) | le service de paiement (fonction serveur), `admin.grant_plan` |
 | `feedback` | suggestions et rapports de plantage, avec `status` (new, read, done, ignored) et `note` à renseigner | `submit_feedback` |
 | `usage_events` | statistiques d'usage : nom de l'événement, appareil (identifiant aléatoire), plateforme, version | `log_events` |
 | `live_sessions` | partages de position en direct (effacés au plus tard 12 h après la dernière position) | `live_create`, `live_update`, `live_end` |
@@ -256,6 +258,51 @@ Pour planifier le ménage chaque nuit : activer l'extension `pg_cron` (Database 
 **Confidentialité** : les statistiques d'usage sont proposées dans Réglages › « Compte en ligne » › « Statistiques d'usage anonymes », désactivées par défaut. Elles envoient des noms d'événements (panneau ouvert, navigation, enregistrement ou partage lancé…) avec un identifiant aléatoire d'installation, la plateforme et la version, jamais une position, un nom de parcours ou un texte libre. Le compte en ligne (e-mail et mot de passe, gérés par Supabase Auth) est facultatif ; « Supprimer mon compte en ligne » efface le compte, son profil et ses statistiques (les suggestions restent, sans l'identité). Le suivi en direct (lien secret) et la synchronisation (sauvegarde chiffrée) gardent la confidentialité décrite plus haut.
 
 **Faire évoluer la base** : ajouter un nouveau fichier `supabase/migrations/AAAAMMJJHHMMSS_nom.sql` (jamais modifier un fichier déjà appliqué), l'appliquer comme à l'étape 2, ajouter un test dans `schema.test.ts`.
+
+## Comptes, profils et offres
+
+Un **profil d'appareil** (écran de connexion, nom, mot de passe facultatif) reste sur l'appareil : il ne remonte jamais en base, par conception. Un **compte en ligne** (Paramètres › Compte en ligne) est un compte Supabase Auth facultatif : c'est lui qui apparaît dans la base (`auth.users`, `public.profiles`, tableau de bord › Authentication › Users). Le nom du profil de l'appareil devient le nom du compte à l'inscription.
+
+**Ce qui est gardé** (migration `20261230180000_groad_accounts.sql`) :
+
+| Donnée | Où | Condition |
+| --- | --- | --- |
+| e-mail, nom affiché, plateforme, version, langue, jours d'activité | `profiles` | compte créé |
+| accords (conditions, confidentialité, âge de 16 ans, statistiques, profil détaillé, nouveautés), horodatés et versionnés | `consents` (registre) et colonnes de `profiles` | à l'inscription puis à chaque changement |
+| année de naissance (jamais la date), genre, pays, types de véhicules, fréquence de sortie, usages | `profiles` | seulement avec l'accord « profil détaillé » : la base refuse toute valeur sans lui (contrainte `profiles_details_need_consent`) et retirer l'accord les efface |
+| offre et abonnements | `plans`, `subscriptions`, `entitlement_grants`, `billing_events` | tout le monde a l'offre « free », qui inclut aujourd'hui toutes les fonctions |
+
+**Lire les profils** (SQL Editor) :
+
+```sql
+select * from admin.users;                  -- comptes : tranche d'âge, genre, pays, usages, accords, offre
+select * from admin.demographics;           -- répartition par âge, genre, pays, activité, fréquence, usage (accords donnés seulement)
+select * from admin.consents_summary;       -- combien de comptes ont accepté les conditions, les statistiques, le profil détaillé, les nouveautés
+select * from admin.signups_daily;          -- inscriptions par jour
+select * from admin.plan_summary;           -- comptes par offre
+select * from admin.subscriptions_overview; -- abonnements
+select admin.grant_plan('<id du compte>', 'pro', 30, 'promo', 'essai'); -- offre un accès (durée en jours, vide = sans fin)
+```
+
+Avant de partager une répartition hors du projet, masquer les groupes de moins de 5 personnes.
+
+**Droits des personnes**, tous dans Paramètres › Compte en ligne : export de toutes les données en JSON (`export_my_data`), correction du profil (`update_my_profile`), retrait de chaque accord (`record_consent` ; retirer le profil détaillé efface les données), suppression du compte (`delete_my_account`, refusée tant qu'un abonnement payant se renouvelle ; les écritures de paiement que la loi oblige à garder perdent alors leur identité). L'âge minimum est de 16 ans, contrôlé aussi par le serveur (`too_young`).
+
+**Pages légales** : `public/terms.html` et `public/privacy.html` (français et anglais). Leur version est `LEGAL_VERSION` dans `src/features/legal/legal.ts` : la changer (et le numéro dans les deux pages, vérifié par `legal.test.ts`) redemande l'accord à chaque compte. **À compléter avant l'ouverture au public** : l'éditeur (nom, adresse, e-mail de contact, lieu du for), marqué `[à compléter…]` dans les deux pages. Les textes sont un point de départ à faire relire par un juriste avant de faire payer. L'adresse de la politique à donner à Google Play est `https://<site>/privacy.html`.
+
+**Mot de passe oublié et liens des e-mails** : « Mot de passe oublié ? » envoie un lien vers `/account.html`, où l'on choisit un nouveau mot de passe ; le lien de confirmation d'adresse y arrive aussi. Dans Supabase › Authentication › URL Configuration : Site URL = l'adresse du site, et ajouter `https://<site>/account.html` aux Redirect URLs.
+
+**Avant d'ouvrir les inscriptions au public** (réglages Supabase, hors du code) :
+
+- **SMTP personnalisé** (Authentication › SMTP : Resend, Brevo…) : sans lui, Supabase n'envoie des messages qu'aux membres de l'équipe, 2 par heure, donc ni confirmation d'adresse ni mot de passe oublié pour les autres.
+- **CAPTCHA** (Authentication › Attack Protection) contre les inscriptions automatiques ; il demande une clé chez un fournisseur (Cloudflare Turnstile, hCaptcha) et un petit ajout dans l'application.
+- Garder « Confirm email » activé ; « Leaked password protection » existe sur le plan Pro.
+- Le plan gratuit n'a pas de sauvegarde automatique et met le projet en pause après une semaine sans activité (la tâche « Garder la base active » l'évite).
+
+**Faire payer plus tard** : le socle est prêt, rien n'est restreint aujourd'hui.
+
+- Prêt : les tables d'offres et d'abonnements (fournisseur `google_play`, `app_store`, `stripe` ou `manual`, période, essai, délai de grâce, résiliation), des évènements de paiement sans doublon, `my_entitlements()` (l'offre en vigueur, même sans compte), et côté application `src/features/billing/entitlements.ts` : `can('liveShare')` et `useCan()`, droits gardés pour le hors-ligne, échéances respectées. Les offres citent des identifiants de fonctions (`FEATURES`) dans `plans.features` : changer cette liste change les droits sans publier l'application.
+- À faire pour ouvrir : choisir les fonctions payantes et poser `can()` aux endroits voulus ; sous Android, Google Play Billing est obligatoire pour les contenus numériques, avec vérification de l'achat côté serveur (une fonction Edge qui écrit `subscriptions`) ; Stripe en option pour le web, avec ses webhooks ; conditions de vente, TVA, mentions légales ; remplacer les services gratuits à usage non commercial (voir « Avant une diffusion large »).
 
 ## Application Android (enregistrement écran verrouillé)
 
@@ -293,4 +340,4 @@ Les services publics ci-dessus sont gratuits mais à usage raisonnable : pour be
 
 ## Pistes hors périmètre actuel
 
-Ces fonctions demandent un serveur ou une application native : partage de parcours entre utilisateurs de l'application, notifications d'arrivée et de départ, récupération de mot de passe. Une enveloppe native (Capacitor) donnerait le GPS et le suivi écran verrouillé ; elle demande Android Studio ou Xcode et des essais sur appareil, et n'est pas faite.
+Ces fonctions demandent un serveur ou une application native : partage de parcours entre utilisateurs de l'application, notifications d'arrivée et de départ. Une enveloppe native (Capacitor) donnerait le GPS et le suivi écran verrouillé ; elle demande Android Studio ou Xcode et des essais sur appareil, et n'est pas faite.

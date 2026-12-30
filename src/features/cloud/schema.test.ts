@@ -393,7 +393,7 @@ describe('comptes', () => {
 
 describe('administration', () => {
   it('les vues du schéma admin se lisent depuis le tableau de bord', async () => {
-    for (const view of ['users', 'feedback_inbox', 'daily_usage', 'feature_usage', 'live_now']) {
+    for (const view of ['users', 'feedback_inbox', 'daily_usage', 'feature_usage', 'live_now', 'demographics', 'consents_summary', 'signups_daily', 'plan_summary', 'subscriptions_overview']) {
       await expect(db.query(`select * from admin.${view}`), view).resolves.toBeDefined();
     }
     const inbox = await admin<{ status: string }>(`select status from admin.feedback_inbox`);
@@ -408,5 +408,286 @@ describe('administration', () => {
     expect(reply.events).toBeGreaterThanOrEqual(1);
     expect(reply.live).toBeGreaterThanOrEqual(1);
     expect(await admin(`select 1 from public.usage_events where name = 'vieux'`)).toHaveLength(0);
+  });
+});
+
+// ============================================================================================================================
+// Profil détaillé, consentements, offres (20261230180000_groad_accounts.sql)
+// ============================================================================================================================
+
+const THIS_YEAR = new Date().getFullYear();
+const LEGAL = '2026-12-30';
+
+const newUser = async (email: string, meta: Json = {}): Promise<string> =>
+  (await admin<{ id: string }>(`insert into auth.users (email, raw_user_meta_data) values ($1, $2::jsonb) returning id`, [email, JSON.stringify(meta)]))[0].id;
+const as = (sub: string): Caller => ({ role: 'authenticated', sub, ip: '10.9.9.9' });
+const consent = (sub: string, kind: string, granted = true, version = LEGAL) => rpc('record_consent', { p_kind: kind, p_version: version, p_granted: granted }, as(sub));
+const profileOf = async (id: string) => (await admin<Json>(`select * from public.profiles where user_id = $1`, [id]))[0];
+
+interface SubscriptionRow {
+  plan?: string;
+  status?: string;
+  provider?: string;
+  ref?: string | null;
+  periodEnd?: string | null;
+  trialEnd?: string | null;
+  graceUntil?: string | null;
+  cancelAtPeriodEnd?: boolean;
+}
+const subscribe = (user: string, s: SubscriptionRow = {}) =>
+  admin(
+    `insert into public.subscriptions (user_id, plan_id, status, provider, provider_ref, current_period_end, trial_end, grace_until, cancel_at_period_end)
+     values ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8::timestamptz, $9)`,
+    [user, s.plan ?? 'pro', s.status ?? 'active', s.provider ?? 'stripe', s.ref ?? null, s.periodEnd === undefined ? new Date(Date.now() + 10 * 86_400_000).toISOString() : s.periodEnd, s.trialEnd ?? null, s.graceUntil ?? null, s.cancelAtPeriodEnd ?? false],
+  );
+const daysFromNow = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();
+
+describe('profil détaillé', () => {
+  it('lit un profil vide avec l\'offre gratuite, et n\'accepte aucune donnée détaillée sans accord', async () => {
+    const id = await newUser('detail@example.org', { name: 'Camille' });
+    const mine = await rpc('get_my_profile', {}, as(id));
+    expect(mine).toMatchObject({
+      email: 'detail@example.org',
+      displayName: 'Camille',
+      details: { birthYear: null, gender: null, country: null, activities: [], ridingFrequency: null, purposes: [] },
+      consents: { terms: null, privacy: null, age: null, analytics: false, demographics: false, marketing: false },
+      entitlements: { plan: 'free', source: 'default' },
+    });
+    expect(await rpc('update_my_profile', { p_patch: { gender: 'female' } }, as(id))).toEqual({ error: 'consent_required' });
+    expect(await rpc('update_my_profile', { p_patch: { birth_year: 1985 } }, as(id))).toEqual({ error: 'consent_required' });
+    // Le nom, lui, se change sans accord particulier, et les balises sont retirées.
+    expect(await rpc('update_my_profile', { p_patch: { display_name: '  Camille <b>  ' } }, as(id))).toEqual({ ok: true });
+    expect((await profileOf(id)).display_name).toBe('Camille b');
+  });
+
+  it('enregistre le profil détaillé après accord, nettoie les valeurs et efface avec null', async () => {
+    const id = await newUser('dem@example.org');
+    expect(await consent(id, 'demographics')).toEqual({ ok: true });
+    const patch = { birth_year: 1985, gender: 'female', country: 'ch', activities: ['moto', '4x4', 'moto'], riding_frequency: 'weekly', purposes: ['sport', 'leisure'], inconnu: 'ignoré' };
+    expect(await rpc('update_my_profile', { p_patch: patch }, as(id))).toEqual({ ok: true });
+    expect((await rpc('get_my_profile', {}, as(id))).details).toEqual({ birthYear: 1985, gender: 'female', country: 'CH', activities: ['4x4', 'moto'], ridingFrequency: 'weekly', purposes: ['leisure', 'sport'] });
+
+    expect(await rpc('update_my_profile', { p_patch: { gender: null, activities: null } }, as(id))).toEqual({ ok: true });
+    const details = (await rpc('get_my_profile', {}, as(id))).details as Json;
+    expect(details).toMatchObject({ birthYear: 1985, gender: null, activities: [], country: 'CH' });
+  });
+
+  it('refuse les valeurs hors liste, les formes inattendues et les mineurs', async () => {
+    const id = await newUser('invalid@example.org');
+    await consent(id, 'demographics');
+    const bad: Json[] = [
+      { birth_year: 1899 },
+      { birth_year: '1990' },
+      { birth_year: 1990.5 },
+      { gender: 'x' },
+      { gender: 3 },
+      { country: 'CHE' },
+      { country: '1A' },
+      { activities: ['jet'] },
+      { activities: 'moto' },
+      { activities: ['4x4', 'moto', 'quad', 'vtt', 'rando', '4x4'] },
+      { riding_frequency: 'hourly' },
+      { purposes: ['x'] },
+      { display_name: '   ' },
+      { display_name: 5 },
+    ];
+    for (const patch of bad) expect(await rpc('update_my_profile', { p_patch: patch }, as(id)), JSON.stringify(patch)).toEqual({ error: 'invalid' });
+    expect(await rpc('update_my_profile', { p_patch: null }, as(id))).toEqual({ error: 'invalid' });
+    expect(await rpc('update_my_profile', { p_patch: { birth_year: THIS_YEAR - 10 } }, as(id))).toEqual({ error: 'too_young' });
+    expect(await rpc('update_my_profile', { p_patch: { birth_year: THIS_YEAR - 16 } }, as(id))).toEqual({ ok: true });
+  });
+
+  it('retirer l\'accord efface les données détaillées, et la base refuse toute écriture directe sans accord', async () => {
+    const id = await newUser('withdraw@example.org');
+    await consent(id, 'demographics');
+    await rpc('update_my_profile', { p_patch: { birth_year: 1990, gender: 'male', country: 'FR', activities: ['vtt'], riding_frequency: 'daily', purposes: ['sport'] } }, as(id));
+    expect(await consent(id, 'demographics', false)).toEqual({ ok: true });
+    const row = await profileOf(id);
+    expect(row).toMatchObject({ demographics_opt_in: false, birth_year: null, gender: null, country: null, activities: null, riding_frequency: null, purposes: null });
+    expect((await admin(`select kind, granted from public.consents where user_id = $1 order by id`, [id])).map((r) => r.granted)).toEqual([true, false]);
+    await expect(admin(`update public.profiles set gender = 'male' where user_id = $1`, [id])).rejects.toThrow(/profiles_details_need_consent/);
+  });
+
+  it('range les accords par version et ne laisse pas retirer les conditions', async () => {
+    const id = await newUser('legal@example.org');
+    for (const kind of ['terms', 'privacy', 'age']) expect(await consent(id, kind)).toEqual({ ok: true });
+    expect(await consent(id, 'analytics')).toEqual({ ok: true });
+    expect(await consent(id, 'marketing')).toEqual({ ok: true });
+    expect(await consent(id, 'marketing', false)).toEqual({ ok: true });
+    const mine = await rpc('get_my_profile', {}, as(id));
+    expect(mine.consents).toMatchObject({ terms: { version: LEGAL }, privacy: { version: LEGAL }, age: {}, analytics: true, demographics: false, marketing: false });
+    expect(await consent(id, 'terms', false)).toEqual({ error: 'invalid' });
+    expect(await consent(id, 'publicite')).toEqual({ error: 'invalid' });
+    expect(await consent(id, 'terms', true, 'a b')).toEqual({ error: 'invalid' });
+    expect(await rpc('record_consent', { p_kind: 'terms', p_version: LEGAL, p_granted: true }, { role: 'authenticated', sub: '' })).toEqual({ error: 'unauthorized' });
+    await expect(rpc('record_consent', { p_kind: 'terms', p_version: LEGAL, p_granted: true }, { role: 'anon' })).rejects.toThrow(/permission denied/);
+    expect(await admin(`select 1 from public.consents where user_id = $1`, [id])).toHaveLength(6);
+  });
+
+  it('compte les jours d\'activité, suit le changement d\'adresse et nettoie le nom d\'inscription', async () => {
+    const id = await newUser('days@example.org');
+    expect((await profileOf(id)).active_days).toBe(1);
+    await rpc('touch_profile', {}, as(id));
+    expect((await profileOf(id)).active_days).toBe(1);
+    await admin(`update public.profiles set last_seen_at = now() - interval '2 days' where user_id = $1`, [id]);
+    await rpc('touch_profile', {}, as(id));
+    expect((await profileOf(id)).active_days).toBe(2);
+
+    await admin(`update auth.users set email = 'moved@example.org' where id = $1`, [id]);
+    expect((await profileOf(id)).email).toBe('moved@example.org');
+
+    const other = await newUser('long@example.org', { name: '<img src=x onerror=alert(1)>'.repeat(10) });
+    const name = (await profileOf(other)).display_name as string;
+    expect(name.length).toBeLessThanOrEqual(60);
+    expect(name).not.toMatch(/[<>]/);
+  });
+
+  it('range les âges en tranches', async () => {
+    const band = async (year: number) => (await admin<{ b: string }>(`select private.age_band($1::smallint) as b`, [year]))[0].b;
+    expect(await band(THIS_YEAR - 16)).toBe('16-17');
+    expect(await band(THIS_YEAR - 20)).toBe('18-24');
+    expect(await band(THIS_YEAR - 30)).toBe('25-34');
+    expect(await band(THIS_YEAR - 40)).toBe('35-44');
+    expect(await band(THIS_YEAR - 50)).toBe('45-54');
+    expect(await band(THIS_YEAR - 60)).toBe('55-64');
+    expect(await band(THIS_YEAR - 70)).toBe('65+');
+  });
+});
+
+describe('offres et abonnements', () => {
+  it('donne l\'offre gratuite à tout le monde, avec toutes les fonctions pour le moment', async () => {
+    for (const caller of [{ role: 'anon' as const }, as(await newUser('free@example.org'))]) {
+      expect(await rpc('my_entitlements', {}, caller)).toEqual({ plan: 'free', name: 'Gratuit', status: 'active', source: 'default', validUntil: null, cancelAtPeriodEnd: false, features: ['*'] });
+    }
+  });
+
+  it('applique un droit accordé à la main tant qu\'il dure', async () => {
+    const id = await newUser('grant@example.org');
+    await admin(`select admin.grant_plan($1, 'pro', 30, 'promo', 'essai')`, [id]);
+    const granted = await rpc('my_entitlements', {}, as(id));
+    expect(granted).toMatchObject({ plan: 'pro', source: 'grant', status: 'active' });
+    expect(granted.validUntil as number).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+
+    const lapsed = await newUser('lapsed@example.org');
+    await admin(`insert into public.entitlement_grants (user_id, plan_id, reason, starts_at, ends_at) values ($1, 'pro', 'beta', now() - interval '10 days', now() - interval '1 day')`, [lapsed]);
+    expect(await rpc('my_entitlements', {}, as(lapsed))).toMatchObject({ plan: 'free', source: 'default' });
+
+    const forever = await newUser('founder@example.org');
+    await admin(`select admin.grant_plan($1, 'pro', null, 'founder')`, [forever]);
+    expect(await rpc('my_entitlements', {}, as(forever))).toMatchObject({ plan: 'pro', source: 'grant', validUntil: null });
+    await expect(admin(`select admin.grant_plan(gen_random_uuid(), 'pro')`)).rejects.toThrow(/Compte inconnu/);
+  });
+
+  it('suit l\'état de l\'abonnement : en cours, résilié, en retard de paiement, essai', async () => {
+    const check = async (email: string, row: SubscriptionRow, expected: Json) => {
+      const id = await newUser(email);
+      await subscribe(id, row);
+      expect(await rpc('my_entitlements', {}, as(id)), email).toMatchObject(expected);
+    };
+    await check('sub-active@example.org', {}, { plan: 'pro', source: 'subscription', status: 'active' });
+    await check('sub-canceled@example.org', { status: 'canceled' }, { plan: 'free', source: 'default' });
+    await check('sub-lapsed@example.org', { periodEnd: new Date(Date.now() - 86_400_000).toISOString() }, { plan: 'free' });
+    await check('sub-grace@example.org', { status: 'past_due', periodEnd: daysFromNow(-1), graceUntil: daysFromNow(3) }, { plan: 'pro', status: 'past_due' });
+    await check('sub-grace-over@example.org', { status: 'past_due', periodEnd: daysFromNow(-5), graceUntil: daysFromNow(-1) }, { plan: 'free' });
+    await check('sub-trial@example.org', { status: 'trialing', periodEnd: null, trialEnd: daysFromNow(5) }, { plan: 'pro', status: 'trialing' });
+    await check('sub-trial-over@example.org', { status: 'trialing', periodEnd: null, trialEnd: daysFromNow(-1) }, { plan: 'free' });
+    await check('sub-paused@example.org', { status: 'paused' }, { plan: 'free' });
+  });
+
+  it('préfère l\'abonnement au droit accordé à rang égal, et le meilleur rang sinon', async () => {
+    await admin(`insert into public.plans (id, name, rank, features) values ('team', 'Équipe', 20, '["liveShare"]') on conflict do nothing`);
+    const id = await newUser('both@example.org');
+    await admin(`select admin.grant_plan($1, 'pro', 30)`, [id]);
+    await subscribe(id);
+    expect(await rpc('my_entitlements', {}, as(id))).toMatchObject({ plan: 'pro', source: 'subscription' });
+    await subscribe(id, { plan: 'team', ref: 'sub_team' });
+    expect(await rpc('my_entitlements', {}, as(id))).toMatchObject({ plan: 'team', features: ['liveShare'] });
+  });
+
+  it('un même abonnement d\'un fournisseur ne s\'enregistre qu\'une fois, et les tables restent fermées', async () => {
+    const id = await newUser('dup@example.org');
+    await subscribe(id, { ref: 'sub_dup' });
+    await expect(subscribe(id, { ref: 'sub_dup' })).rejects.toThrow(/subscriptions_provider_ref_idx|duplicate key/);
+    await admin(`insert into public.billing_events (provider, event_id, type, payload) values ('stripe', 'evt_1', 'invoice.paid', '{}')`);
+    await expect(admin(`insert into public.billing_events (provider, event_id, type, payload) values ('stripe', 'evt_1', 'invoice.paid', '{}')`)).rejects.toThrow(/duplicate key/);
+
+    for (const role of ['anon', 'authenticated'] as const) {
+      await db.exec(`set role ${role}`);
+      try {
+        for (const table of ['public.consents', 'public.plans', 'public.subscriptions', 'public.entitlement_grants', 'public.billing_events']) {
+          await expect(db.query(`select * from ${table}`), `${role} ${table}`).rejects.toThrow(/permission denied/);
+        }
+        await expect(db.query(`select admin.grant_plan(gen_random_uuid(), 'pro')`)).rejects.toThrow(/permission denied/);
+      } finally {
+        await db.exec('reset role');
+      }
+    }
+    await db.exec('set role anon');
+    try {
+      for (const fn of ['record_consent', 'update_my_profile', 'get_my_profile', 'export_my_data']) {
+        await expect(db.query(`select public.${fn}()`), fn).rejects.toThrow(/permission denied|does not exist/);
+      }
+    } finally {
+      await db.exec('reset role');
+    }
+  });
+
+  it('refuse de supprimer un compte dont l\'abonnement se renouvelle, puis garde l\'écriture sans identité', async () => {
+    const id = await newUser('quit@example.org');
+    await consent(id, 'terms');
+    await subscribe(id, { ref: 'sub_quit' });
+    expect(await rpc('delete_my_account', {}, as(id))).toEqual({ error: 'active_subscription' });
+    expect(await admin(`select 1 from auth.users where id = $1`, [id])).toHaveLength(1);
+
+    await admin(`update public.subscriptions set cancel_at_period_end = true where provider_ref = 'sub_quit'`);
+    expect(await rpc('delete_my_account', {}, as(id))).toEqual({ ok: true });
+    expect(await admin(`select 1 from auth.users where id = $1`, [id])).toHaveLength(0);
+    expect(await admin(`select 1 from public.consents where user_id = $1`, [id])).toHaveLength(0);
+    expect(await admin(`select user_id from public.subscriptions where provider_ref = 'sub_quit' and user_id is null`)).toHaveLength(1);
+
+    const manual = await newUser('manual@example.org');
+    await subscribe(manual, { provider: 'manual', ref: null });
+    expect(await rpc('delete_my_account', {}, as(manual))).toEqual({ ok: true });
+  });
+});
+
+describe('export des données et administration des comptes', () => {
+  it('exporte tout ce que le service garde, sans identifiant interne, et limite les demandes', async () => {
+    const id = await newUser('export@example.org', { name: 'Export' });
+    await consent(id, 'terms');
+    await consent(id, 'demographics');
+    await rpc('update_my_profile', { p_patch: { gender: 'other', country: 'DE' } }, as(id));
+    await rpc('log_events', { p_device: '7a7a7a7a-3b3b-4c4c-8d8d-9e9e9e9e9e9e', p_events: [{ name: 'app_open' }] }, { role: 'authenticated', sub: id, ip: '9.9.9.9' });
+    await rpc('submit_feedback', { p_kind: 'idea', p_message: 'Une idée pour l\'export des données' }, { role: 'authenticated', sub: id, ip: '9.9.9.9' });
+
+    const data = await rpc('export_my_data', {}, as(id));
+    expect(data.account).toMatchObject({ id, email: 'export@example.org' });
+    expect(data.profile).toMatchObject({ display_name: 'Export', gender: 'other', country: 'DE', demographics_opt_in: true });
+    expect(data.profile).not.toHaveProperty('user_id');
+    expect((data.consents as Json[]).map((c) => c.kind)).toEqual(['terms', 'demographics']);
+    expect((data.usageEvents as Json[]).map((e) => e.name)).toEqual(['app_open']);
+    expect((data.feedback as Json[])[0]).toMatchObject({ kind: 'idea' });
+    expect(data.subscriptions).toEqual([]);
+
+    for (let i = 0; i < 4; i++) expect(await rpc('export_my_data', {}, as(id))).toHaveProperty('exportedAt');
+    expect(await rpc('export_my_data', {}, as(id))).toEqual({ error: 'rate_limited' });
+    expect(await rpc('export_my_data', {}, { role: 'authenticated', sub: '' })).toEqual({ error: 'unauthorized' });
+  });
+
+  it('résume les comptes, les accords et les profils détaillés pour le tableau de bord', async () => {
+    const id = await newUser('board@example.org');
+    await consent(id, 'demographics');
+    await rpc('update_my_profile', { p_patch: { birth_year: THIS_YEAR - 30, gender: 'female', country: 'CH', activities: ['moto'], riding_frequency: 'monthly', purposes: ['touring'] } }, as(id));
+    await subscribe(id, { ref: 'sub_board' });
+
+    const users = await admin<{ email: string; plan: string; age_band: string; gender: string; demographics_opt_in: boolean }>(`select email, plan, age_band, gender, demographics_opt_in from admin.users where email = 'board@example.org'`);
+    expect(users).toEqual([{ email: 'board@example.org', plan: 'pro', age_band: '25-34', gender: 'female', demographics_opt_in: true }]);
+    const dims = await admin<{ dimension: string; value: string }>(`select dimension, value from admin.demographics`);
+    for (const dimension of ['age', 'gender', 'country', 'activity', 'frequency', 'purpose']) expect(dims.some((d) => d.dimension === dimension), dimension).toBe(true);
+    expect((await admin<{ users: string }>(`select users from admin.plan_summary where plan = 'pro'`)).length).toBeGreaterThan(0);
+    const summary = (await admin<{ accounts: string; demographics: string }>(`select accounts, demographics from admin.consents_summary`))[0];
+    expect(Number(summary.accounts)).toBeGreaterThan(0);
+    expect(Number(summary.demographics)).toBeGreaterThan(0);
+    expect((await admin(`select 1 from admin.subscriptions_overview where email = 'board@example.org'`)).length).toBe(1);
   });
 });

@@ -93,9 +93,9 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest}'],
           // La page de test « affichage téléphone » et la page de suivi en direct (autonome, ouverte par des personnes qui n'ont pas l'application) ne sont ni mises hors ligne ni remplacées par l'application.
-          globIgnores: ['phone.html', 'demo-services.js', 'live.html'],
+          globIgnores: ['phone.html', 'demo-services.js', 'live.html', 'account.html', 'privacy.html', 'terms.html'],
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/phone\.html/, /^\/live\.html/, /^\/api\//],
+          navigateFallbackDenylist: [/^\/phone\.html/, /^\/live\.html/, /^\/account\.html/, /^\/privacy\.html/, /^\/terms\.html/, /^\/api\//],
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           // Cartes téléchargées pour l'usage hors ligne (voir public/offline-tiles-sw.js).
@@ -105,7 +105,7 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       // Deux pages : l'application et la page de suivi en direct.
-      rollupOptions: { input: { main: fileURLToPath(new URL('./index.html', import.meta.url)), live: fileURLToPath(new URL('./live.html', import.meta.url)) } },
+      rollupOptions: { input: { main: fileURLToPath(new URL('./index.html', import.meta.url)), live: fileURLToPath(new URL('./live.html', import.meta.url)), account: fileURLToPath(new URL('./account.html', import.meta.url)) } },
       // MapLibre (~1 Mo) est isolé dans son propre chunk chargé à la demande.
       chunkSizeWarningLimit: 1100,
     },

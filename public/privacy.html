@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Politique de confidentialité · Groad</title>
+    <style>
+      :root { --fg: #1c1b19; --bg: #faf9f6; --muted: #5d5a54; --line: #dedad2; --accent: #a64b00; }
+      @media (prefers-color-scheme: dark) { :root { --fg: #f1efe9; --bg: #161513; --muted: #b3afa6; --line: #38352f; --accent: #ffa44d; } }
+      body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, sans-serif; }
+      main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+      h1 { font-size: 1.75rem; line-height: 1.25; margin: 1rem 0 0.25rem; }
+      h2 { font-size: 1.2rem; margin: 2rem 0 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+      p, li { margin: 0.5rem 0; }
+      ul { padding-left: 1.25rem; }
+      a { color: var(--accent); }
+      .muted { color: var(--muted); font-size: 0.9rem; }
+      table { border-collapse: collapse; width: 100%; font-size: 0.92rem; margin: 0.75rem 0; }
+      th, td { border: 1px solid var(--line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+      th { background: color-mix(in srgb, var(--line) 40%, transparent); }
+      nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav class="muted"><a href="/">Groad</a><a href="#fr">Français</a><a href="#en">English</a><a href="terms.html">Conditions d'utilisation</a></nav>
+
+      <section id="fr" lang="fr">
+        <h1>Politique de confidentialité</h1>
+        <p class="muted">Version 2026-12-30. Cette page décrit les données que Groad traite, pourquoi, combien de temps, et comment exercer vos droits.</p>
+
+        <h2>1. Qui est responsable</h2>
+        <p>Groad est édité par <strong>Grosp</strong>, responsable du traitement au sens de la loi suisse sur la protection des données (LPD) et, pour les personnes situées dans l'Union européenne, du RGPD.</p>
+        <p>Contact pour toute question ou demande sur vos données : <strong>clement.grsperrin25@gmail.com</strong>, ou le formulaire « Suggestions » de l'application (Outils › Suggestions).</p>
+
+        <h2>2. L'essentiel</h2>
+        <ul>
+          <li>Vos parcours, traces, photos, véhicules, profils d'appareil et réglages <strong>restent sur votre appareil</strong>.</li>
+          <li>Rien n'est envoyé à un serveur tant que vous n'utilisez pas une fonction qui en a besoin (suivi en direct, compte en ligne, synchronisation, suggestions, services de carte).</li>
+          <li>Pas de publicité, pas de revente de données, pas de traceur publicitaire.</li>
+          <li>Les statistiques d'usage et le profil détaillé sont <strong>facultatifs, désactivés par défaut</strong>, et se retirent à tout moment.</li>
+          <li>Un compte en ligne demande d'avoir <strong>16 ans ou plus</strong>.</li>
+        </ul>
+
+        <h2>3. Données gardées sur l'appareil</h2>
+        <p>Profils de l'appareil (nom, mot de passe facultatif conservé sous forme d'empreinte), parcours, traces et positions enregistrées, photos, véhicules, réglages. Ils sont stockés dans le navigateur ou l'application (localStorage, IndexedDB) et ne nous sont pas transmis. Vous pouvez les exporter en fichier ou les effacer depuis l'application.</p>
+        <p>Votre position GPS sert à l'affichage, à la navigation et à l'enregistrement sur l'appareil. Sous Android, un service au premier plan (avec notification) la garde écran verrouillé, seulement pendant un enregistrement, une navigation ou un partage en direct.</p>
+
+        <h2>4. Données envoyées au service en ligne</h2>
+        <p>Le service en ligne est une base de données hébergée chez Supabase (infrastructure cloud). Les tables sont fermées : l'application n'appelle que des fonctions qui valident, limitent le débit et enregistrent.</p>
+        <table>
+          <thead><tr><th>Fonction</th><th>Données</th><th>Quand</th><th>Conservation</th></tr></thead>
+          <tbody>
+            <tr><td>Suivi en direct</td><td>Position, précision, vitesse, cap, nom du partage, tracé et heure de retour si vous les ajoutez</td><td>Seulement quand vous démarrez un partage</td><td>12 h après la dernière mise à jour, 1 h après l'arrêt ; lisible par toute personne qui a le lien</td></tr>
+            <tr><td>Compte en ligne</td><td>Adresse e-mail, mot de passe (haché par le service d'authentification), nom affiché, plateforme, version, langue, nombre de jours d'activité, registre de vos accords (type, version, date, empreinte salée de l'adresse IP)</td><td>Quand vous créez un compte</td><td>Jusqu'à la suppression du compte</td></tr>
+            <tr><td>Profil détaillé (facultatif)</td><td>Année de naissance, genre, pays, types de véhicules, fréquence de sortie, usages</td><td>Seulement avec votre accord, que vous pouvez retirer</td><td>Effacé au retrait de l'accord ou à la suppression du compte</td></tr>
+            <tr><td>Statistiques d'usage (facultatif)</td><td>Noms d'évènements (panneau ouvert, navigation lancée…), identifiant aléatoire de l'installation, version, plateforme ; liés à votre compte si vous êtes connecté. Jamais de position, de parcours, de nom ni de photo</td><td>Seulement si vous les activez</td><td>400 jours</td></tr>
+            <tr><td>Suggestions et rapports de plantage</td><td>Votre message, un contact facultatif, informations techniques (version, navigateur, écran, langue)</td><td>Quand vous appuyez sur « Envoyer »</td><td>Le temps de les traiter, puis effacés ou anonymisés</td></tr>
+            <tr><td>Synchronisation chiffrée</td><td>Une sauvegarde chiffrée sur votre appareil (AES-256) : nous ne pouvons pas la lire</td><td>Quand vous l'utilisez</td><td>365 jours après le dernier envoi</td></tr>
+            <tr><td>Nouveautés par e-mail (facultatif)</td><td>Votre adresse e-mail</td><td>Seulement avec votre accord</td><td>Jusqu'au retrait de l'accord</td></tr>
+          </tbody>
+        </table>
+        <p>L'adresse IP n'est jamais gardée telle quelle : elle sert, salée puis hachée, à limiter les abus et à prouver un accord.</p>
+
+        <h2>5. Services tiers</h2>
+        <p>Quand vous utilisez certaines fonctions, votre appareil contacte directement ces services, qui reçoivent au minimum votre adresse IP et la requête : fonds de carte et relief (OpenFreeMap, tuiles d'altitude AWS), couches facultatives (OpenStreetMap, OpenTopoMap, EOX, Waymarked Trails), itinéraire automatique (brouter.de), recherche d'adresse (photon.komoot.io, nominatim.openstreetmap.org, geocoding-api.open-meteo.com), analyse de traces (overpass-api.de), météo (api.open-meteo.com), connexion Google facultative (accounts.google.com). Les services de calcul d'itinéraire, de recherche, d'analyse et de météo ne sont contactés qu'avec votre accord, réglable dans les paramètres. Le site est hébergé chez Netlify, qui peut enregistrer des journaux d'accès.</p>
+
+        <h2>6. Bases légales</h2>
+        <p>Fournir le service que vous demandez (compte, suivi en direct, synchronisation) ; votre consentement (statistiques d'usage, profil détaillé, nouveautés par e-mail, services tiers facultatifs) ; notre intérêt légitime à assurer la sécurité du service et à limiter les abus.</p>
+
+        <h2>7. Vos droits</h2>
+        <ul>
+          <li><strong>Accès et portabilité</strong> : Paramètres › Compte en ligne › « Exporter mes données » (fichier JSON).</li>
+          <li><strong>Rectification</strong> : vous modifiez votre profil dans la même section.</li>
+          <li><strong>Effacement</strong> : « Supprimer mon compte en ligne » efface le compte, le profil, les accords et les statistiques. Si un abonnement payant est en cours, il faut d'abord le résilier ; les écritures de paiement que la loi oblige à conserver perdent alors leur identité.</li>
+          <li><strong>Retrait d'un accord</strong> : les interrupteurs de la même section, à tout moment. Retirer le profil détaillé efface ces informations.</li>
+          <li><strong>Réclamation</strong> : auprès du Préposé fédéral à la protection des données et à la transparence (Suisse) ou de l'autorité de protection des données de votre pays.</li>
+        </ul>
+        <p>Pour toute autre demande, écrivez au contact indiqué en haut de cette page.</p>
+
+        <h2>8. Sécurité</h2>
+        <p>Échanges chiffrés (HTTPS) ; tables de la base fermées et protégées par des règles d'accès ; limitation du débit ; mots de passe hachés par le service d'authentification ; sauvegardes de synchronisation chiffrées de bout en bout. Aucune mesure n'est parfaite : signalez toute faille au contact ci-dessus.</p>
+
+        <h2>9. Offres payantes</h2>
+        <p>Aucune offre payante n'existe aujourd'hui. Si elle est introduite, le paiement sera traité par le magasin d'applications (Google Play, App Store) ou un prestataire de paiement : nous ne recevons ni ne gardons vos coordonnées bancaires, seulement l'état de votre abonnement. Cette page sera mise à jour avant toute ouverture.</p>
+
+        <h2>10. Transferts hors de Suisse et de l'Union européenne</h2>
+        <p>Les services tiers listés ci-dessus et nos prestataires d'hébergement peuvent traiter des données hors de Suisse et de l'Union européenne ; ils s'appuient alors sur les garanties reconnues (clauses contractuelles types ou décision d'adéquation).</p>
+
+        <h2>11. Modifications</h2>
+        <p>Cette page porte un numéro de version. En cas de changement de fond, le numéro change et l'application vous demande d'accepter de nouveau.</p>
+      </section>
+
+      <section id="en" lang="en">
+        <h1>Privacy policy</h1>
+        <p class="muted">Version 2026-12-30. This page explains what data Groad processes, why, for how long, and how to exercise your rights.</p>
+
+        <h2>1. Who is responsible</h2>
+        <p>Groad is published by <strong>Grosp</strong>, the controller under the Swiss Federal Act on Data Protection and, for people in the European Union, the GDPR. Contact: <strong>clement.grsperrin25@gmail.com</strong>, or the in-app "Suggestions" form (Tools › Suggestions).</p>
+
+        <h2>2. In short</h2>
+        <ul>
+          <li>Your routes, tracks, photos, vehicles, device profiles and settings <strong>stay on your device</strong>.</li>
+          <li>Nothing is sent to a server unless you use a feature that needs one (live sharing, online account, sync, suggestions, map services).</li>
+          <li>No advertising, no sale of data, no advertising trackers.</li>
+          <li>Usage statistics and the detailed profile are <strong>optional and off by default</strong>, and can be withdrawn at any time.</li>
+          <li>An online account requires you to be <strong>16 or older</strong>.</li>
+        </ul>
+
+        <h2>3. Data kept on your device</h2>
+        <p>Device profiles (name, optional password kept as a hash), routes, recorded tracks and positions, photos, vehicles, settings. They live in the browser or the app (localStorage, IndexedDB) and are not sent to us. You can export or erase them from the app. Your GPS position is used on the device for display, navigation and recording. On Android a foreground service (with a notification) keeps it running with the screen locked, only during a recording, a navigation or a live share.</p>
+
+        <h2>4. Data sent to the online service</h2>
+        <p>The online service is a database hosted by Supabase (cloud infrastructure). Tables are closed: the app only calls functions that validate, rate-limit and store.</p>
+        <ul>
+          <li><strong>Live sharing</strong>: position, accuracy, speed, heading, share name, route and return time if you add them; only when you start a share; kept 12 h after the last update and 1 h after it ends; readable by anyone with the link.</li>
+          <li><strong>Online account</strong>: email address, password (hashed by the authentication service), display name, platform, version, language, number of active days, a record of your consents (type, version, date, salted hash of the IP address); until the account is deleted.</li>
+          <li><strong>Detailed profile (optional)</strong>: year of birth, gender, country, vehicle types, how often you go out, uses; only with your consent, erased when you withdraw it or delete the account.</li>
+          <li><strong>Usage statistics (optional)</strong>: event names, a random installation identifier, version, platform, linked to your account when signed in; never position, routes, names or photos; kept 400 days.</li>
+          <li><strong>Suggestions and crash reports</strong>: your message, an optional contact, technical details; when you press "Send".</li>
+          <li><strong>Encrypted sync</strong>: a backup encrypted on your device (AES-256) that we cannot read; kept 365 days after the last upload.</li>
+          <li><strong>News by email (optional)</strong>: your email address, only with your consent.</li>
+        </ul>
+        <p>IP addresses are never stored as such: they are salted and hashed to limit abuse and to evidence a consent.</p>
+
+        <h2>5. Third-party services</h2>
+        <p>When you use some features your device contacts these services directly; they receive at least your IP address and the request: map and terrain tiles (OpenFreeMap, AWS terrain tiles), optional layers (OpenStreetMap, OpenTopoMap, EOX, Waymarked Trails), automatic routing (brouter.de), address search (photon.komoot.io, nominatim.openstreetmap.org, geocoding-api.open-meteo.com), track analysis (overpass-api.de), weather (api.open-meteo.com), optional Google sign-in (accounts.google.com). Routing, search, analysis and weather are only contacted with your consent, adjustable in settings. The site is hosted by Netlify, which may keep access logs.</p>
+
+        <h2>6. Legal bases</h2>
+        <p>Providing the service you ask for; your consent (usage statistics, detailed profile, news by email, optional third-party services); our legitimate interest in keeping the service secure and limiting abuse.</p>
+
+        <h2>7. Your rights</h2>
+        <ul>
+          <li><strong>Access and portability</strong>: Settings › Online account › "Export my data" (JSON file).</li>
+          <li><strong>Rectification</strong>: edit your profile in the same section.</li>
+          <li><strong>Erasure</strong>: "Delete my online account" erases the account, profile, consents and statistics. If a paid subscription is running it must be cancelled first; payment records the law requires us to keep lose their identity.</li>
+          <li><strong>Withdraw a consent</strong>: the switches in the same section, at any time. Withdrawing the detailed profile erases that information.</li>
+          <li><strong>Complaint</strong>: to the Swiss Federal Data Protection and Information Commissioner or to the data protection authority of your country.</li>
+        </ul>
+
+        <h2>8. Security</h2>
+        <p>Encrypted transport (HTTPS); closed database tables protected by access rules; rate limiting; passwords hashed by the authentication service; sync backups encrypted end to end. No measure is perfect: report any flaw to the contact above.</p>
+
+        <h2>9. Paid plans</h2>
+        <p>There is no paid plan today. If one is introduced, payment will be handled by the app store (Google Play, App Store) or a payment provider: we do not receive or keep your card details, only the state of your subscription. This page will be updated before any launch.</p>
+
+        <h2>10. Transfers outside Switzerland and the EU</h2>
+        <p>The third-party services above and our hosting providers may process data outside Switzerland and the EU, relying on recognised safeguards (standard contractual clauses or an adequacy decision).</p>
+
+        <h2>11. Changes</h2>
+        <p>This page carries a version number. On a material change the number changes and the app asks you to accept again.</p>
+      </section>
+    </main>
+  </body>
+</html>

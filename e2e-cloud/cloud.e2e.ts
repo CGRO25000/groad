@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { FIX, LIVE_ID, LIVE_KEY, mockGps } from '../e2e/liveApiMock';
 import { trackProblems } from '../e2e/support';
@@ -40,6 +41,8 @@ async function mockAuth(page: Page): Promise<void> {
     }
     if (path.endsWith('/signup')) return route.fulfill({ json: { ...session, user: { ...user, identities: [{ id: 'x' }] } } });
     if (path.endsWith('/logout')) return route.fulfill({ status: 204 });
+    if (path.endsWith('/recover')) return route.fulfill({ json: {} });
+    if (path.endsWith('/user')) return route.fulfill({ json: user });
     return route.fulfill({ status: 404, json: {} });
   });
 }
@@ -113,6 +116,7 @@ test.describe('compte en ligne', () => {
     const settings = await openSettings(page);
     await settings.getByRole('textbox', { name: 'Adresse e-mail' }).fill('nouveau@example.org');
     await settings.getByLabel('Mot de passe (8 caractères minimum)').fill('motdepasse1');
+    await settings.getByRole('checkbox', { name: /J'ai 16 ans ou plus/ }).check();
     await settings.getByRole('button', { name: 'Créer un compte' }).click();
     await expect(settings.getByText('Connecté : moi@example.org')).toBeVisible();
   });
@@ -136,6 +140,244 @@ test.describe('compte en ligne', () => {
     expect(calls.delete_my_account).toHaveLength(1);
     expect(calls.delete_my_account[0].auth).toBe(`Bearer ${ACCESS}`);
     await expect(settings.getByRole('button', { name: 'Se connecter', exact: true })).toBeVisible();
+  });
+});
+
+// Profil en ligne tel que le renvoie get_my_profile ; les fonctions simulées en gardent l'état comme le ferait la base.
+const LEGAL = '2026-12-30';
+const emptyDetails = { birthYear: null, gender: null, country: null, activities: [], ridingFrequency: null, purposes: [] };
+
+function accountReplies(initial: Record<string, unknown> = {}) {
+  const state: Record<string, any> = {
+    email: 'moi@example.org',
+    displayName: 'Moi',
+    createdAt: 1_760_000_000_000,
+    details: emptyDetails,
+    consents: { terms: { version: LEGAL, at: 1 }, privacy: { version: LEGAL, at: 1 }, age: { at: 1 }, analytics: false, demographics: false, marketing: false },
+    entitlements: { plan: 'free', name: 'Gratuit', status: 'active', source: 'default', validUntil: null, cancelAtPeriodEnd: false, features: ['*'] },
+    ...initial,
+  };
+  return {
+    get_my_profile: () => state,
+    record_consent: (body: Record<string, unknown>) => {
+      const kind = String(body.p_kind);
+      const granted = body.p_granted === true;
+      if (['analytics', 'demographics', 'marketing'].includes(kind)) state.consents = { ...state.consents, [kind]: granted };
+      else state.consents = { ...state.consents, [kind]: { version: body.p_version, at: 2 } };
+      if (kind === 'demographics' && !granted) state.details = emptyDetails;
+      return { ok: true };
+    },
+    update_my_profile: (body: Record<string, unknown>) => {
+      const p = body.p_patch as Record<string, unknown>;
+      state.details = { birthYear: p.birth_year, gender: p.gender, country: p.country, activities: p.activities ?? [], ridingFrequency: p.riding_frequency, purposes: p.purposes ?? [] };
+      return { ok: true };
+    },
+    export_my_data: () => ({ exportedAt: 1, account: { email: 'moi@example.org' } }),
+  };
+}
+
+async function signInAs(settings: ReturnType<Page['getByRole']>) {
+  await settings.getByRole('textbox', { name: 'Adresse e-mail' }).fill('moi@example.org');
+  await settings.getByLabel('Mot de passe (8 caractères minimum)').fill('motdepasse1');
+  await settings.getByRole('button', { name: 'Se connecter', exact: true }).click();
+  await expect(settings.getByText('Connecté : moi@example.org')).toBeVisible();
+}
+
+test.describe('profil en ligne', () => {
+  test('affiche l\'offre et n\'enregistre le profil détaillé qu\'après accord, qui se retire à tout moment', async ({ page }) => {
+    const problems = trackProblems(page);
+    const calls = await mockRpc(page, accountReplies());
+    await mockAuth(page);
+    await page.goto('/');
+    const settings = await openSettings(page);
+    await signInAs(settings);
+
+    await expect(settings.getByText('Offre : Gratuit')).toBeVisible();
+    await expect(settings.getByText('Toutes les fonctions sont incluses pour le moment.')).toBeVisible();
+    await expect(settings.getByLabel('Année de naissance')).toHaveCount(0);
+
+    await settings.getByRole('switch', { name: /Renseigner mon profil détaillé/ }).click();
+    await expect(settings.getByLabel('Année de naissance')).toBeVisible();
+    expect(calls.record_consent.at(-1)?.body).toEqual({ p_kind: 'demographics', p_version: LEGAL, p_granted: true });
+
+    await settings.getByLabel('Année de naissance').fill('2015');
+    await settings.getByRole('button', { name: 'Enregistrer le profil' }).click();
+    await expect(settings.getByRole('alert').filter({ hasText: '16 ans' })).toBeVisible();
+    expect(calls.update_my_profile).toBeUndefined();
+
+    await settings.getByLabel('Année de naissance').fill('1985');
+    await settings.getByLabel('Genre').selectOption('female');
+    await settings.getByLabel('Pays', { exact: true }).selectOption('CH');
+    await settings.getByRole('checkbox', { name: 'Moto' }).check();
+    await settings.getByRole('checkbox', { name: 'Voiture' }).check();
+    await settings.getByLabel('Fréquence de sortie').selectOption('weekly');
+    await settings.getByRole('checkbox', { name: 'Sport' }).check();
+    await settings.getByRole('button', { name: 'Enregistrer le profil' }).click();
+    await expect(page.getByText('Profil enregistré.')).toBeVisible();
+    expect(calls.update_my_profile).toHaveLength(1);
+    expect(calls.update_my_profile[0].auth).toBe(`Bearer ${ACCESS}`);
+    expect(calls.update_my_profile[0].body).toEqual({
+      p_patch: { birth_year: 1985, gender: 'female', country: 'CH', activities: ['moto', '4x4'], riding_frequency: 'weekly', purposes: ['sport'] },
+    });
+    await expect(settings.getByLabel('Année de naissance')).toHaveValue('1985');
+
+    await settings.getByRole('switch', { name: /Renseigner mon profil détaillé/ }).click();
+    await expect(settings.getByLabel('Année de naissance')).toHaveCount(0);
+    expect(calls.record_consent.at(-1)?.body).toEqual({ p_kind: 'demographics', p_version: LEGAL, p_granted: false });
+    expect(problems).toEqual([]);
+  });
+
+  test('invite à accepter les conditions quand le compte ne les a pas encore acceptées', async ({ page }) => {
+    const calls = await mockRpc(page, accountReplies({ consents: { terms: null, privacy: null, age: null, analytics: false, demographics: false, marketing: false } }));
+    await mockAuth(page);
+    await page.goto('/');
+    const settings = await openSettings(page);
+    await signInAs(settings);
+
+    const banner = settings.getByRole('region', { name: 'Conditions à accepter' });
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole('link', { name: "Lire les conditions d'utilisation" })).toHaveAttribute('href', /\/terms\.html$/);
+    await expect(banner.getByRole('link', { name: 'Lire la politique de confidentialité' })).toHaveAttribute('href', /\/privacy\.html$/);
+    await banner.getByRole('button', { name: /J'ai 16 ans ou plus et j'accepte/ }).click();
+    await expect(banner).toHaveCount(0);
+    expect(calls.record_consent.map((c) => (c.body as { p_kind: string }).p_kind)).toEqual(['terms', 'privacy', 'age']);
+  });
+
+  test('créer un compte exige l\'accord, puis l\'enregistre à la première connexion', async ({ page }) => {
+    const calls = await mockRpc(page, accountReplies({ consents: { terms: null, privacy: null, age: null, analytics: false, demographics: false, marketing: false } }));
+    await mockAuth(page);
+    await page.goto('/');
+    const settings = await openSettings(page);
+    await settings.getByRole('textbox', { name: 'Adresse e-mail' }).fill('moi@example.org');
+    await settings.getByLabel('Mot de passe (8 caractères minimum)').fill('motdepasse1');
+    await settings.getByRole('button', { name: 'Créer un compte' }).click();
+    await expect(settings.getByRole('alert')).toContainText('Acceptez les conditions');
+    await expect(settings.getByRole('button', { name: 'Se connecter', exact: true })).toBeVisible();
+
+    await settings.getByRole('checkbox', { name: /J'ai 16 ans ou plus/ }).check();
+    await settings.getByRole('button', { name: 'Créer un compte' }).click();
+    await expect(settings.getByText('Connecté : moi@example.org')).toBeVisible();
+    await expect.poll(() => calls.record_consent?.length ?? 0).toBe(3);
+    expect(calls.record_consent.map((c) => (c.body as { p_kind: string; p_version: string }).p_kind)).toEqual(['terms', 'privacy', 'age']);
+    expect(calls.record_consent.every((c) => (c.body as { p_version: string }).p_version === LEGAL)).toBe(true);
+    await expect(settings.getByRole('region', { name: 'Conditions à accepter' })).toHaveCount(0);
+  });
+
+  test('les statistiques d\'usage suivent le registre des accords, dans les deux sens', async ({ page }) => {
+    const calls = await mockRpc(page, accountReplies({ consents: { terms: { version: LEGAL, at: 1 }, privacy: { version: LEGAL, at: 1 }, age: { at: 1 }, analytics: true, demographics: false, marketing: false } }));
+    await mockAuth(page);
+    await page.goto('/');
+    const settings = await openSettings(page);
+    await signInAs(settings);
+    // Réglage local éteint, accord enregistré allumé : le registre est remis d'accord avec le réglage.
+    await expect.poll(() => calls.record_consent?.length ?? 0).toBe(1);
+    expect(calls.record_consent[0].body).toEqual({ p_kind: 'analytics', p_version: LEGAL, p_granted: false });
+
+    const stats = settings.getByRole('switch', { name: /^Statistiques d'usage anonymes/ });
+    await stats.click();
+    await expect(stats).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => calls.record_consent.length).toBe(2);
+    expect(calls.record_consent[1].body).toEqual({ p_kind: 'analytics', p_version: LEGAL, p_granted: true });
+  });
+
+  test('exporte les données du compte en fichier JSON', async ({ page }) => {
+    await mockRpc(page, accountReplies());
+    await mockAuth(page);
+    await page.goto('/');
+    const settings = await openSettings(page);
+    await signInAs(settings);
+    const download = page.waitForEvent('download');
+    await settings.getByRole('button', { name: 'Exporter mes données' }).click();
+    expect((await download).suggestedFilename()).toBe('groad-donnees-en-ligne.json');
+    await expect(page.getByText('Données exportées.')).toBeVisible();
+  });
+
+  test('sans la migration des comptes, la connexion fonctionne et le profil détaillé n\'apparaît pas', async ({ page }) => {
+    const problems = trackProblems(page);
+    await mockRpc(page);
+    await mockAuth(page);
+    await page.goto('/');
+    const settings = await openSettings(page);
+    await signInAs(settings);
+    await expect(settings.getByText(/^Offre :/)).toHaveCount(0);
+    await expect(settings.getByRole('switch', { name: /Renseigner mon profil détaillé/ })).toHaveCount(0);
+    await expect(settings.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test('est accessible, formulaire déplié', async ({ page }) => {
+    await mockRpc(page, accountReplies({ consents: { terms: { version: LEGAL, at: 1 }, privacy: { version: LEGAL, at: 1 }, age: { at: 1 }, analytics: false, demographics: true, marketing: false } }));
+    await mockAuth(page);
+    await page.goto('/');
+    const settings = await openSettings(page);
+    await signInAs(settings);
+    await expect(settings.getByLabel('Année de naissance')).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== 'running'));
+    const result = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(result.violations.map((v) => `${v.id} (${v.impact}) : ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  });
+});
+
+test.describe('mot de passe oublié et liens reçus par e-mail', () => {
+  test('« Mot de passe oublié » envoie le lien vers la page du compte, sans révéler si l\'adresse est inscrite', async ({ page }) => {
+    await mockRpc(page);
+    await mockAuth(page);
+    await page.goto('/');
+    const settings = await openSettings(page);
+    await settings.getByRole('textbox', { name: 'Adresse e-mail' }).fill('pas-une-adresse');
+    await settings.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+    await expect(settings.getByRole('alert')).toContainText('adresse e-mail valide');
+
+    await settings.getByRole('textbox', { name: 'Adresse e-mail' }).fill('inconnu@example.org');
+    const request = page.waitForRequest((r) => r.url().includes('/auth/v1/recover'));
+    await settings.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+    const sent = await request;
+    expect(new URL(sent.url()).searchParams.get('redirect_to')).toMatch(/\/account\.html$/);
+    expect(sent.postDataJSON()).toMatchObject({ email: 'inconnu@example.org' });
+    await expect(settings.getByText('Si un compte existe pour cette adresse')).toBeVisible();
+  });
+
+  test('le lien de réinitialisation ouvre la page du nouveau mot de passe, qui le change puis invite à se connecter', async ({ page }) => {
+    const problems = trackProblems(page);
+    await mockAuth(page);
+    await page.goto(`/account.html#access_token=${ACCESS}&refresh_token=refresh-e2e&expires_in=3600&token_type=bearer&type=recovery`);
+    await expect(page.getByRole('heading', { name: 'Nouveau mot de passe' })).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== 'running'));
+    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+
+    await page.getByLabel(/^Nouveau mot de passe/).fill('court');
+    await page.getByLabel('Confirmer le mot de passe').fill('court');
+    await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
+    await expect(page.getByRole('alert')).toContainText('au moins 8');
+    await page.getByLabel(/^Nouveau mot de passe/).fill('nouveau-mdp-1');
+    await page.getByLabel('Confirmer le mot de passe').fill('autre-mdp-1');
+    await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
+    await expect(page.getByRole('alert')).toContainText('pas identiques');
+
+    await page.getByLabel('Confirmer le mot de passe').fill('nouveau-mdp-1');
+    const update = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/auth/v1/user'));
+    await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
+    expect((await update).postDataJSON()).toMatchObject({ password: 'nouveau-mdp-1' });
+    await expect(page.getByRole('heading', { name: 'Mot de passe modifié' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ouvrir Groad' })).toHaveAttribute('href', '/');
+    expect(problems).toEqual([]);
+  });
+
+  test('un lien de confirmation d\'adresse, expiré ou incomplet est expliqué', async ({ page }) => {
+    await mockAuth(page);
+    await page.goto(`/account.html#access_token=${ACCESS}&refresh_token=refresh-e2e&expires_in=3600&token_type=bearer&type=signup`);
+    await expect(page.getByRole('heading', { name: 'Adresse confirmée' })).toBeVisible();
+
+    // Un simple changement de fragment ne recharge pas la page : on repart d'une page vierge.
+    await page.goto('about:blank');
+    await page.goto('/account.html#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+    await expect(page.getByRole('heading', { name: 'Lien expiré' })).toBeVisible();
+    await expect(page.getByText(/Mot de passe oublié/)).toBeVisible();
+
+    await page.goto('about:blank');
+    await page.goto('/account.html');
+    await expect(page.getByRole('heading', { name: 'Lien invalide' })).toBeVisible();
   });
 });
 

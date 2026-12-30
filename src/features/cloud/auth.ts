@@ -1,10 +1,13 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { create } from 'zustand';
-import { MIN_PASSWORD_CHARS, isValidEmail } from '@/features/account/accounts';
+import { MIN_PASSWORD_CHARS, activeProfile, isValidEmail } from '@/features/account/accounts';
 import { storageKey } from '@/features/account/namespace';
+import { MIN_AGE } from '@/features/legal/legal';
 import { platformName } from '@/lib/platform';
-import { CLOUD_KEY, CLOUD_URL, cloudConfigured } from './config';
-import { rpc, setTokenSource } from './rpc';
+import { CLOUD_KEY, CLOUD_URL, cloudConfigured, publicLink } from './config';
+import { clearPendingConsents, queuePendingConsents, resetOnlineProfile, syncAfterSignIn } from './profile';
+import { profileMessage } from './profileApi';
+import { CloudError, rpc, setTokenSource } from './rpc';
 
 // Compte en ligne du profil actif (Supabase Auth). Le client Supabase est chargé à la demande : tant que personne ne se connecte, il n'est pas téléchargé.
 export type CloudStatus = 'off' | 'signedOut' | 'signedIn';
@@ -44,10 +47,26 @@ function client(): Promise<SupabaseClient> {
 }
 
 function apply(session: Session | null): void {
+  const was = useCloudStore.getState().status;
   set({ status: session ? 'signedIn' : 'signedOut', email: session?.user.email ?? null });
+  if (session && was !== 'signedIn') void onSignedIn(session.user.email ?? null);
+  else if (!session && was === 'signedIn') resetOnlineProfile();
+}
+
+// Une fois par connexion : activité du profil, accords de l'inscription, profil détaillé et offre.
+async function onSignedIn(email: string | null): Promise<void> {
+  await touchProfile();
+  await syncAfterSignIn(email);
+}
+
+// Page d'arrivée des liens envoyés par e-mail (nouveau mot de passe, adresse confirmée) : elle doit figurer dans les adresses de redirection du service d'authentification.
+export function accountPageUrl(): string {
+  const { origin, base } = publicLink();
+  return `${origin}${base}account.html`;
 }
 
 export function authMessage(error: unknown): string {
+  if (error instanceof CloudError) return profileMessage(error);
   const e = (error ?? {}) as { code?: string; message?: string; status?: number };
   switch (e.code) {
     case 'invalid_credentials':
@@ -80,10 +99,10 @@ export function validateCredentials(email: string, password: string): string | n
 // Une fois par jour au plus : date de dernière activité, plateforme et version dans le profil.
 async function touchProfile(): Promise<void> {
   try {
-    const last = Number(localStorage.getItem(TOUCH_KEY) ?? 0);
+    const last = Number(localStorage.getItem(storageKey(TOUCH_KEY)) ?? 0);
     if (Date.now() - last < DAY_MS) return;
     await rpc('touch_profile', { p_platform: platformName(), p_app: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : null, p_locale: navigator.language });
-    localStorage.setItem(TOUCH_KEY, String(Date.now()));
+    localStorage.setItem(storageKey(TOUCH_KEY), String(Date.now()));
   } catch {
     // Le profil se mettra à jour une prochaine fois.
   }
@@ -108,7 +127,6 @@ export function bootAuth(): void {
     .then((c) => c.auth.getSession())
     .then(({ data }) => {
       apply(data.session);
-      if (data.session) void touchProfile();
     })
     .catch(() => {});
 }
@@ -133,24 +151,43 @@ export function signIn(email: string, password: string): Promise<boolean> {
     const { data, error } = await (await client()).auth.signInWithPassword({ email: email.trim(), password });
     if (error) throw error;
     apply(data.session);
-    void touchProfile();
   });
 }
 
-export function signUp(email: string, password: string): Promise<boolean> {
+export function signUp(email: string, password: string, accepted = false): Promise<boolean> {
   return run(async () => {
     const invalid = validateCredentials(email, password);
     if (invalid) return void set({ error: invalid });
-    const { data, error } = await (await client()).auth.signUp({ email: email.trim(), password });
-    if (error) throw error;
+    if (!accepted) return void set({ error: `Acceptez les conditions d'utilisation et la politique de confidentialité (${MIN_AGE} ans minimum) pour créer un compte.` });
+    // L'accord est gardé jusqu'à la première connexion : la confirmation par e-mail peut venir bien après.
+    queuePendingConsents(email);
+    // Le nom du profil de l'appareil devient le nom du compte.
+    const name = activeProfile(localStorage)?.name;
+    const { data, error } = await (await client()).auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: accountPageUrl(), ...(name ? { data: { name } } : {}) } });
+    if (error) {
+      clearPendingConsents();
+      throw error;
+    }
     // Avec la confirmation par e-mail, Supabase répond sans erreur pour une adresse déjà inscrite : aucune identité n'est alors renvoyée.
-    if (data.user && (data.user.identities?.length ?? 1) === 0) return void set({ error: authMessage({ code: 'user_already_exists' }) });
+    if (data.user && (data.user.identities?.length ?? 1) === 0) {
+      clearPendingConsents();
+      return void set({ error: authMessage({ code: 'user_already_exists' }) });
+    }
     if (data.session) {
       apply(data.session);
-      void touchProfile();
       return;
     }
     set({ info: `Un message de confirmation est envoyé à ${email.trim()} : ouvrez le lien, puis connectez-vous.` });
+  });
+}
+
+// Même réponse que l'adresse soit inscrite ou non : on ne révèle pas quelles adresses ont un compte.
+export function resetPassword(email: string): Promise<boolean> {
+  return run(async () => {
+    if (!isValidEmail(email)) return void set({ error: 'Indiquez une adresse e-mail valide.' });
+    const { error } = await (await client()).auth.resetPasswordForEmail(email.trim(), { redirectTo: accountPageUrl() });
+    if (error) throw error;
+    set({ info: "Si un compte existe pour cette adresse, un message pour choisir un nouveau mot de passe vient d'être envoyé." });
   });
 }
 
