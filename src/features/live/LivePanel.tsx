@@ -112,11 +112,18 @@ function Active() {
         </div>
       </div>
       <LinkBlock id={session.id} name={session.name} withRoute={session.withRoute} />
-      <p className="text-xs text-muted">Gardez Groad ouvert : l’écran reste allumé pendant le partage.</p>
-      <button type="button" onClick={() => void stopLive()} className={`${BUTTON} w-full font-semibold text-danger`}>
-        <Square className="size-4 fill-current" aria-hidden="true" />
-        Arrêter le partage
-      </button>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-xs text-muted">Gardez Groad ouvert : l’écran reste allumé pendant le partage.</p>
+        <button
+          type="button"
+          aria-label="Arrêter le partage"
+          title="Arrêter le partage"
+          onClick={() => void stopLive()}
+          className="grid size-12 shrink-0 place-items-center rounded-full bg-[#dc2626] text-white shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <Square className="size-5 fill-current" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

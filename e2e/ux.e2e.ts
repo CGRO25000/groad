@@ -433,6 +433,24 @@ test.describe('carte épurée sur téléphone', () => {
     await expect(page.getByRole('dialog', { name: 'Couches cartographiques' })).toBeVisible();
   });
 
+  test('les options sont visibles dès l’arrivée, panneau réduit, et l’arrêt est une petite bulle', async ({ page }) => {
+    await page.goto('/');
+    await importSampleTrack(page);
+    await page.getByText('Sortie E2E').first().click();
+    await page.getByRole('button', { name: 'Démarrer la navigation' }).click();
+    await expect(page.getByRole('button', { name: 'Agrandir le panneau de navigation' })).toBeVisible();
+    const options = page.getByRole('button', { name: 'Options de navigation' });
+    await expect(options).toBeVisible();
+    const stop = (await page.getByRole('button', { name: 'Arrêter la navigation' }).boundingBox())!;
+    expect(stop.width).toBeLessThan(60);
+    expect(stop.height).toBeGreaterThanOrEqual(44);
+    await options.click();
+    await expect(page.getByRole('group', { name: 'Options de navigation' }).getByRole('button', { name: 'Partager mon trajet' })).toBeVisible();
+    const menu = (await page.getByRole('group', { name: 'Options de navigation' }).boundingBox())!;
+    expect(menu.x).toBeGreaterThanOrEqual(0);
+    expect(menu.x + menu.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+
   test('la poignée de navigation reste utilisable en paysage', async ({ page }) => {
     await page.goto('/');
     await importSampleTrack(page);
@@ -637,6 +655,8 @@ test.describe('tableau de bord de navigation', () => {
     await page.getByRole('button', { name: 'Tableau de bord' }).click();
     const board = page.getByRole('group', { name: 'Tableau de bord' });
     for (const label of ['Vitesse', 'Cap', 'Altitude', 'Restant', 'Arrivée ≈']) await expect(board.getByText(label, { exact: true })).toBeVisible();
+    // Deux rangées seulement : le tableau de bord laisse de la place à la carte.
+    expect((await board.boundingBox())!.height).toBeLessThan(170);
     const stop = await page.getByRole('button', { name: 'Arrêter la navigation' }).boundingBox();
     expect(stop!.height).toBeGreaterThanOrEqual(55);
     if (isMobile) await page.getByRole('button', { name: 'Options de navigation' }).click();

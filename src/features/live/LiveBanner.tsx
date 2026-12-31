@@ -1,3 +1,4 @@
+import { Square } from 'lucide-react';
 import { useUiStore } from '@/app/uiStore';
 import { stopLive } from './liveController';
 import { useLiveStore } from './liveStore';
@@ -18,8 +19,14 @@ export function LiveBanner() {
       >
         {failing ? 'Position non envoyée' : 'Position partagée'}
       </button>
-      <button type="button" onClick={() => void stopLive()} className="min-h-11 shrink-0 rounded-full bg-surface-2 px-4 text-sm font-semibold text-danger focus-visible:outline-2 focus-visible:outline-accent">
-        Arrêter
+      <button
+        type="button"
+        aria-label="Arrêter"
+        title="Arrêter le partage"
+        onClick={() => void stopLive()}
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-[#dc2626] text-white focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <Square className="size-4 fill-current" aria-hidden="true" />
       </button>
     </section>
   );

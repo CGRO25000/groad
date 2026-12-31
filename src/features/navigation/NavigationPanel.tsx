@@ -46,17 +46,23 @@ function Metric({ label, value, unit }: { label: string; value: string; unit?: s
   );
 }
 
-// Grande valeur du tableau de bord, lisible de loin.
+// Valeur du tableau de bord, lisible de loin ; « wide » pour la vitesse, qui prend deux colonnes.
 function BigMetric({ label, value, unit, wide }: { label: string; value: string; unit?: string; wide?: boolean }) {
   return (
-    <div className={`min-w-0 rounded-2xl bg-surface-2 px-3 py-2 ${wide ? 'col-span-2' : ''}`}>
-      <div className={`truncate leading-none font-bold tabular-nums ${wide ? 'text-6xl' : 'text-3xl'} ${value === '—' ? 'text-muted' : ''}`}>
+    <div className={`min-w-0 rounded-2xl bg-surface-2 px-2 py-1.5 ${wide ? 'col-span-2' : ''}`}>
+      <div className={`truncate leading-none font-bold tabular-nums ${wide ? 'text-5xl' : 'text-xl'} ${value === '—' ? 'text-muted' : ''}`}>
         {value}
-        {unit && <span className="ml-1 text-base font-medium text-muted">{unit}</span>}
+        {unit && <span className="ml-1 text-xs font-medium text-muted">{unit}</span>}
       </div>
-      <div className="mt-1.5 text-xs tracking-wide text-muted uppercase">{label}</div>
+      <div className="mt-1 text-[11px] tracking-wide text-muted uppercase">{label}</div>
     </div>
   );
+}
+
+// « 84,3 km » devient valeur et unité, pour que l'unité reste petite.
+function withUnit(text: string): { value: string; unit?: string } {
+  const i = text.lastIndexOf(' ');
+  return i < 0 ? { value: text } : { value: text.slice(0, i), unit: text.slice(i + 1) };
 }
 
 // Profil d'altitude du parcours suivi, avec la position du véhicule ; le profil enregistré du parcours sert tant que le tracé n'a pas changé (recalcul).
@@ -138,8 +144,8 @@ function Attention() {
 
 const ICON_BUTTON_BASE = 'grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-accent';
 
-// Arrêt en deux touchers (le premier arme, le second confirme) : plus fluide qu'une boîte de dialogue sur téléphone, et protège d'un toucher accidentel.
-function StopButton({ arrived, compact = false }: { arrived: boolean; compact?: boolean }) {
+// Arrêt en deux touchers (le premier arme, le second confirme) : petite bulle rouge qui s'élargit en « Confirmer » ; à l'arrivée, un bouton « Terminer ».
+function StopButton({ arrived, large = false }: { arrived: boolean; large?: boolean }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
@@ -147,21 +153,29 @@ function StopButton({ arrived, compact = false }: { arrived: boolean; compact?: 
     return () => window.clearTimeout(timer);
   }, [armed]);
 
-  const label = arrived ? 'Terminer' : armed ? 'Confirmer l\'arrêt' : compact ? 'Arrêter' : 'Arrêter la navigation';
+  if (arrived) {
+    return (
+      <button
+        type="button"
+        aria-label="Terminer la navigation"
+        onClick={stopNavigation}
+        className="flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-accent px-4 text-lg font-bold text-accent-fg shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <Square className="size-5 fill-current" aria-hidden="true" />
+        Terminer
+      </button>
+    );
+  }
   return (
     <button
       type="button"
-      aria-label={arrived ? 'Terminer la navigation' : armed ? 'Confirmer l\'arrêt de la navigation' : 'Arrêter la navigation'}
-      onClick={() => {
-        if (arrived || armed) stopNavigation();
-        else setArmed(true);
-      }}
-      className={`flex items-center justify-center gap-2 rounded-2xl font-bold shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-        compact ? 'min-h-12 shrink-0 px-4 text-base' : 'min-h-14 w-full gap-3 px-4 text-lg'
-      } ${arrived ? 'bg-accent text-accent-fg' : armed ? 'bg-[#991b1b] text-white ring-2 ring-white' : 'bg-[#dc2626] text-white'}`}
+      aria-label={armed ? 'Confirmer l\'arrêt de la navigation' : 'Arrêter la navigation'}
+      title={armed ? 'Confirmer l\'arrêt de la navigation' : 'Arrêter la navigation'}
+      onClick={() => (armed ? stopNavigation() : setArmed(true))}
+      className={`flex shrink-0 items-center justify-center gap-2 rounded-full font-bold text-white shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${large ? 'h-14 min-w-14' : 'h-12 min-w-12'} ${armed ? 'bg-[#991b1b] px-5 ring-2 ring-white' : 'bg-[#dc2626]'}`}
     >
       <Square className="size-5 fill-current" aria-hidden="true" />
-      {label}
+      {armed && <span className="text-sm">Confirmer</span>}
     </button>
   );
 }
@@ -356,6 +370,30 @@ export default function NavigationPanel() {
       )}
     </>
   );
+  const collapsedBar = collapsed && compact;
+  // Pastille orange, visible dès l'arrivée (panneau réduit : icône seule) ; le menu s'ouvre au-dessus du panneau.
+  const optionsMenu = (iconOnly: boolean) => (
+    <div ref={actionsRef} className="shrink-0">
+      <button
+        ref={actionsButton}
+        type="button"
+        aria-label="Options de navigation"
+        title="Options de navigation"
+        aria-expanded={actionsOpen}
+        aria-controls={actionsOpen ? actionsId : undefined}
+        onClick={() => setActionsOpen((value) => !value)}
+        className={`flex shrink-0 items-center justify-center gap-2 rounded-full font-semibold shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${iconOnly ? 'size-12' : `px-4 ${navDashboard ? 'min-h-14 text-base' : 'min-h-12 text-sm'}`} ${actionsOpen ? 'bg-surface-2 text-fg ring-2 ring-accent' : 'bg-accent text-accent-fg'}`}
+      >
+        <Ellipsis className="size-6" aria-hidden="true" />
+        {!iconOnly && 'Options'}
+      </button>
+      {actionsOpen && (
+        <div id={actionsId} role="group" aria-label="Options de navigation" className="absolute right-3 bottom-[calc(100%+0.5rem)] z-40 max-h-[45dvh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-surface p-1 shadow-xl ring-1 ring-line">
+          {actions}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -374,12 +412,12 @@ export default function NavigationPanel() {
             showOnWide={compact}
           />
         )}
-        {collapsed && compact && (
-          <div className="flex items-center gap-3 px-4 pb-[calc(var(--safe-bottom)+0.75rem)]">
+        {collapsedBar && (
+          <div className="flex items-center gap-2 px-4 pb-[calc(var(--safe-bottom)+0.75rem)]">
             <div className="min-w-0 flex-1">
-              <div className="truncate text-xl leading-6 font-semibold tabular-nums">
+              <div className="truncate text-xl leading-6 font-semibold tabular-nums max-[359px]:text-lg">
                 {formatDistance(remainingM)}
-                <span className="ml-2 text-base font-medium text-muted">
+                <span className="ml-2 text-base font-medium text-muted max-[359px]:ml-1.5 max-[359px]:text-sm">
                   {new Date(now + etaS * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
@@ -397,10 +435,11 @@ export default function NavigationPanel() {
                 {voiceOn ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}
               </button>
             )}
-            <StopButton arrived={false} compact />
+            {optionsMenu(true)}
+            <StopButton arrived={false} />
           </div>
         )}
-        <div className={collapsed && compact ? 'hidden' : 'contents'}>
+        <div className={collapsedBar ? 'hidden' : 'contents'}>
         <header className={`flex items-center gap-2 px-4 pb-2 ${compact ? '' : 'pt-3'}`}>
           <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{name}</h2>
           {photoTarget && !arrived && (
@@ -416,28 +455,7 @@ export default function NavigationPanel() {
               }}
             />
           )}
-          {compact ? (arrived ? null : (
-            <div ref={actionsRef} className="relative shrink-0">
-              <button
-                ref={actionsButton}
-                type="button"
-                aria-label="Options de navigation"
-                title="Options de navigation"
-                aria-expanded={actionsOpen}
-                aria-controls={actionsOpen ? actionsId : undefined}
-                onClick={() => setActionsOpen((value) => !value)}
-                className={`flex shrink-0 items-center gap-2 rounded-full px-4 font-semibold shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${navDashboard ? 'min-h-14 text-base' : 'min-h-12 text-sm'} ${actionsOpen ? 'bg-surface-2 text-fg ring-2 ring-accent' : 'bg-accent text-accent-fg'}`}
-              >
-                <Ellipsis className="size-6" aria-hidden="true" />
-                Options
-              </button>
-              {actionsOpen && (
-                <div id={actionsId} role="group" aria-label="Options de navigation" className="absolute right-0 bottom-[calc(100%+0.5rem)] z-40 max-h-[45dvh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-surface p-1 shadow-xl ring-1 ring-line">
-                  {actions}
-                </div>
-              )}
-            </div>
-          )) : <div className="flex items-center gap-2">{actions}</div>}
+          {compact ? (arrived || collapsedBar ? null : optionsMenu(false)) : <div className="flex items-center gap-2">{actions}</div>}
           {!arrived && !book && (
             <button
               type="button"
@@ -486,11 +504,11 @@ export default function NavigationPanel() {
             ) : (
               <>
                 {navDashboard ? (
-                  <div className="grid grid-cols-2 gap-2" aria-label="Tableau de bord" role="group">
+                  <div className="grid grid-cols-3 gap-1.5" aria-label="Tableau de bord" role="group">
                     <BigMetric wide label="Vitesse" value={speed === null ? dash : formatSpeedKmh(speed)} unit="km/h" />
-                    <BigMetric label="Cap" value={heading === null ? dash : `${Math.round(heading)}° ${cardinal(heading)}`} />
-                    <BigMetric label="Altitude" value={altitude === null ? dash : formatElevation(altitude)} />
-                    <BigMetric label="Restant" value={formatDistance(remainingM)} />
+                    <BigMetric label="Cap" value={heading === null ? dash : `${Math.round(heading)}°`} unit={heading === null ? undefined : cardinal(heading)} />
+                    <BigMetric label="Altitude" {...(altitude === null ? { value: dash } : withUnit(formatElevation(altitude)))} />
+                    <BigMetric label="Restant" {...withUnit(formatDistance(remainingM))} />
                     <BigMetric label="Arrivée ≈" value={new Date(now + etaS * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} />
                   </div>
                 ) : (
@@ -500,17 +518,6 @@ export default function NavigationPanel() {
                     <Metric label="Vitesse" value={speed === null ? dash : formatSpeedKmh(speed)} unit="km/h" />
                   </div>
                 )}
-
-                <div
-                  role="progressbar"
-                  aria-label="Avancement du parcours"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(doneRatio * 100)}
-                  className="h-2 overflow-hidden rounded-full bg-surface-2"
-                >
-                  <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${doneRatio * 100}%` }} />
-                </div>
 
                 {!compact && (
                   <button
@@ -568,7 +575,23 @@ export default function NavigationPanel() {
         )}
 
         <footer className="shrink-0 px-4 pt-2 pb-[calc(var(--safe-bottom)+0.75rem)]">
-          <StopButton arrived={arrived} />
+          {arrived ? (
+            <StopButton arrived />
+          ) : (
+            <div className="flex items-center gap-3">
+              <div
+                role="progressbar"
+                aria-label="Avancement du parcours"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(doneRatio * 100)}
+                className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2"
+              >
+                <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${doneRatio * 100}%` }} />
+              </div>
+              <StopButton arrived={false} large={navDashboard} />
+            </div>
+          )}
         </footer>
         </div>
       </section>

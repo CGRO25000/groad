@@ -38,7 +38,7 @@ La souris remplace le doigt dans le cadre. `npm run phone:touch` ouvre une vraie
 
 ## Outils de terrain
 
-Panneau « Outils » (carte, colonne de gauche) ; « Marquer ici » est aussi sur la carte, à droite.
+Panneau « Outils » (carte, colonne de gauche), classé du plus utile au moins utile ; « Marquer ici » est un bouton de la carte, à droite, et n'est donc pas dans la liste.
 
 - **Marquer ici** : pose un repère à la position GPS en un toucher (danger, passage difficile, barrière, source, point de vue, bivouac), avec note et photos. Il apparaît sur la carte, dans la sauvegarde, et dans le road book des parcours passant à moins de 75 m.
 - **Coordonnées** : position en WGS84 (décimal et DMS), Suisse MN95 (LV95), France Lambert-93 et plus code, copie et message de secours prêt à envoyer. Recherche par coordonnées (tous ces formats, plus code court complété par la zone affichée).

@@ -34,9 +34,14 @@ test.describe('outils de terrain', () => {
     await page.goto('/');
     await openTools(page);
     const tools = page.getByRole('dialog', { name: 'Outils' });
-    for (const name of ['Marquer ici', 'Coordonnées', 'Retour au départ', 'Mesurer', 'Inclinomètre', 'Statistiques', 'Garage']) {
+    const names = ['Suivi en direct', 'Sécurité', 'Retour au départ', 'Cartes hors ligne', 'Coordonnées', 'Mesurer', 'Inclinomètre', 'Statistiques', 'Garage'];
+    for (const name of names) {
       await expect(tools.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
     }
+    // « Marquer ici » est déjà sur la carte ; les outils vont du plus utile au moins utile, de haut en bas.
+    await expect(tools.getByRole('button', { name: /^Marquer ici/ })).toHaveCount(0);
+    const tops = await Promise.all(names.map(async (name) => (await tools.getByRole('button', { name: new RegExp(`^${name}`) }).boundingBox())!.y));
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
     await expect(tools.getByRole('button', { name: /^Retour au départ/ })).toBeDisabled();
   });
 

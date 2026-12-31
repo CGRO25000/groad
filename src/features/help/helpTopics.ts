@@ -143,7 +143,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'Outils de terrain',
     summary: "Repères, coordonnées, retour au départ, mesure, inclinomètre.",
     steps: [
-      "Marquer ici : pose un repère à votre position (danger, source, bivouac…), avec note et photos.",
+      "Marquer ici (bouton de la carte, à droite) : pose un repère à votre position (danger, source, bivouac…), avec note et photos.",
       "Coordonnées : WGS84, LV95, Lambert-93 et plus code ; copie, message de secours et recherche par coordonnées.",
       "Retour au départ : guide par le chemin déjà parcouru (après 150 m avec le GPS actif).",
       "Mesurer : distance, cap et dénivelé entre des points de la carte. Inclinomètre : pente, dévers et cap avec les capteurs du téléphone.",
