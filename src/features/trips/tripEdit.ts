@@ -107,6 +107,16 @@ export function addWaypoint(trip: Trip, point: TripWaypoint): Trip {
   return { ...trip, waypoints: [...list, { ...point, name: placeName(point.name) }] };
 }
 
+// Insère un lieu à une place donnée, jamais avant le départ ni après l'arrivée (sans arrivée encore, il s'ajoute à la suite).
+export function insertWaypoint(trip: Trip, point: TripWaypoint, index: number): Trip {
+  const list = trip.waypoints ?? [];
+  if (list.length >= LIMITS.waypoints || list.some((w) => w.id === point.id)) return trip;
+  const at = list.length < 2 ? list.length : Math.min(Math.max(1, index), list.length - 1);
+  const next = [...list];
+  next.splice(at, 0, { ...point, name: placeName(point.name) });
+  return { ...trip, waypoints: next };
+}
+
 export function removeWaypoint(trip: Trip, id: string): Trip {
   const list = (trip.waypoints ?? []).filter((w) => w.id !== id);
   const out: Trip = { ...trip, waypoints: list };
@@ -143,10 +153,11 @@ export interface AutoDayInfo {
 }
 
 // Étapes issues d'un calcul automatique : ce qui a été saisi à la main est conservé, les propositions du calcul précédent sont remplacées.
-export function withAutoStages(trip: Trip, ids: string[], days: AutoDayInfo[]): Trip {
+export function withAutoStages(trip: Trip, ids: string[], days: AutoDayInfo[], signature?: string): Trip {
   const kept: Record<string, StageInfo> = {};
   for (const id of ids) if (trip.stageInfo?.[id]) kept[id] = trip.stageInfo[id];
   let out: Trip = { ...trip, stageIds: ids, autoRouteIds: ids, stageInfo: kept, finishedAt: undefined };
+  if (signature !== undefined) out.autoSig = signature;
   if (Object.keys(kept).length === 0) delete out.stageInfo;
   ids.forEach((id, i) => {
     const info = out.stageInfo?.[id] ?? {};

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addStages, copied, createTrip, importRoutes, importSampleTrack, openTrips, spyClipboard, TRIP_STAGES } from './support';
+import { addStages, copied, createTrip, importRoutes, importSampleTrack, openTrips, shareAction, spyClipboard, TRIP_STAGES } from './support';
 
-const stagesList = (page: Page) => page.getByRole('list', { name: 'Étapes du voyage' }).getByRole('listitem');
+const stagesList = (page: Page) => page.getByRole('list', { name: 'Étapes du voyage' }).locator(':scope > li');
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 
 // Remplit un champ qui s'enregistre à la sortie, puis le quitte.
@@ -25,7 +25,7 @@ test.describe('voyages', () => {
     await expect(page.getByRole('tab', { name: /Voyages/ })).toHaveCount(0);
   });
 
-  test('un voyage se compose : étapes, ordre, dates, repos, hébergement, budget', async ({ page }) => {
+  test('un voyage se compose : étapes, ordre, dates, repos, notes, budget', async ({ page }) => {
     await page.goto('/');
     await importRoutes(page);
     await openTrips(page);
@@ -51,18 +51,20 @@ test.describe('voyages', () => {
     await expect(stagesList(page).nth(0)).toContainText(/Jour 1 · ven/);
     await expect(stagesList(page).nth(0)).toContainText('08:00 →');
     await page.getByRole('button', { name: "Détails de l'étape 1" }).click();
-    await commit(page.getByLabel('Hébergement', { exact: true }), 'Hôtel du Lac');
-    await commit(page.getByLabel('Téléphone'), '+41 32 000 00 00');
-    await commit(page.getByLabel(/^Coût de la nuit/), '120');
+    // Le détail d'une étape ne garde que les notes (et les traces) : aucun autre champ de saisie.
+    await expect(page.getByLabel('Hébergement', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel(/^Coût de la nuit/)).toHaveCount(0);
+    await expect(page.getByLabel(/^Départ \(par défaut/)).toHaveCount(0);
     await commit(page.getByLabel('Notes de l’étape'), 'Faire le plein avant le col');
-    await page.getByRole('radio', { name: '1 jour' }).click();
-    // Un jour de repos après l'étape 1 : l'étape 2 tombe le dimanche.
-    await expect(stagesList(page).nth(1)).toContainText(/Jour 2 · dim/);
     await page.getByRole('button', { name: "Détails de l'étape 1" }).click();
-    await expect(stagesList(page).nth(0)).toContainText('Hôtel du Lac');
+    // Un jour de repos après l'étape 1 : l'étape 2 tombe le dimanche.
+    await stagesList(page).nth(0).getByRole('button', { name: /^Jours de repos après l'étape 1/ }).click();
+    await expect(stagesList(page).nth(1)).toContainText(/Jour 2 · dim/);
     await expect(stagesList(page).nth(0)).toContainText('Faire le plein avant le col');
 
     await tab(page, 'Stats').click();
+    await page.getByText('Frais par étape', { exact: true }).click();
+    await commit(page.getByLabel(/^Nuit du jour 1/), '120');
     await expect(page.getByRole('heading', { name: 'En bref (prévu)' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Distance par jour' }).getByRole('listitem')).toHaveCount(3);
     await expect(page.getByText('Jours (dont 1 repos)')).toBeVisible();
@@ -79,8 +81,7 @@ test.describe('voyages', () => {
     await expect(page.getByRole('heading', { name: 'Préparatifs (1/1)' })).toBeVisible();
     await page.getByRole('button', { name: /^\+ Pièce d’identité/ }).click();
     await expect(list.getByRole('listitem')).toHaveCount(2);
-    await expect(page.getByText('Hôtel du Lac')).toBeVisible();
-    await expect(page.getByRole('link', { name: '+41 32 000 00 00' })).toHaveAttribute('href', 'tel:+41320000000');
+    await expect(page.getByText(/Aucun hébergement\./)).toBeVisible();
 
     // Tout est conservé : la liste le montre après rechargement.
     await page.reload();
@@ -192,19 +193,19 @@ test.describe('voyages', () => {
     await commit(page.getByLabel('Premier jour'), '2026-07-10');
 
     await tab(page, 'Partager').click();
-    await page.getByRole('button', { name: 'Copier le résumé' }).click();
+    await shareAction(page, 'Copier le résumé');
     await expect.poll(() => copied(page)).toContain('Tour du Jura');
     expect(await copied(page)).toContain('Jour 1 (vendredi 10 juillet) : Jura nord');
 
-    await page.getByRole('button', { name: 'Copier le lien' }).click();
+    await shareAction(page, 'Copier le lien');
     await expect.poll(() => copied(page)).toContain('#t1=');
     const link = await copied(page);
 
-    const [agenda] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Ajouter à mon agenda/ }).click()]);
+    const [agenda] = await Promise.all([page.waitForEvent('download'), shareAction(page, /^Agenda/)]);
     expect(agenda.suggestedFilename()).toBe('tour-du-jura.ics');
     expect(readFileSync(await agenda.path(), 'utf8')).toContain('DTSTART;VALUE=DATE:20260710');
 
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Enregistrer', exact: true }).click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), shareAction(page, /^Fichier Groad/)]);
     expect(download.suggestedFilename()).toBe('tour-du-jura.groad.json');
     const content = readFileSync(await download.path(), 'utf8');
     const json = JSON.parse(content) as { kind: string; routes: unknown[]; trip: { name: string } };
@@ -242,7 +243,7 @@ test.describe('voyages', () => {
     await createTrip(page, 'Lien direct');
     await addStages(page);
     await tab(page, 'Partager').click();
-    await page.getByRole('button', { name: 'Copier le lien' }).click();
+    await shareAction(page, 'Copier le lien');
     await expect.poll(() => copied(page)).toContain('#t1=');
     const link = await copied(page);
 

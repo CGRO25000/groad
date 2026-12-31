@@ -3,12 +3,19 @@ import { RATING_LABEL, RATING_ORDER } from '@/features/analysis/types';
 import { POI_INFO, POI_KINDS } from '@/features/poi/poi';
 import { SurfaceBar } from '@/features/routes/SurfaceBar';
 import { formatDistance, formatDuration, formatElevation, formatSpeedKmh } from '@/lib/format';
-import { formatMoney } from './money';
+import { formatMoney, tripCurrency } from './money';
 import { dayLabel } from './tripExport';
 import { dayColor } from './tripMapStore';
 import { TripDifficulty } from './TripDifficulty';
-import { Block, Metric } from './tripUi';
+import { withStage } from './tripEdit';
+import { useTripsStore } from './tripsStore';
+import { Block, CommitField, Metric, parseNumber } from './tripUi';
 import type { TripData } from './useTripData';
+
+const setCost = (tripId: string, routeId: string, field: 'lodgingCost' | 'otherCost', value: string) => {
+  const n = parseNumber(value);
+  void useTripsStore.getState().update(tripId, (t) => withStage(t, routeId, { [field]: n !== null && n >= 0 ? Math.round(n * 100) / 100 : undefined }));
+};
 
 // Statistiques du voyage : prévues d'après les parcours, puis réelles d'après les traces des étapes faites.
 export function TripStatsTab({ data }: { data: TripData }) {
@@ -156,8 +163,19 @@ export function TripStatsTab({ data }: { data: TripData }) {
             )}
           </dl>
         ) : (
-          <p className="text-sm text-muted">Saisissez le prix du carburant (Réglages) et les coûts d’hébergement de chaque étape (Détails) pour obtenir le budget.</p>
+          <p className="text-sm text-muted">Saisissez le prix du carburant (Réglages) et les frais de chaque étape (ci-dessous) pour obtenir le budget.</p>
         )}
+        <details className="rounded-2xl bg-surface-2">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent">Frais par étape</summary>
+          <ul className="space-y-3 px-3 pb-3">
+            {stages.map((stage) => (
+              <li key={stage.routeId} className="grid grid-cols-2 gap-3">
+                <CommitField label={`Nuit du jour ${stage.day} (${tripCurrency(trip)})`} inputMode="decimal" value={stage.info.lodgingCost ? String(stage.info.lodgingCost) : ''} onCommit={(v) => setCost(trip.id, stage.routeId, 'lodgingCost', v)} />
+                <CommitField label={`Autres frais du jour ${stage.day}`} inputMode="decimal" value={stage.info.otherCost ? String(stage.info.otherCost) : ''} onCommit={(v) => setCost(trip.id, stage.routeId, 'otherCost', v)} />
+              </li>
+            ))}
+          </ul>
+        </details>
       </Block>
 
       <Block title="Réalisé">

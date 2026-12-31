@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeTrip, shareableTrip } from './sanitize';
-import { addWaypoint, moveWaypoint, placeName, removeWaypoint, setOvernight, withAutoStages, withStage } from './tripEdit';
-import type { Trip, TripWaypoint } from './types';
+import { addWaypoint, insertWaypoint, moveWaypoint, placeName, removeWaypoint, setOvernight, withAutoStages, withStage } from './tripEdit';
+import { LIMITS, noRepeatOf, type Trip, type TripWaypoint } from './types';
 
 const base = (extra: Partial<Trip> = {}): Trip => ({ id: 't', name: 'Voyage', stageIds: [], maxHoursPerDay: 6, createdAt: 1, updatedAt: 2, ...extra });
 const wp = (id: string, name = id, lng = 7): TripWaypoint => ({ id, name, lngLat: [lng, 47] });
@@ -15,8 +15,35 @@ describe('lieux du voyage', () => {
   });
 
   it('limite le nombre de lieux', () => {
-    const full = base({ waypoints: Array.from({ length: 30 }, (_, i) => wp(`w${i}`)) });
+    const full = base({ waypoints: Array.from({ length: LIMITS.waypoints }, (_, i) => wp(`w${i}`)) });
     expect(addWaypoint(full, wp('extra'))).toBe(full);
+    expect(insertWaypoint(full, wp('extra'), 1)).toBe(full);
+  });
+
+  it('insère un lieu entre le départ et l’arrivée, jamais avant ni après', () => {
+    const t = base({ waypoints: [wp('a'), wp('b'), wp('c')] });
+    expect(insertWaypoint(t, wp('x'), 1).waypoints?.map((w) => w.id)).toEqual(['a', 'x', 'b', 'c']);
+    expect(insertWaypoint(t, wp('x'), 0).waypoints?.map((w) => w.id)).toEqual(['a', 'x', 'b', 'c']);
+    expect(insertWaypoint(t, wp('x'), 9).waypoints?.map((w) => w.id)).toEqual(['a', 'b', 'x', 'c']);
+    expect(insertWaypoint(base({ waypoints: [wp('a')] }), wp('x'), 0).waypoints?.map((w) => w.id)).toEqual(['a', 'x']);
+    expect(insertWaypoint(t, wp('b'), 1)).toBe(t);
+  });
+
+  it('garde la catégorie d’un point d’intérêt et l’option « sans repasser » dans les sauvegardes', () => {
+    const trip = sanitizeTrip({
+      ...base({ stageIds: ['d1'] }),
+      noRepeat: false,
+      autoRouteIds: ['d1'],
+      autoSig: '["sig"]',
+      waypoints: [{ id: 'a', name: 'A', lngLat: [7, 47] }, { id: 'p', name: 'Belvédère', lngLat: [7.1, 47], poi: 'view' }, { id: 'q', name: 'Q', lngLat: [7.2, 47], poi: 'nimporte' }],
+    })!;
+    expect(trip.noRepeat).toBe(false);
+    expect(trip.autoSig).toBe('["sig"]');
+    expect(trip.waypoints?.map((w) => w.poi)).toEqual([undefined, 'view', undefined]);
+    expect(noRepeatOf(trip)).toBe(false);
+    expect(noRepeatOf(base())).toBe(true);
+    // Le partage d'un voyage n'emporte pas l'empreinte du calcul.
+    expect(shareableTrip(trip).autoSig).toBeUndefined();
   });
 
   it('déplace et retire des lieux', () => {

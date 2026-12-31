@@ -18,6 +18,20 @@ export function applyProfileSetup(): void {
   settings.setGeocodingConsent(setup.geocodingConsent && setup.geocodingConsentVersion === 2);
   settings.setOsmConsent(setup.osmConsent);
   settings.setWeatherConsent(setup.weatherConsent);
+  // Les choix d'affichage et de navigation ne s'appliquent que s'ils ont été faits à l'accueil.
+  if (setup.theme) settings.setTheme(setup.theme);
+  if (setup.themeAuto !== undefined) settings.setThemeAuto(setup.themeAuto);
+  if (setup.gloveMode !== undefined) settings.setGloveMode(setup.gloveMode);
+  if (setup.avoidTolls !== undefined) settings.setAvoidTolls(setup.avoidTolls);
+  if (setup.avoidMotorways !== undefined) settings.setAvoidMotorways(setup.avoidMotorways);
+  if (setup.navVoice !== undefined) settings.setNavVoice(setup.navVoice);
+  if (setup.navVibrate !== undefined) settings.setNavVibrate(setup.navVibrate);
+  if (setup.keepAwake !== undefined) settings.setKeepAwake(setup.keepAwake);
+  if (setup.nav3d !== undefined) settings.setNav3d(setup.nav3d);
+  if (setup.navWarnings !== undefined) settings.setNavWarnings(setup.navWarnings);
+  if (setup.navDashboard !== undefined) settings.setNavDashboard(setup.navDashboard);
+  if (setup.rerouteMode) settings.setRerouteMode(setup.rerouteMode);
+  if (setup.usageStats !== undefined) settings.setUsageStats(setup.usageStats);
 
   const country = countryOf(setup.country);
   if (country) {

@@ -1,24 +1,24 @@
-import { ArrowDown, ArrowUp, Check, ChevronDown, Coffee, Fuel, MapPin, Moon, Play, Plus, Sunset, TriangleAlert, Utensils, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BedDouble, Check, ChevronDown, Coffee, Fuel, MapPin, Moon, Play, Plus, Sunset, TriangleAlert, Utensils, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useUiStore } from '@/app/uiStore';
 import { RatingBadge } from '@/features/analysis/EventList';
 import { showRoute, startNewRoute } from '@/features/routes/routeActions';
 import { formatDate, formatDistance, formatDuration, formatElevation } from '@/lib/format';
 import { BREAK_ID } from './autoPlan';
-import { tripCurrency } from './money';
 import { clock, type StagePlan } from './plan';
 import { interestPois, namesOf } from './stagePois';
 import { TripAutoSection } from './TripAutoSection';
 import { TripStagePois } from './TripStagePois';
+import { TripSubSteps } from './TripSubSteps';
 import { addStage, moveStage, removeStage, withStage } from './tripEdit';
 import { dayLabel } from './tripExport';
 import { dayColor } from './tripMapStore';
 import { launchTrip, linkTrack, setStageDone } from './tripRun';
 import { useTripsStore } from './tripsStore';
 import { useTripsUiStore } from './tripsUiStore';
-import { BUTTON, CommitField, DONE, FIELD, Metric, ON, parseNumber, PRIMARY, Segmented, ICON } from './tripUi';
+import { BUTTON, CommitField, DONE, FIELD, Metric, ON, PRIMARY, ICON } from './tripUi';
 import type { TripData } from './useTripData';
-import { LIMITS, type Lodging, type StageInfo, type Trip } from './types';
+import { LIMITS, type StageInfo, type Trip } from './types';
 
 const update = (id: string, change: (trip: Trip) => Trip) => void useTripsStore.getState().update(id, change);
 
@@ -26,6 +26,9 @@ const sameDay = (a: Date, ms: number) => {
   const b = new Date(ms);
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 };
+
+// Jours de repos après l'étape : un toucher passe au nombre suivant (aucun, 1, 2, 3), puis revient à aucun.
+const REST_CYCLE = 4;
 
 function Tracks({ data, stage }: { data: TripData; stage: StagePlan }) {
   const { trip, tracks } = data;
@@ -39,7 +42,7 @@ function Tracks({ data, stage }: { data: TripData; stage: StagePlan }) {
   }, [tracks, stage.date, stage.info.trackIds]);
 
   if (shown.length === 0) {
-    return <p className="text-xs text-muted">{stage.date ? 'Aucune trace enregistrée ce jour-là.' : 'Aucune trace enregistrée.'} Enregistrez votre sortie : elle pourra être associée à l’étape pour comparer le réel à l’estimé.</p>;
+    return <p className="text-xs text-muted">{stage.date ? 'Aucune trace enregistrée ce jour-là.' : 'Aucune trace enregistrée.'}</p>;
   }
   return (
     <ul className="space-y-1.5">
@@ -63,46 +66,15 @@ function Tracks({ data, stage }: { data: TripData; stage: StagePlan }) {
   );
 }
 
-function StageDetails({ data, stage, last }: { data: TripData; stage: StagePlan; last: boolean }) {
+// Détail d'une étape : ses notes, et les traces enregistrées pendant l'étape. Les lieux se gèrent dans les sous-étapes.
+function StageDetails({ data, stage, auto }: { data: TripData; stage: StagePlan; auto: boolean }) {
   const { trip } = data;
-  const info = stage.info;
   const patch = (change: Partial<StageInfo>) => update(trip.id, (t) => withStage(t, stage.routeId, change));
-  const stay: Lodging = info.lodging ?? { name: '' };
-  const setStay = (field: keyof Lodging, value: string) => {
-    const { auto: _auto, ...kept } = stay;
-    const next: Lodging = { ...kept, [field]: value.trim() };
-    const empty = !next.name && !next.address && !next.phone && !next.ref;
-    patch({ lodging: empty ? undefined : next });
-  };
-  const money = (field: 'lodgingCost' | 'otherCost') => (value: string) => {
-    const n = parseNumber(value);
-    patch({ [field]: n !== null && n >= 0 ? Math.round(n * 100) / 100 : undefined });
-  };
 
   return (
-    <div className="space-y-3 border-t border-line pt-3 [&_input]:bg-surface [&_select]:bg-surface [&_textarea]:bg-surface [&_[role=radio][aria-checked=false]]:bg-surface">
-      <CommitField label={`Départ (par défaut ${trip.startTime ?? '08:30'})`} type="time" value={info.startTime ?? ''} onCommit={(v) => patch({ startTime: v || undefined, autoStart: undefined })} />
-      {!last && (
-        <div className="space-y-1 text-sm">
-          <span className="font-medium">Jours de repos après l’étape</span>
-          <Segmented
-            label="Jours de repos après l’étape"
-            value={info.restAfter ?? 0}
-            options={[0, 1, 2, 3].map((n) => ({ id: n, label: n === 0 ? 'Aucun' : `${n} jour${n > 1 ? 's' : ''}` }))}
-            onChange={(restAfter) => patch({ restAfter })}
-          />
-        </div>
-      )}
-      <TripStagePois trip={trip} stage={stage} />
-      <CommitField label="Hébergement" value={stay.name} maxLength={LIMITS.lodging} placeholder="Hôtel, gîte, camping…" onCommit={(v) => setStay('name', v)} />
-      <CommitField label="Adresse" value={stay.address ?? ''} maxLength={200} onCommit={(v) => setStay('address', v)} />
-      <div className="grid grid-cols-2 gap-3">
-        <CommitField label="Téléphone" type="tel" value={stay.phone ?? ''} maxLength={40} onCommit={(v) => setStay('phone', v)} />
-        <CommitField label="Référence" value={stay.ref ?? ''} maxLength={60} onCommit={(v) => setStay('ref', v)} />
-        <CommitField label={`Coût de la nuit (${tripCurrency(trip)})`} inputMode="decimal" value={info.lodgingCost ? String(info.lodgingCost) : ''} onCommit={money('lodgingCost')} />
-        <CommitField label={`Autres frais (${tripCurrency(trip)})`} inputMode="decimal" value={info.otherCost ? String(info.otherCost) : ''} onCommit={money('otherCost')} />
-      </div>
-      <CommitField label="Notes de l’étape" multiline maxLength={LIMITS.note} value={info.note ?? ''} placeholder="Points d’attention, réservations, idées de visite…" onCommit={(v) => patch({ note: v.trim() || undefined })} />
+    <div className="space-y-3 border-t border-line pt-3 [&_input]:bg-surface [&_select]:bg-surface [&_textarea]:bg-surface">
+      <CommitField label="Notes de l’étape" multiline maxLength={LIMITS.note} value={stage.info.note ?? ''} placeholder="Points d’attention, réservations, idées de visite…" onCommit={(v) => patch({ note: v.trim() || undefined })} />
+      {!auto && <TripStagePois trip={trip} stage={stage} />}
       <div className="space-y-1.5">
         <p className="text-sm font-medium">Traces enregistrées pour cette étape</p>
         <Tracks data={data} stage={stage} />
@@ -120,10 +92,13 @@ function StageCard({ data, index }: { data: TripData; index: number }) {
   const last = index === plan.stages.length - 1;
   const lodging = stage.info.lodging;
   const done = stage.done;
+  // Étape calculée par l'itinéraire automatique : ses lieux sont des sous-étapes que l'on déplace et supprime, le trajet se recalcule.
+  const auto = route !== null && (trip.waypoints?.length ?? 0) >= 2 && (trip.autoRouteIds ?? []).includes(stage.routeId) && plan.stages.every((s) => s.route !== null);
   // Pauses et nuit proposées par l'itinéraire automatique, posées sur le parcours de l'étape.
   const stops = (route?.pois ?? []).filter((p) => p.id.startsWith(`${BREAK_ID}-`));
   const interest = route ? interestPois(route) : [];
   const color = dayColor(stage.day);
+  const rest = stage.info.restAfter ?? 0;
 
   return (
     <li className="overflow-hidden rounded-2xl bg-surface-2 shadow-sm ring-1 ring-line" style={{ borderLeft: `6px solid ${color}` }}>
@@ -181,6 +156,18 @@ function StageCard({ data, index }: { data: TripData; index: number }) {
             </div>
           )}
           <div className="ml-auto flex shrink-0 gap-1">
+            {!last && (
+              <button
+                type="button"
+                aria-label={`Jours de repos après l'étape ${stage.day} : ${rest === 0 ? 'aucun' : rest}`}
+                title="Jours de repos après l'étape"
+                onClick={() => update(trip.id, (t) => withStage(t, stage.routeId, { restAfter: (rest + 1) % REST_CYCLE }))}
+                className={`flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-surface px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent ${rest > 0 ? ON : ''}`}
+              >
+                <BedDouble className="size-4" aria-hidden="true" />
+                {rest > 0 ? `${rest} j` : 'Repos'}
+              </button>
+            )}
             <button type="button" aria-label="Monter l'étape" disabled={index === 0} onClick={() => update(trip.id, (t) => moveStage(t, index, -1))} className={ICON}>
               <ArrowUp className="size-4" aria-hidden="true" />
             </button>
@@ -200,6 +187,8 @@ function StageCard({ data, index }: { data: TripData; index: number }) {
           </p>
         ))}
 
+        {auto && route && <TripSubSteps data={data} index={index} />}
+
         {route && (
           <div className="flex gap-1.5">
             <button type="button" aria-label={`Lancer l'étape ${stage.day}`} onClick={() => void launchTrip(trip.id, index)} className={`${PRIMARY} flex-1 px-2`}>
@@ -216,14 +205,14 @@ function StageCard({ data, index }: { data: TripData; index: number }) {
               <Check className="size-4" aria-hidden="true" />
               Faite
             </button>
-            <button type="button" aria-expanded={open} aria-label={`Détails de l'étape ${stage.day}`} onClick={() => setOpen(!open)} className={`${BUTTON} flex-1 bg-surface! px-2`}>
+            <button type="button" aria-expanded={open} aria-label={`Détails de l'étape ${stage.day} : notes`} onClick={() => setOpen(!open)} className={`${BUTTON} flex-1 bg-surface! px-2`}>
               <ChevronDown className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-              Détails
+              Notes
             </button>
           </div>
         )}
 
-        {(lodging?.name || stage.info.restAfter || stage.info.note || stage.actual || stops.length > 0 || interest.length > 0) && !open && (
+        {!auto && (lodging?.name || stage.info.note || stage.actual || stops.length > 0 || interest.length > 0) && !open && (
           <ul className="space-y-0.5 text-xs text-muted">
             {lodging && (lodging.name || lodging.address) && (
               <li className="flex items-center gap-1.5">
@@ -245,7 +234,6 @@ function StageCard({ data, index }: { data: TripData; index: number }) {
                 </span>
               </li>
             )}
-            {stage.info.restAfter ? <li>Puis {stage.info.restAfter} jour{stage.info.restAfter > 1 ? 's' : ''} de repos.</li> : null}
             {stage.info.note && <li className="line-clamp-2">{stage.info.note}</li>}
             {stage.actual && (
               <li>
@@ -254,14 +242,19 @@ function StageCard({ data, index }: { data: TripData; index: number }) {
             )}
           </ul>
         )}
-        {route && !lodging?.name && !last && stage.lodgings === 0 && !open && <p className="text-xs text-muted">Aucun hébergement noté.</p>}
-        {open && route && <StageDetails data={data} stage={stage} last={last} />}
+        {auto && !open && stage.info.note && <p className="line-clamp-2 text-xs text-muted">{stage.info.note}</p>}
+        {auto && !open && stage.actual && (
+          <p className="text-xs text-muted">
+            Réalisé : {formatDistance(stage.actual.distanceM)} en {formatDuration(stage.actual.movingS)} de route.
+          </p>
+        )}
+        {open && route && <StageDetails data={data} stage={stage} auto={auto} />}
       </div>
     </li>
   );
 }
 
-// Étapes du voyage : ordre, jour et horaires, avertissements, lancement, suivi et réglages de chaque étape.
+// Étapes du voyage : l'arborescence (étapes, puis sous-étapes), les horaires, les avertissements, le lancement et le suivi.
 export function TripStagesTab({ data }: { data: TripData }) {
   const { trip, plan, routes } = data;
   const [adding, setAdding] = useState(false);

@@ -56,6 +56,59 @@ describe('applyProfileSetup', () => {
     expect(garage.vehicles[0]).toMatchObject({ name: 'Mon Jimny', make: 'Suzuki', model: 'Jimny' });
   });
 
+  it('applique l’affichage, les évitements et la navigation choisis à l’accueil', async () => {
+    const { settings } = await applyFor({
+      ...BASE,
+      theme: 'night',
+      themeAuto: true,
+      gloveMode: true,
+      avoidTolls: true,
+      avoidMotorways: true,
+      navVoice: true,
+      navVibrate: false,
+      keepAwake: false,
+      nav3d: false,
+      navWarnings: false,
+      navDashboard: true,
+      rerouteMode: 'auto',
+      usageStats: true,
+    });
+    expect(settings).toMatchObject({
+      theme: 'night',
+      themeAuto: true,
+      gloveMode: true,
+      avoidTolls: true,
+      avoidMotorways: true,
+      navVoice: true,
+      navVibrate: false,
+      keepAwake: false,
+      nav3d: false,
+      navWarnings: false,
+      navDashboard: true,
+      rerouteMode: 'auto',
+      usageStats: true,
+    });
+  });
+
+  it('laisse les réglages par défaut pour ce qui n’a pas été choisi', async () => {
+    const { settings } = await applyFor(BASE);
+    expect(settings).toMatchObject({ theme: 'dark', themeAuto: false, gloveMode: false, avoidTolls: false, navVoice: false, keepAwake: true, nav3d: true, navDashboard: false, rerouteMode: 'ask', usageStats: false });
+  });
+
+  it('ne garde d’un profil lu que des valeurs valides', async () => {
+    const accounts = await import('./accounts');
+    const { ACCOUNTS_KEY } = await import('./namespace');
+    localStorage.setItem(
+      ACCOUNTS_KEY,
+      JSON.stringify([{ id: 'p1', ns: 'groad-p1', name: 'Camille', provider: 'local', createdAt: 1, lastLoginAt: 1, setup: { activity: '4x4', theme: 'rose', rerouteMode: 'sometimes', navVoice: 'oui', keepAwake: false } }]),
+    );
+    const read = accounts.loadProfiles(localStorage)[0].setup!;
+    expect(read.theme).toBeUndefined();
+    expect(read.rerouteMode).toBeUndefined();
+    expect(read.navVoice).toBeUndefined();
+    expect(read.keepAwake).toBe(false);
+  });
+
   it('ne touche ni au pays ni à la carte quand aucun pays n\'est choisi, et ne crée pas de véhicule vide', async () => {
     const { settings, garage, view } = await applyFor(BASE);
     expect(settings.country).toBeNull();

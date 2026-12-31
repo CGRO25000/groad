@@ -1,4 +1,5 @@
 import { clipText, isNum, isObject, isSafeId } from '@/features/exchange/groadFile';
+import { POI_KINDS } from '@/features/poi/poi';
 import { ACTIVITIES } from '@/features/routes/types';
 import type { Avoid } from '@/features/routing/avoid';
 import {
@@ -102,6 +103,8 @@ function waypoints(v: unknown): TripWaypoint[] | undefined {
     seen.add(id);
     const point: TripWaypoint = { id, name: clean(raw.name, LIMITS.waypointName) ?? 'Lieu', lngLat: [lng, lat] };
     if (raw.overnight === true) point.overnight = true;
+    const poi = POI_KINDS.find((k) => k === raw.poi);
+    if (poi) point.poi = poi;
     out.push(point);
   }
   return out.length > 0 ? out : undefined;
@@ -141,8 +144,10 @@ export function sanitizeTrip(v: unknown): Trip | null {
   const terrain = integer(v.terrain, 0, 100);
   if (terrain !== undefined) trip.terrain = terrain;
   if (isObject(v.avoid)) trip.avoid = { tolls: v.avoid.tolls === true, motorways: v.avoid.motorways === true } satisfies Avoid;
+  if (v.noRepeat === false) trip.noRepeat = false;
   const auto = [...new Set(list(v.autoRouteIds).filter(safeId))].filter((id) => stageIds.includes(id));
   if (auto.length > 0) trip.autoRouteIds = auto;
+  if (auto.length > 0 && typeof v.autoSig === 'string' && v.autoSig.length <= 6000) trip.autoSig = v.autoSig;
   if (isNum(v.startedAt)) trip.startedAt = v.startedAt;
   if (isNum(v.finishedAt) && trip.startedAt !== undefined) trip.finishedAt = v.finishedAt;
 
@@ -159,7 +164,7 @@ export function sanitizeTrip(v: unknown): Trip | null {
 
 // Ce qui reste d'un voyage une fois partagé : ni progression, ni traces, ni véhicule du garage, ni cases cochées.
 export function shareableTrip(trip: Trip): Trip {
-  const { vehicleId: _vehicle, startedAt: _started, finishedAt: _finished, autoRouteIds: _auto, ...rest } = trip;
+  const { vehicleId: _vehicle, startedAt: _started, finishedAt: _finished, autoRouteIds: _auto, autoSig: _sig, ...rest } = trip;
   const stageInfo: Record<string, StageInfo> = {};
   for (const [id, info] of Object.entries(trip.stageInfo ?? {})) {
     const { done: _done, doneAt: _doneAt, trackIds: _tracks, ...kept } = info;

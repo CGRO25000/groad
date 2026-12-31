@@ -1,8 +1,11 @@
-import { Download, FileUp, ScanLine, Share2 } from 'lucide-react';
+import { Download, ExternalLink, FileUp, Link2, MessageCircle, MessageSquareText, QrCode, ScanLine, Share2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ShareMenu, type ShareGroup, type ShareItem } from '@/components/ShareMenu';
+import { useToastStore } from '@/components/toastStore';
 import { qrScanSupported } from '@/features/share/qrScan';
 import { useScanStore } from '@/features/share/scanStore';
-import { ShareLinkSection } from '@/features/share/ShareLinkSection';
+import { QrCodeImage, routeShareLink } from '@/features/share/ShareLinkSection';
+import { formatDistance } from '@/lib/format';
 import { canShare, downloadFile, exportFile, shareFile, type ExportFormat } from './exchangeActions';
 import { openFile } from './importFlow';
 import type { Shared } from './groadFile';
@@ -11,21 +14,9 @@ const BUTTON =
   'flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent';
 
 const FORMATS: { id: ExportFormat; title: string; help: string }[] = [
-  {
-    id: 'gpx',
-    title: 'Fichier GPX',
-    help: 'OsmAnd, Organic Maps, Komoot, Garmin… (pas Google Maps).',
-  },
-  {
-    id: 'fit',
-    title: 'Fichier FIT',
-    help: 'Garmin, Wahoo, Strava : un parcours devient une course à suivre sur le compteur, une trace une activité. Non testé sur tous les appareils.',
-  },
-  {
-    id: 'groad',
-    title: "Fichier Groad",
-    help: 'À ouvrir avec « Importer » dans Mes parcours.',
-  },
+  { id: 'gpx', title: 'Fichier GPX', help: 'OsmAnd, Organic Maps, Komoot, Garmin… (pas Google Maps)' },
+  { id: 'fit', title: 'Fichier FIT', help: 'Garmin, Wahoo, Strava : course à suivre ou activité' },
+  { id: 'groad', title: 'Fichier Groad', help: 'À rouvrir avec « Importer » dans Mes parcours' },
 ];
 
 // Un parcours ou une trace vide ne produit pas de fichier FIT : le format est alors simplement absent.
@@ -37,7 +28,9 @@ function safeExport(item: Shared, format: ExportFormat) {
   }
 }
 
-// Enregistrement et partage du parcours sous forme de fichier : aucun serveur n'intervient.
+const toast = (kind: 'success' | 'error', message: string) => useToastStore.getState().push({ kind, message });
+
+// Un seul bouton pour envoyer ou exporter un parcours ou une trace : lien, QR code, fichiers (GPX, FIT, Groad) et services en ligne. Aucun serveur n'intervient.
 export function ExportSection({ item }: { item: Shared }) {
   const title = item.kind === 'route' ? item.route.name : item.track.name;
   const files = useMemo(
@@ -47,43 +40,70 @@ export function ExportSection({ item }: { item: Shared }) {
     }),
     [item],
   );
+  const link = useMemo(() => (item.kind === 'route' ? routeShareLink(item.route) : null), [item]);
+  const gpx = files.find((f) => f.id === 'gpx')?.file;
+
+  const copy = async (text: string, done: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('success', done);
+    } catch {
+      toast('error', 'Copie impossible : utilisez Partager ou le QR code.');
+    }
+  };
+
+  const send: ShareItem[] = [];
+  if (link && typeof navigator.share === 'function') {
+    send.push({ id: 'share', label: 'Partager…', hint: 'Lien du parcours, par la messagerie de votre choix', icon: Share2, onSelect: () => void navigator.share({ title, text: link.text, url: link.url }).catch(() => {}) });
+  } else if (gpx && canShare(gpx)) {
+    send.push({ id: 'share', label: 'Partager…', hint: 'Fichier GPX, par la messagerie de votre choix', icon: Share2, onSelect: () => void shareFile(gpx, title) });
+  }
+  if (link) {
+    send.push(
+      { id: 'copy', label: 'Copier le lien', hint: `Tracé simplifié (${link.points} points, écart jusqu'à ${formatDistance(link.toleranceM)}), sans serveur`, icon: Link2, onSelect: () => copy(link.url, 'Lien copié.') },
+      { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, href: `https://wa.me/?text=${encodeURIComponent(`${link.text}\n${link.url}`)}` },
+      { id: 'sms', label: 'SMS', icon: MessageSquareText, href: `sms:?&body=${encodeURIComponent(`${link.text} ${link.url}`)}` },
+      {
+        id: 'qr',
+        label: 'QR code',
+        hint: 'À scanner avec l\u2019appareil photo du destinataire',
+        icon: QrCode,
+        detail: (
+          <>
+            <div className="flex justify-center">
+              <QrCodeImage text={link.qrUrl} />
+            </div>
+            <p className="text-xs text-muted">Pour rester lisible, le QR code est plus simplifié ({link.qrPoints} points, écart jusqu'à {formatDistance(link.qrToleranceM)}).</p>
+          </>
+        ),
+      },
+    );
+  }
+
+  const groups: ShareGroup[] = [
+    { title: 'Envoyer', items: send },
+    { title: 'Fichier', items: files.map(({ id, title: label, help, file }) => ({ id, label, hint: help, icon: Download, onSelect: () => downloadFile(file) })) },
+    {
+      title: 'Service en ligne',
+      items: [
+        ...(item.kind === 'track' ? [{ id: 'strava', label: 'Strava', hint: 'Enregistrez d\u2019abord le fichier, puis choisissez-le sur le site', icon: ExternalLink, href: 'https://www.strava.com/upload/select' }] : []),
+        { id: 'garmin', label: 'Garmin Connect', hint: 'Enregistrez d\u2019abord le fichier, puis choisissez-le sur le site', icon: ExternalLink, href: 'https://connect.garmin.com/modern/import-data' },
+      ],
+    },
+  ];
 
   return (
-    <div className="space-y-3">
-      {files.map(({ id, title: label, help, file }) => (
-        <div key={id} className="space-y-1.5">
-          <div className="text-sm font-medium">{label}</div>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => downloadFile(file)} className={`${BUTTON} flex-1`}>
-              <Download className="size-4" aria-hidden="true" />
-              Enregistrer
-            </button>
-            {canShare(file) && (
-              <button type="button" onClick={() => void shareFile(file, title)} className={`${BUTTON} flex-1`}>
-                <Share2 className="size-4" aria-hidden="true" />
-                Partager
-              </button>
-            )}
-          </div>
-          <p className="text-xs text-muted">{help}</p>
-        </div>
-      ))}
-      <div className="space-y-1.5">
-        <div className="text-sm font-medium">Envoyer vers un service</div>
-        <p className="text-xs text-muted">Enregistrez d'abord le fichier, puis choisissez-le sur la page du service (connexion à votre compte requise ; Groad n'y envoie rien).</p>
-        <div className="flex flex-wrap gap-2">
-          {item.kind === 'track' && (
-            <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener noreferrer" className={`${BUTTON} flex-1`}>
-              Strava
-            </a>
-          )}
-          <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener noreferrer" className={`${BUTTON} flex-1`}>
-            Garmin Connect
-          </a>
-        </div>
-      </div>
-      {item.kind === 'route' && <ShareLinkSection route={item.route} />}
-    </div>
+    <ShareMenu
+      title={title}
+      groups={groups}
+      note={
+        link?.local ? (
+          <p role="note" className="rounded-xl bg-surface-2 px-3 py-2 text-xs">
+            Adresse locale ({location.host}) : un autre appareil n'ouvrira pas le lien tant que l'application n'est pas hébergée.
+          </p>
+        ) : undefined
+      }
+    />
   );
 }
 

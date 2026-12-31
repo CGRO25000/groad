@@ -293,7 +293,10 @@ export const clockFromMinutes = (minutes: number): string => {
 // Les repères posés par l'itinéraire automatique se reconnaissent à leur identifiant.
 export const BREAK_ID = 'brk';
 export const STAY_ID = 'stay';
+// Point d'intérêt devenu sous-étape du voyage : le calcul le repose à chaque fois d'après la liste des lieux.
+export const VIA_ID = 'via';
 export const isAutoStop = (poiId: string): boolean => poiId.startsWith(`${BREAK_ID}-`) || poiId.startsWith(`${STAY_ID}-`);
+export const isViaPoi = (poiId: string): boolean => poiId.startsWith(`${VIA_ID}-`);
 
 // Durée d'une pause relue dans la note d'un repère (« Déjeuner ≈ 60 min »).
 export function breakMinutesOf(note: string | undefined): number {

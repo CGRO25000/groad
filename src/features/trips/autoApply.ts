@@ -7,7 +7,7 @@ import { newId, useRoutesStore } from '@/features/routes/routesStore';
 import { computeStats } from '@/features/routes/stats';
 import type { Route, StoredLeg } from '@/features/routes/types';
 import { interpolateAlong } from '@/lib/geo';
-import { BREAK_ID, isAutoStop, lineBetween, sliceLeg, STAY_ID } from './autoPlan';
+import { BREAK_ID, isAutoStop, isViaPoi, lineBetween, sliceLeg, STAY_ID, VIA_ID } from './autoPlan';
 import type { AutoPlanResult, DayPlan } from './autoRoute';
 import { withAutoStages } from './tripEdit';
 import { useTripsStore } from './tripsStore';
@@ -17,8 +17,8 @@ const STOP_NAME = { lunch: 'Pause déjeuner', rest: 'Pause', fuel: 'Ravitailleme
 
 export const dayRouteName = (day: DayPlan): string => `Jour ${day.index + 1} · ${day.from.name} → ${day.to.name}`.slice(0, 80);
 
-// Repères d'une journée : pauses (repas, ravitaillement) et hébergement proposé.
-export function dayPois(day: DayPlan): Poi[] {
+// Repères d'une journée : pauses (repas, ravitaillement), hébergement proposé, et points d'intérêt devenus sous-étapes du voyage.
+export function dayPois(day: DayPlan, result?: Pick<AutoPlanResult, 'waypoints' | 'joined'>): Poi[] {
   const stops = day.stops.map<Poi>((stop, i) => ({
     id: `${BREAK_ID}-${day.index}-${i}`,
     kind: stop.place?.poiKind ?? (stop.kind === 'fuel' ? 'fuel' : stop.kind === 'lunch' ? 'food' : 'other'),
@@ -27,6 +27,11 @@ export function dayPois(day: DayPlan): Poi[] {
     note: `${STOP_LABEL[stop.kind]} ≈ ${stop.minutes} min · vers ${stop.at}`,
   }));
   if (day.stay) stops.push({ id: `${STAY_ID}-${day.index}`, kind: day.stay.poiKind, name: day.stay.name, lngLat: day.stay.lngLat, note: 'Nuit proposée' });
+  result?.waypoints.forEach((w, i) => {
+    const m = result.joined.waypointM[i];
+    if (!w.poi || i === 0 || i === result.waypoints.length - 1 || m === undefined) return;
+    if (m > day.fromM + 0.5 && m <= day.toM + 0.5) stops.push({ id: `${VIA_ID}-${w.id}`, kind: w.poi, name: w.name, lngLat: w.lngLat });
+  });
   return stops;
 }
 
@@ -57,8 +62,8 @@ export async function buildDayRoute(result: AutoPlanResult, day: DayPlan, id: st
     if (signal?.aborted) throw error;
   }
   const analysis = analyzeRoute({ parts: legs, coords, ele, stepM, activity: result.activity });
-  const manual = (previous?.pois ?? []).filter((p) => !isAutoStop(p.id));
-  const pois = [...manual, ...dayPois(day)];
+  const manual = (previous?.pois ?? []).filter((p) => !isAutoStop(p.id) && !isViaPoi(p.id));
+  const pois = [...manual, ...dayPois(day, result)];
 
   return {
     id,
@@ -100,7 +105,7 @@ export async function applyAutoPlan(tripId: string, result: AutoPlanResult, sign
   for (const route of routes) if (!(await useRoutesStore.getState().save(route))) return false;
 
   const days = result.days.map((d) => ({ suggestedStart: d.suggestedStart, stay: d.stay ? { name: d.stay.name } : null }));
-  const saved = await useTripsStore.getState().update(tripId, (t) => withAutoStages(t, ids, days));
+  const saved = await useTripsStore.getState().update(tripId, (t) => withAutoStages(t, ids, days, result.signature));
 
   // Un parcours du calcul précédent n'a plus de raison d'exister, sauf s'il sert à un autre voyage.
   const elsewhere = new Set(useTripsStore.getState().trips.filter((t) => t.id !== tripId).flatMap((t) => t.stageIds));

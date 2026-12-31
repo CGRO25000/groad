@@ -48,6 +48,12 @@ test.describe('connexion et profils', () => {
     await page.getByRole('combobox', { name: 'Modèle' }).fill('790 Adventure');
     await page.getByLabel(/^Nom du véhicule/).fill('Ma KTM');
     await page.getByRole('button', { name: 'Continuer' }).click();
+    await expect(page.getByRole('heading', { name: 'En navigation' })).toBeVisible();
+    // Toutes les options de navigation sont proposées dès l'accueil.
+    for (const label of ['Annonces vocales', 'Vibrations', 'Écran toujours allumé', 'Vue 3D', 'Alertes de passages difficiles', 'Tableau de bord', 'Mode gants / véhicule']) await expect(page.getByRole('switch', { name: label })).toBeVisible();
+    await page.getByRole('switch', { name: 'Annonces vocales' }).click();
+    await page.getByRole('radio', { name: 'Automatique' }).click();
+    await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page.getByRole('heading', { name: 'Vos données, vos choix' })).toBeVisible();
     await page.getByRole('switch', { name: /Itinéraire automatique/ }).click();
     await page.getByRole('button', { name: 'Terminer' }).click();
@@ -58,6 +64,7 @@ test.describe('connexion et profils', () => {
     await expect(settings(page).getByText('Camille', { exact: true })).toBeVisible();
     await expect(settings(page).getByRole('switch', { name: /Calcul d'itinéraire en ligne/ })).toBeChecked();
     await expect(settings(page).getByRole('switch', { name: /Recherche d'adresse/ })).not.toBeChecked();
+    await expect(settings(page).getByRole('switch', { name: 'Annonces vocales' })).toBeChecked();
     await expect(settings(page).getByRole('radio', { name: 'Moto' })).toBeChecked();
     await expect(settings(page).getByRole('button', { name: 'Actif : Ma KTM' })).toBeVisible();
     await expect(settings(page).getByLabel("Pays d'origine")).toHaveValue('CH');
@@ -174,7 +181,7 @@ test.describe('accessibilité de la connexion', () => {
     return result.violations.map((v) => `${v.id} (${v.impact}) : ${v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join(' | ')}`);
   }
 
-  test('accueil et assistant (4 étapes)', async ({ page }) => {
+  test('accueil et assistant (5 étapes)', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
     expect(await violations(page)).toEqual([]);
@@ -189,6 +196,9 @@ test.describe('accessibilité de la connexion', () => {
     expect(await violations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page.getByRole('heading', { name: 'Comment roulez-vous ?' })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await expect(page.getByRole('heading', { name: 'En navigation' })).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page.getByRole('heading', { name: 'Vos données, vos choix' })).toBeVisible();

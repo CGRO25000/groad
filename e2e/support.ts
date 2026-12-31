@@ -72,6 +72,8 @@ export async function createProfileViaUi(page: Page, name: string, options: { pa
   if (options.activity) await page.getByRole('radio', { name: options.activity }).click();
   if (options.vehicleName) await page.getByLabel(/^Nom du véhicule/).fill(options.vehicleName);
   await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('heading', { name: 'En navigation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByRole('heading', { name: 'Vos données, vos choix' })).toBeVisible();
   await page.getByRole('button', { name: 'Terminer' }).click();
   await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible({ timeout: 20_000 });
@@ -145,6 +147,14 @@ export async function spyClipboard(page: Page): Promise<void> {
 }
 
 export const copied = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as { copied?: string }).copied ?? '');
+
+// Ouvre la fenêtre « Partager ou exporter » et choisit une ligne (la fenêtre se referme ensuite).
+export async function shareAction(page: Page, name: string | RegExp): Promise<void> {
+  await page.getByRole('button', { name: 'Partager ou exporter' }).click();
+  const dialog = page.getByRole('dialog', { name: /^Partager/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name }).click();
+}
 
 // Trois lieux qui se suivent d'environ 140 km au total (coordonnées WGS84 saisissables dans la recherche de lieu).
 export const AUTO_PLACES = ['47.1368, 7.2476', '46.6863, 7.8632', '46.0207, 7.7491'];
@@ -237,8 +247,7 @@ export async function buildAutoTrip(page: Page, name: string): Promise<void> {
   await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
   for (const place of AUTO_PLACES) await addPlace(page, place);
   await page.getByRole('button', { name: /^Calculer l'itinéraire/ }).click();
-  await page.getByRole('button', { name: 'Créer les 2 étapes' }).click();
-  await expect(page.getByRole('list', { name: 'Étapes du voyage' }).locator(':scope > li')).toHaveCount(2);
+  await expect(page.getByRole('list', { name: 'Étapes du voyage' }).locator(':scope > li')).toHaveCount(2, { timeout: 60_000 });
 }
 
 const varint = (value: number): number[] => {

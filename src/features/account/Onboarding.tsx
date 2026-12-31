@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, LocateFixed } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Switch } from '@/components/Switch';
 import { resourceOf } from '@/features/autonomy/autonomy';
 import { countryOptions, currencyFor, emergencyNumbersFor, guessCountry } from '@/features/country/countries';
@@ -8,24 +8,61 @@ import { SuggestInput } from '@/features/garage/SuggestInput';
 import { vehiclePreview } from '@/features/garage/vehicleImages';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
 import { ACTIVITY_ORDER, type Activity } from '@/features/routes/types';
-import { AccountError, MIN_PASSWORD_CHARS, cleanName, createProfile, startSession, type Profile, type ProfileSetup } from './accounts';
+import { isMotorized } from '@/features/routing/profiles';
+import { THEME_LABELS, THEMES, type Theme } from '@/features/settings/theme';
+import { getLanguage, LANGUAGES, setLanguage, type Language } from '@/i18n/i18n';
+import { AccountError, MIN_PASSWORD_CHARS, REROUTE_CHOICES, cleanName, createProfile, startSession, type Profile, type ProfileSetup, type RerouteChoice } from './accounts';
 import { Avatar } from './Avatar';
 import type { GoogleIdentity } from './googleAuth';
 import { createLock } from './password';
 import { SERVICE_HOSTS } from './services';
 import { FIELD, PRIMARY, SECONDARY, SECONDARY_AUTO } from './ui';
 
-type Step = 'identity' | 'country' | 'vehicle' | 'services';
+type Step = 'identity' | 'country' | 'vehicle' | 'navigation' | 'services';
 type GpsState = 'idle' | 'asking' | 'granted' | 'denied' | 'unavailable';
 
 // Aspect du véhicule proposé pour chaque type (même choix que le garage).
 const PREVIEW_ICON = { '4x4': 'suv', moto: 'moto', quad: 'quad', vtt: 'bike', rando: 'arrow' } as const;
 
 const COUNTRY_OPTIONS = countryOptions('fr');
+const REROUTE_LABEL: Record<RerouteChoice, string> = { off: 'Jamais', ask: 'Demander', auto: 'Automatique' };
+type ThemeChoice = Theme | 'auto';
+const THEME_CHOICES: { id: ThemeChoice; label: string }[] = [...THEMES.map((id) => ({ id, label: THEME_LABELS[id] })), { id: 'auto', label: 'Auto' }];
 
 function parseAmount(text: string, max: number): number | undefined {
   const n = Number(text.trim().replace(',', '.'));
   return text.trim() !== '' && Number.isFinite(n) && n > 0 && n <= max ? Math.round(n * 100) / 100 : undefined;
+}
+
+// Choix unique en pastilles.
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (value: T) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium">{label}</p>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            aria-checked={value === option.id}
+            onClick={() => onChange(option.id)}
+            className={`min-h-11 rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent ${value === option.id ? 'bg-accent text-accent-fg' : 'bg-surface-2 ring-1 ring-line'}`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StepTitle({ heading, children }: { heading: RefObject<HTMLHeadingElement | null>; children: ReactNode }) {
+  return (
+    <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">
+      {children}
+    </h2>
+  );
 }
 
 interface Props {
@@ -45,20 +82,27 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
   const [adopt, setAdopt] = useState(legacy);
   // Pays déduit de la langue de l'appareil (« fr-CH » donne la Suisse) : à confirmer ou corriger.
   const [country, setCountry] = useState(() => guessCountry(navigator.language) ?? '');
+  const [language, setLanguageChoice] = useState<Language>(() => getLanguage());
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>('dark');
   const [activity, setActivity] = useState<Activity>('4x4');
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
   const [vehicleName, setVehicleName] = useState('');
   const [tank, setTank] = useState('');
   const [consumption, setConsumption] = useState('');
+  const [avoid, setAvoid] = useState({ tolls: false, motorways: false });
+  // Valeurs de départ des réglages de navigation : les mêmes que celles de l'application.
+  const [nav, setNav] = useState({ voice: false, vibrate: true, keepAwake: true, view3d: true, warnings: true, dashboard: false, glove: false });
+  const [reroute, setReroute] = useState<RerouteChoice>('ask');
   const [consents, setConsents] = useState({ routing: false, geocoding: false, osm: false, weather: false });
+  const [usageStats, setUsageStats] = useState(false);
   const [gps, setGps] = useState<GpsState>('idle');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // Les données reprises ont déjà leurs réglages et leur garage : seule l'identité est demandée.
-  const steps: Step[] = adopt ? ['identity'] : ['identity', 'country', 'vehicle', 'services'];
+  const steps: Step[] = adopt ? ['identity'] : ['identity', 'country', 'vehicle', 'navigation', 'services'];
   const step = steps[Math.min(index, steps.length - 1)];
   const last = index >= steps.length - 1;
   const water = resourceOf(activity) === 'water';
@@ -94,6 +138,7 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
     setBusy(true);
     try {
       const lock = !google && lockOn ? await createLock(password) : undefined;
+      const motorized = isMotorized(activity);
       const setup: ProfileSetup | undefined = adopt
         ? undefined
         : {
@@ -109,6 +154,19 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
             geocodingConsentVersion: 2,
             osmConsent: consents.osm,
             weatherConsent: consents.weather,
+            theme: themeChoice === 'auto' ? 'dark' : themeChoice,
+            themeAuto: themeChoice === 'auto',
+            gloveMode: nav.glove,
+            avoidTolls: motorized && avoid.tolls,
+            avoidMotorways: motorized && avoid.motorways,
+            navVoice: nav.voice,
+            navVibrate: nav.vibrate,
+            keepAwake: nav.keepAwake,
+            nav3d: nav.view3d,
+            navWarnings: nav.warnings,
+            navDashboard: nav.dashboard,
+            rerouteMode: reroute,
+            usageStats,
           };
       const profile = createProfile(localStorage, {
         name,
@@ -121,6 +179,7 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
         adoptLegacy: adopt,
       });
       startSession(localStorage, profile.id);
+      if (!adopt && language !== getLanguage()) await setLanguage(language);
       onCreated(profile);
     } catch (e) {
       setError(e instanceof AccountError ? e.message : 'Impossible de créer le profil.');
@@ -144,6 +203,7 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
   };
 
   const setAll = (value: boolean) => setConsents({ routing: value, geocoding: value, osm: value, weather: value });
+  const toggle = (key: keyof typeof nav) => (value: boolean) => setNav({ ...nav, [key]: value });
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
@@ -161,12 +221,8 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
       {step === 'identity' && (
         <div key="identity" className="animate-step space-y-4">
           <div>
-            <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">
-              {google ? 'Bienvenue sur Groad' : 'Faisons connaissance'}
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              {google ? 'Vérifiez le nom affiché dans l\u2019application.' : 'Un prénom ou un pseudo suffit : aucune adresse e-mail n\u2019est demandée.'}
-            </p>
+            <StepTitle heading={heading}>{google ? 'Bienvenue sur Groad' : 'Faisons connaissance'}</StepTitle>
+            <p className="mt-1 text-sm text-muted">{google ? 'Vérifiez votre nom.' : 'Un prénom ou un pseudo suffit.'}</p>
           </div>
           {google && (
             <div className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3 ring-1 ring-line">
@@ -194,12 +250,7 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
           </div>
           {!google && (
             <div className="space-y-3">
-              <Switch
-                checked={lockOn}
-                onChange={setLockOn}
-                label="Verrouiller avec un mot de passe"
-                description="Facultatif. Empêche l'ouverture du profil par quelqu'un d'autre sur cet appareil ; les données ne sont pas chiffrées pour autant."
-              />
+              <Switch checked={lockOn} onChange={setLockOn} label="Verrouiller avec un mot de passe" description="Facultatif." />
               {lockOn && (
                 <div>
                   <label htmlFor="profile-password" className="mb-1 block text-sm font-medium">
@@ -225,30 +276,18 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
                       {showPassword ? <EyeOff className="size-5" aria-hidden="true" /> : <Eye className="size-5" aria-hidden="true" />}
                     </button>
                   </div>
-                  <p className="mt-1 text-sm text-muted">Il n'existe aucun moyen de le récupérer : notez-le.</p>
+                  <p className="mt-1 text-sm text-muted">Non récupérable : notez-le.</p>
                 </div>
               )}
             </div>
           )}
-          {legacy && (
-            <Switch
-              checked={adopt}
-              onChange={setAdopt}
-              label="Reprendre mes parcours existants"
-              description="Des parcours et réglages déjà présents sur cet appareil (version précédente) seront rattachés à ce profil."
-            />
-          )}
+          {legacy && <Switch checked={adopt} onChange={setAdopt} label="Reprendre mes parcours existants" description="Version précédente de cet appareil." />}
         </div>
       )}
 
       {step === 'country' && (
         <div key="country" className="animate-step space-y-4">
-          <div>
-            <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">
-              D'où venez-vous ?
-            </h2>
-            <p className="mt-1 text-sm text-muted">Groad règle pour vous les numéros d'urgence, la devise des budgets de voyage et la zone affichée sur la carte au départ. Modifiable à tout moment dans les Paramètres.</p>
-          </div>
+          <StepTitle heading={heading}>D'où venez-vous ?</StepTitle>
           <div>
             <label htmlFor="profile-country" className="mb-1 block text-sm font-medium">
               Pays d'origine
@@ -261,29 +300,23 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="rounded-2xl bg-surface-2 p-4 ring-1 ring-line">
-            <p className="font-medium">Numéros d'urgence</p>
-            <ul aria-live="polite" className="mt-1 space-y-0.5 text-sm text-muted">
+            <ul aria-live="polite" aria-label="Numéros d'urgence" className="mt-2 space-y-0.5 text-sm text-muted">
               {emergencyNumbersFor(country || null).map((n) => (
                 <li key={n.number}>
                   <span className="font-semibold text-fg tabular-nums">{n.number}</span> {n.label}
                 </li>
               ))}
             </ul>
-            {country && <p className="mt-2 text-sm text-muted">Devise des budgets de voyage : {currencyFor(country)}</p>}
+            {country && <p className="mt-1 text-sm text-muted">Devise des budgets de voyage : {currencyFor(country)}</p>}
           </div>
+          <Choice label="Langue" value={language} options={LANGUAGES.map((l) => ({ id: l.id, label: l.label }))} onChange={setLanguageChoice} />
+          <Choice label="Thème" value={themeChoice} options={THEME_CHOICES} onChange={setThemeChoice} />
         </div>
       )}
 
       {step === 'vehicle' && (
         <div key="vehicle" className="animate-step space-y-4">
-          <div>
-            <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">
-              Comment roulez-vous ?
-            </h2>
-            <p className="mt-1 text-sm text-muted">Le calcul d'itinéraire, la difficulté et les durées s'adaptent à ce choix. Vous pourrez le changer à chaque parcours.</p>
-          </div>
+          <StepTitle heading={heading}>Comment roulez-vous ?</StepTitle>
           <div role="radiogroup" aria-label="Type de véhicule" className="grid grid-cols-2 gap-2">
             {ACTIVITY_ORDER.map((id) => (
               <button
@@ -325,10 +358,16 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
             </label>
             <input id="vehicle-name" value={vehicleName} onChange={(e) => setVehicleName(e.target.value)} maxLength={40} placeholder={vehicleLabel || 'Mon Jimny, ma KTM…'} className={FIELD} />
           </div>
+          {isMotorized(activity) && (
+            <div role="group" aria-label="À éviter par défaut" className="space-y-2">
+              <p className="text-sm font-medium">À éviter par défaut</p>
+              <Switch checked={avoid.tolls} onChange={(tolls) => setAvoid({ ...avoid, tolls })} label="Péages" />
+              <Switch checked={avoid.motorways} onChange={(motorways) => setAvoid({ ...avoid, motorways })} label="Autoroutes" />
+            </div>
+          )}
           <details className="rounded-2xl bg-surface-2 ring-1 ring-line">
             <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent">Autonomie (facultatif)</summary>
             <div className="space-y-3 px-4 pb-4">
-              <p className="text-sm text-muted">Sert à prévoir les ravitaillements sur un parcours.</p>
               <div>
                 <label htmlFor="vehicle-tank" className="mb-1 block text-sm font-medium">
                   {water ? 'Réserve d\u2019eau (L)' : 'Réservoir (L)'}
@@ -353,54 +392,51 @@ export function Onboarding({ google, legacy, onCancel, onCreated }: Props) {
         </div>
       )}
 
+      {step === 'navigation' && (
+        <div key="navigation" className="animate-step space-y-4">
+          <StepTitle heading={heading}>En navigation</StepTitle>
+          <div className="space-y-2">
+            <Switch checked={nav.voice} onChange={toggle('voice')} label="Annonces vocales" />
+            <Switch checked={nav.vibrate} onChange={toggle('vibrate')} label="Vibrations" />
+            <Switch checked={nav.keepAwake} onChange={toggle('keepAwake')} label="Écran toujours allumé" />
+            <Switch checked={nav.view3d} onChange={toggle('view3d')} label="Vue 3D" />
+            <Switch checked={nav.warnings} onChange={toggle('warnings')} label="Alertes de passages difficiles" />
+            <Switch checked={nav.dashboard} onChange={toggle('dashboard')} label="Tableau de bord" />
+            <Switch checked={nav.glove} onChange={toggle('glove')} label="Mode gants / véhicule" />
+          </div>
+          <Choice label="Si je quitte le parcours" value={reroute} options={REROUTE_CHOICES.map((id) => ({ id, label: REROUTE_LABEL[id] }))} onChange={setReroute} />
+        </div>
+      )}
+
       {step === 'services' && (
         <div key="services" className="animate-step space-y-4">
           <div>
-            <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">
-              Vos données, vos choix
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Parcours, traces et réglages restent sur cet appareil. Ces services tiers ne reçoivent des données qu'avec votre accord, modifiable à tout moment dans les Réglages.
-            </p>
+            <StepTitle heading={heading}>Vos données, vos choix</StepTitle>
+            <p className="mt-1 text-sm text-muted">Parcours et traces restent sur l'appareil. Un service tiers ne reçoit rien sans votre accord (modifiable dans les Réglages).</p>
           </div>
           <div className="rounded-2xl bg-surface-2 p-4 ring-1 ring-line">
             <p className="font-medium">Position GPS</p>
-            <p className="mt-0.5 text-sm text-muted">Pour vous situer et vous guider. Elle ne quitte pas l'appareil ; le navigateur demande son autorisation.</p>
-            <button type="button" onClick={askGps} disabled={gps === 'asking' || gps === 'granted'} className={`${SECONDARY} mt-3`}>
+            <button type="button" onClick={askGps} disabled={gps === 'asking' || gps === 'granted'} className={`${SECONDARY} mt-2`}>
               {gps === 'granted' ? <Check className="size-5 text-accent" aria-hidden="true" /> : <LocateFixed className="size-5" aria-hidden="true" />}
               {gps === 'granted' ? 'Position autorisée' : gps === 'asking' ? 'En attente de votre réponse…' : 'Autoriser la position'}
             </button>
-            {gps === 'denied' && <p role="status" className="mt-2 text-sm text-danger">Refusée : vous pourrez l'autoriser dans les réglages du site de votre navigateur.</p>}
-            {gps === 'unavailable' && <p role="status" className="mt-2 text-sm text-muted">Position introuvable pour l'instant ; réessayez à l'extérieur.</p>}
+            {gps === 'denied' && <p role="status" className="mt-2 text-sm text-danger">Refusée : à autoriser dans les réglages du site.</p>}
+            {gps === 'unavailable' && <p role="status" className="mt-2 text-sm text-muted">Position introuvable pour l'instant.</p>}
           </div>
           <div className="space-y-2">
-            <Switch
-              checked={consents.routing}
-              onChange={(routing) => setConsents({ ...consents, routing })}
-              label="Itinéraire automatique"
-              description={`Envoie les points de vos parcours à ${SERVICE_HOSTS.routing} pour suivre routes et chemins.`}
-            />
+            <Switch checked={consents.routing} onChange={(routing) => setConsents({ ...consents, routing })} label="Itinéraire automatique" description={`Points du parcours envoyés à ${SERVICE_HOSTS.routing}.`} />
             <Switch
               checked={consents.geocoding}
               onChange={(geocoding) => setConsents({ ...consents, geocoding })}
               label="Recherche d'adresse"
-              description={`Envoie le texte saisi à ${SERVICE_HOSTS.geocoding}, ou à ${SERVICE_HOSTS.geocodingExact} pour une adresse exacte, et en dernier secours à ${SERVICE_HOSTS.geocodingFallback} pour les villes.`}
+              description={`Texte saisi envoyé à ${SERVICE_HOSTS.geocoding}, ${SERVICE_HOSTS.geocodingExact} (adresse exacte) ou ${SERVICE_HOSTS.geocodingFallback} (villes).`}
             />
-            <Switch
-              checked={consents.osm}
-              onChange={(osm) => setConsents({ ...consents, osm })}
-              label="Analyse des traces enregistrées"
-              description={`Envoie le tracé simplifié à ${SERVICE_HOSTS.osm} pour qualifier les voies.`}
-            />
-            <Switch
-              checked={consents.weather}
-              onChange={(weather) => setConsents({ ...consents, weather })}
-              label="Météo d'un parcours"
-              description={`Envoie quelques coordonnées arrondies à ${SERVICE_HOSTS.weather}.`}
-            />
+            <Switch checked={consents.osm} onChange={(osm) => setConsents({ ...consents, osm })} label="Analyse des traces enregistrées" description={`Tracé simplifié envoyé à ${SERVICE_HOSTS.osm}.`} />
+            <Switch checked={consents.weather} onChange={(weather) => setConsents({ ...consents, weather })} label="Météo d'un parcours" description={`Coordonnées arrondies envoyées à ${SERVICE_HOSTS.weather}.`} />
             <button type="button" onClick={() => setAll(!allOn)} className="min-h-11 w-full rounded-2xl text-sm font-medium text-accent focus-visible:outline-2 focus-visible:outline-accent">
               {allOn ? 'Tout désactiver' : 'Tout activer (recommandé)'}
             </button>
+            <Switch checked={usageStats} onChange={setUsageStats} label="Statistiques d'usage anonymes" description="Jamais de position ni de contenu." />
           </div>
         </div>
       )}

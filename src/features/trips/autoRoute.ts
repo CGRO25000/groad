@@ -28,7 +28,8 @@ import {
   type Joined,
 } from './autoPlan';
 import { dayOf } from './plan';
-import { DEFAULT_BREAK_MIN, DEFAULT_START_TIME, infoOf, LIMITS, type Trip, type TripWaypoint } from './types';
+import { nogosFor, overlapRanges, repeatedM, RoadIndex } from './noRepeat';
+import { DEFAULT_BREAK_MIN, DEFAULT_START_TIME, infoOf, LIMITS, noRepeatOf, type Trip, type TripWaypoint } from './types';
 
 export class AutoPlanError extends Error {}
 
@@ -93,6 +94,8 @@ export interface AutoPlanResult {
   // Faux quand les altitudes ou les lieux n'ont pas pu être chargés (hors connexion) : le calcul reste valable.
   elevation: boolean;
   places: boolean;
+  // Tronçons qui reprennent une route déjà utilisée faute d'alternative (une phrase par tronçon).
+  repeats: string[];
 }
 
 export interface AutoInput {
@@ -114,7 +117,7 @@ export interface AutoProgress {
 // Tout ce qui, modifié, rend une proposition périmée.
 export function autoSignature(trip: Trip, activity: Activity, terrain: number, vehicleId: string | null, avoid?: Avoid): string {
   return JSON.stringify([
-    (trip.waypoints ?? []).map((w) => [w.lngLat[0], w.lngLat[1], w.overnight === true]),
+    (trip.waypoints ?? []).map((w) => [w.lngLat[0], w.lngLat[1], w.overnight === true, w.poi ?? null]),
     activity,
     terrain,
     trip.maxHoursPerDay,
@@ -123,6 +126,7 @@ export function autoSignature(trip: Trip, activity: Activity, terrain: number, v
     trip.startDate ?? null,
     vehicleId,
     ...(hasAvoid(avoid) ? [avoidKey(avoid)] : []),
+    ...(noRepeatOf(trip) ? [] : ['repeat']),
   ]);
 }
 
@@ -211,6 +215,30 @@ function fuelRangeM(vehicle: Vehicle | null, activity: Activity): number | null 
 
 const pointName = (m: number): string => `Point de la route (km ${Math.round(m / 1000)})`;
 
+// Sans repasser deux fois au même endroit : un tronçon qui reprend une route déjà utilisée est recalculé en la contournant ; sans alternative raisonnable, il est gardé tel quel et signalé.
+async function avoidRepeats(legs: RoutedLeg[], waypoints: TripWaypoint[], spec: ReturnType<typeof profileSpec>, input: AutoInput, signal: AbortSignal): Promise<string[]> {
+  const notes: string[] = [];
+  const index = new RoadIndex();
+  for (let i = 0; i < legs.length; i++) {
+    let leg = legs[i];
+    const ranges = overlapRanges(leg.coords, index);
+    if (ranges.length > 0) {
+      const before = repeatedM(ranges);
+      let better: RoutedLeg | null = null;
+      try {
+        const alt = await fetchLeg(waypoints[i].lngLat, waypoints[i + 1].lngLat, spec, input.routerUrl, signal, input.activity, { nogos: nogosFor(leg.coords, ranges) });
+        if (repeatedM(overlapRanges(alt.coords, index)) < before / 2 && alt.distanceM <= leg.distanceM * 2 + 10_000) better = alt;
+      } catch (error) {
+        if (signal.aborted) throw error;
+      }
+      if (better) legs[i] = leg = better;
+      else notes.push(`${waypoints[i].name} → ${waypoints[i + 1].name} : passage en double sur ≈ ${Math.max(1, Math.round(before / 1000))} km, sans autre route possible.`);
+    }
+    index.add(leg.coords);
+  }
+  return notes;
+}
+
 // Itinéraire automatique : calcule le trajet entre les lieux saisis, découpe les journées, propose pauses, hébergements et heures de départ.
 export async function computeAutoPlan(input: AutoInput, signal: AbortSignal, onProgress: (progress: AutoProgress) => void): Promise<AutoPlanResult> {
   const { trip, activity, terrain, vehicle, avoid } = input;
@@ -232,6 +260,7 @@ export async function computeAutoPlan(input: AutoInput, signal: AbortSignal, onP
     }
     onProgress({ phase: 'routing', done: ++routed, total: legs.length });
   });
+  const repeats = noRepeatOf(trip) ? await avoidRepeats(legs, waypoints, spec, input, signal) : [];
   const joined = joinLegs(points, legs);
   if (joined.totalM < 100) throw new AutoPlanError('Les lieux sont trop proches : il n’y a pas de trajet à planifier.');
 
@@ -357,5 +386,6 @@ export async function computeAutoPlan(input: AutoInput, signal: AbortSignal, onP
     totalS: total.s,
     elevation: ele !== null,
     places,
+    repeats,
   };
 }

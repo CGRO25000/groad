@@ -1,5 +1,6 @@
 // Voyage : plusieurs parcours enchaînés, une étape par jour. Tous les champs ajoutés après la première version sont facultatifs.
 import type { Activity } from '@/features/routes/types';
+import type { PoiKind } from '@/features/poi/poi';
 import type { Avoid } from '@/features/routing/avoid';
 import type { LngLat } from '@/lib/geo';
 
@@ -23,7 +24,7 @@ export const LIMITS = {
   checklistItems: 100,
   checklistText: 100,
   stages: 100,
-  waypoints: 30,
+  waypoints: 60,
   waypointName: 80,
   riders: 50,
   breakMin: 480,
@@ -70,6 +71,8 @@ export interface TripWaypoint {
   lngLat: LngLat;
   // Nuit imposée à ce lieu : la journée s'y termine.
   overnight?: boolean;
+  // Point d'intérêt : sous-étape par laquelle le trajet passe, de cette catégorie.
+  poi?: PoiKind;
 }
 
 export interface Trip {
@@ -104,8 +107,12 @@ export interface Trip {
   terrain?: number;
   // Péages et autoroutes évités (véhicules à moteur) ; à défaut, le réglage par défaut de l'application.
   avoid?: Avoid;
+  // Sans repasser deux fois au même endroit : actif tant que non désactivé (voir noRepeatOf).
+  noRepeat?: boolean;
   // Parcours créés par l'itinéraire automatique, un par jour : remplacés à chaque nouveau calcul.
   autoRouteIds?: string[];
+  // Empreinte des lieux et réglages du dernier calcul : elle diffère dès que l'un d'eux change.
+  autoSig?: string;
   // Voyage lancé, puis terminé quand toutes les étapes sont faites.
   startedAt?: number;
   finishedAt?: number;
@@ -115,6 +122,8 @@ export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const infoOf = (trip: Trip, routeId: string): StageInfo => trip.stageInfo?.[routeId] ?? {};
+
+export const noRepeatOf = (trip: Trip): boolean => trip.noRepeat !== false;
 
 export type TripStatus = 'draft' | 'planned' | 'running' | 'done';
 

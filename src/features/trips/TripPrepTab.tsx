@@ -91,7 +91,7 @@ export function TripPrepTab({ data }: { data: TripData }) {
 
       <Block title="Hébergements">
         {stays.length === 0 ? (
-          <p className="text-sm text-muted">Aucun hébergement renseigné. Notez-les dans le détail de chaque étape (nom, adresse, téléphone, référence de réservation) : ils apparaîtront ici, dans le résumé à partager et dans l’agenda.</p>
+          <p className="text-sm text-muted">Aucun hébergement. L’itinéraire automatique propose une nuit près de chaque fin de journée : elle apparaît ici, dans le résumé à partager et dans l’agenda.</p>
         ) : (
           <ul className="space-y-2">
             {stays.map((stage) => {
@@ -123,7 +123,7 @@ export function TripPrepTab({ data }: { data: TripData }) {
 
       <Block title="Points d’intérêt par jour">
         {interests.length === 0 ? (
-          <p className="text-sm text-muted">Aucun point d’intérêt. Ajoutez-en dans le détail de chaque étape (lieu à voir, point de vue, source…) : ils apparaissent ici, sur la carte, dans le road book et dans le résumé à partager.</p>
+          <p className="text-sm text-muted">Aucun point d’intérêt. Ajoutez-en comme sous-étapes d’une étape (lieu à voir, point de vue, source…) : le trajet y passe, et ils apparaissent ici, sur la carte, dans le road book et dans le résumé à partager.</p>
         ) : (
           <ul className="space-y-2" aria-label="Points d'intérêt par jour">
             {interests.map(({ stage, pois }) => (

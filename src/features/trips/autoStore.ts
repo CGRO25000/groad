@@ -12,7 +12,8 @@ interface AutoState {
   progress: AutoProgress | null;
   result: AutoPlanResult | null;
   error: string | null;
-  start: (input: AutoInput) => void;
+  // `apply` : les étapes sont créées dès que le calcul est prêt, sans proposition à valider.
+  start: (input: AutoInput, options?: { apply?: boolean }) => void;
   cancel: () => void;
   apply: () => Promise<boolean>;
   dismiss: () => void;
@@ -31,7 +32,7 @@ export const useAutoStore = create<AutoState>()((set, get) => ({
   result: null,
   error: null,
 
-  start: (input) => {
+  start: (input, options = {}) => {
     controller?.abort();
     const mine = new AbortController();
     controller = mine;
@@ -39,8 +40,12 @@ export const useAutoStore = create<AutoState>()((set, get) => ({
     computeAutoPlan(input, mine.signal, (progress) => {
       if (controller === mine) set({ progress });
     })
-      .then((result) => {
-        if (controller === mine) set({ status: 'ready', result, progress: null });
+      .then(async (result) => {
+        if (controller !== mine) return;
+        set({ status: 'ready', result, progress: null });
+        if (!options.apply) return;
+        const ok = await get().apply();
+        if (!ok && controller === mine && get().status === 'ready') set({ status: 'error', error: "Les étapes n'ont pas pu être enregistrées." });
       })
       .catch((error: unknown) => {
         if (controller !== mine) return;
@@ -66,7 +71,9 @@ export const useAutoStore = create<AutoState>()((set, get) => ({
       if (controller !== mine) return false;
       if (ok) {
         set({ status: 'idle', result: null });
-        useToastStore.getState().push({ kind: 'success', message: `${result.days.length} étape${result.days.length > 1 ? 's' : ''} créée${result.days.length > 1 ? 's' : ''} pour le voyage.` });
+        const days = result.days.length;
+        useToastStore.getState().push({ kind: 'success', message: `${days} étape${days > 1 ? 's' : ''} calculée${days > 1 ? 's' : ''} pour le voyage.` });
+        if (result.repeats.length > 0) useToastStore.getState().push({ kind: 'info', message: result.repeats.join(' ') });
       } else {
         set({ status: 'ready' });
       }

@@ -1,9 +1,13 @@
 import { countryOf } from '@/features/country/countries';
 import { normalizeActivity } from '@/features/routes/activities';
 import type { Activity } from '@/features/routes/types';
+import { THEMES, type Theme } from '@/features/settings/theme';
 import { ACCOUNTS_KEY, LEGACY_NS, NS_PATTERN, PURGE_KEY, SESSION_KEY } from './namespace';
 
 export type Provider = 'local' | 'google';
+
+export const REROUTE_CHOICES = ['off', 'ask', 'auto'] as const;
+export type RerouteChoice = (typeof REROUTE_CHOICES)[number];
 
 // Verrou par mot de passe : seule l'empreinte est conservée.
 export interface PasswordLock {
@@ -28,6 +32,20 @@ export interface ProfileSetup {
   geocodingConsentVersion?: 2;
   osmConsent: boolean;
   weatherConsent: boolean;
+  // Réglages d'affichage, d'itinéraire et de navigation choisis à l'accueil ; absents, ils gardent leur valeur par défaut.
+  theme?: Theme;
+  themeAuto?: boolean;
+  gloveMode?: boolean;
+  avoidTolls?: boolean;
+  avoidMotorways?: boolean;
+  navVoice?: boolean;
+  navVibrate?: boolean;
+  keepAwake?: boolean;
+  nav3d?: boolean;
+  navWarnings?: boolean;
+  navDashboard?: boolean;
+  rerouteMode?: RerouteChoice;
+  usageStats?: boolean;
 }
 
 export interface Profile {
@@ -85,6 +103,8 @@ function readLock(raw: unknown): PasswordLock | undefined {
   return iterations && salt && hash ? { algo: 'pbkdf2-sha256', iterations, salt, hash } : undefined;
 }
 
+const bool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
+
 function readSetup(raw: unknown): ProfileSetup | undefined {
   if (!isObject(raw)) return undefined;
   return {
@@ -100,6 +120,19 @@ function readSetup(raw: unknown): ProfileSetup | undefined {
     geocodingConsentVersion: raw.geocodingConsentVersion === 2 ? 2 : undefined,
     osmConsent: raw.osmConsent === true,
     weatherConsent: raw.weatherConsent === true,
+    theme: THEMES.find((t) => t === raw.theme),
+    themeAuto: bool(raw.themeAuto),
+    gloveMode: bool(raw.gloveMode),
+    avoidTolls: bool(raw.avoidTolls),
+    avoidMotorways: bool(raw.avoidMotorways),
+    navVoice: bool(raw.navVoice),
+    navVibrate: bool(raw.navVibrate),
+    keepAwake: bool(raw.keepAwake),
+    nav3d: bool(raw.nav3d),
+    navWarnings: bool(raw.navWarnings),
+    navDashboard: bool(raw.navDashboard),
+    rerouteMode: REROUTE_CHOICES.find((m) => m === raw.rerouteMode),
+    usageStats: bool(raw.usageStats),
   };
 }
 

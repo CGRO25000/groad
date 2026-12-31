@@ -203,11 +203,20 @@ export function clearLegCache(): void {
   legCache.clear();
 }
 
+export interface Nogo {
+  lngLat: LngLat;
+  radiusM: number;
+}
+
 export interface FetchLegOptions {
   timeoutMs?: number;
   // Nouvelles tentatives après une panne réseau, un dépassement de délai ou un serveur surchargé.
   retries?: number;
+  // Zones interdites au tracé (cercles) : sert à ne pas repasser par une route déjà empruntée.
+  nogos?: Nogo[];
 }
+
+const nogoParam = (nogos: Nogo[]): string => nogos.map((n) => `${round5(n.lngLat[0])},${round5(n.lngLat[1])},${Math.round(n.radiusM)}`).join('|');
 
 export async function fetchLeg(
   from: LngLat,
@@ -220,7 +229,8 @@ export async function fetchLeg(
 ): Promise<RoutedLeg> {
   const baseUrl = normalizeRouterUrl(routerUrl);
   const lonlats = `${round5(from[0])},${round5(from[1])}|${round5(to[0])},${round5(to[1])}`;
-  const cacheKey = `${baseUrl}|${spec.key}|${activity}|${lonlats}`;
+  const nogos = options.nogos && options.nogos.length > 0 ? nogoParam(options.nogos) : '';
+  const cacheKey = `${baseUrl}|${spec.key}|${activity}|${lonlats}${nogos ? `|!${nogos}` : ''}`;
   const cached = legCache.get(cacheKey);
   if (cached) {
     legCache.delete(cacheKey);
@@ -237,7 +247,7 @@ export async function fetchLeg(
     let reply: Reply;
     try {
       const id = await profileId(baseUrl, spec);
-      const url = `${baseUrl}?lonlats=${lonlats}&profile=${encodeURIComponent(id)}&alternativeidx=0&format=geojson&turnInstructionMode=2`;
+      const url = `${baseUrl}?lonlats=${lonlats}&profile=${encodeURIComponent(id)}&alternativeidx=0&format=geojson&turnInstructionMode=2${nogos ? `&nogos=${nogos}` : ''}`;
       reply = await send(url, {}, signal, timeoutMs);
     } catch (error) {
       if (!signal.aborted && error instanceof RoutingError && error.kind === 'network' && failures < retries) {

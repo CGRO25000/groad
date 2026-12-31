@@ -166,6 +166,59 @@ describe('itinéraire automatique', () => {
   });
 });
 
+describe('sans repasser deux fois au même endroit', () => {
+  // Aller-retour : le retour reprend la route de l'aller, sauf quand le serveur reçoit des zones interdites.
+  const loop = (extra: Partial<Trip> = {}) => trip({ waypoints: [{ id: 'a', name: 'Bienne', lngLat: pt(0) }, { id: 'b', name: 'Col', lngLat: pt(60) }, { id: 'c', name: 'Bienne', lngLat: pt(0, 20) }], ...extra });
+  const detour = (from: LngLat, to: LngLat): RoutedLeg => {
+    const middle: LngLat = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + 3000 / 111_195];
+    const coords = [from, ...Array.from({ length: 10 }, (_, i) => [from[0] + ((middle[0] - from[0]) * (i + 1)) / 10, from[1] + ((middle[1] - from[1]) * (i + 1)) / 10] as LngLat), ...Array.from({ length: 10 }, (_, i) => [middle[0] + ((to[0] - middle[0]) * (i + 1)) / 10, middle[1] + ((to[1] - middle[1]) * (i + 1)) / 10] as LngLat)];
+    const distanceM = haversineM(from, middle) + haversineM(middle, to);
+    return { coords, distanceM, split: { road: distanceM, track: 0, path: 0 }, surface: [[0, 'road']] };
+  };
+  const withNogos = (from: LngLat, to: LngLat, _spec: unknown, _url: unknown, _signal: unknown, _activity: unknown, options?: { nogos?: unknown[] }) => (options?.nogos?.length ? detour(from, to) : straightLeg(from, to));
+
+  it('recalcule le tronçon qui reprend la route de l’aller en la contournant', async () => {
+    mocks.fetchLeg.mockReset().mockImplementation(async (...args: Parameters<typeof withNogos>) => withNogos(...args));
+    const result = await computeAutoPlan(input(loop()), new AbortController().signal, noProgress);
+    const withZones = mocks.fetchLeg.mock.calls.filter((call) => (call[6] as { nogos?: unknown[] } | undefined)?.nogos?.length);
+    expect(withZones).toHaveLength(1);
+    expect(result.repeats).toEqual([]);
+    expect(result.totalM).toBeGreaterThan(120_100);
+  });
+
+  it('garde le tronçon et le signale quand aucune autre route n’existe', async () => {
+    mocks.fetchLeg.mockReset().mockImplementation(async (from: LngLat, to: LngLat, _s: unknown, _u: unknown, _g: unknown, _a: unknown, options?: { nogos?: unknown[] }) => {
+      if (options?.nogos?.length) throw new RoutingError('no-route', 'Aucun chemin trouvé.');
+      return straightLeg(from, to);
+    });
+    const result = await computeAutoPlan(input(loop()), new AbortController().signal, noProgress);
+    expect(result.totalM).toBeCloseTo(120_000, -3);
+    expect(result.repeats).toHaveLength(1);
+    expect(result.repeats[0]).toMatch(/Col → Bienne : passage en double sur ≈ \d+ km/);
+  });
+
+  it('ne recalcule rien quand l’option est désactivée', async () => {
+    mocks.fetchLeg.mockReset().mockImplementation(async (...args: Parameters<typeof withNogos>) => withNogos(...args));
+    const result = await computeAutoPlan(input(loop({ noRepeat: false })), new AbortController().signal, noProgress);
+    expect(mocks.fetchLeg.mock.calls.every((call) => !(call[6] as { nogos?: unknown[] } | undefined)?.nogos)).toBe(true);
+    expect(result.repeats).toEqual([]);
+    expect(result.totalM).toBeCloseTo(120_000, -3);
+  });
+
+  it('laisse une route droite tranquille : pas de recalcul', async () => {
+    const result = await computeAutoPlan(input(trip()), new AbortController().signal, noProgress);
+    expect(mocks.fetchLeg).toHaveBeenCalledTimes(1);
+    expect(result.repeats).toEqual([]);
+  });
+
+  it('l’option change l’empreinte du calcul seulement quand elle est désactivée', () => {
+    const t = trip();
+    const base = autoSignature(t, 'moto', 70, null);
+    expect(autoSignature({ ...t, noRepeat: undefined }, 'moto', 70, null)).toBe(base);
+    expect(autoSignature({ ...t, noRepeat: false }, 'moto', 70, null)).not.toBe(base);
+  });
+});
+
 describe('parcours d’une journée', () => {
   it('découpe le tracé sans le déformer : départ, arrivée, types de voie, repères', async () => {
     const result = await computeAutoPlan(input(trip()), new AbortController().signal, noProgress);
@@ -195,6 +248,23 @@ describe('parcours d’une journée', () => {
     expect(pois[1].note).toMatch(/^Déjeuner ≈ \d+ min · vers \d\d:\d\d$/);
     expect(pois[2]).toMatchObject({ kind: 'lodging', name: 'Hôtel A', note: 'Nuit proposée' });
     expect(dayRouteName({ ...result.days[0], index: 2 })).toBe('Jour 3 · Bienne → Hôtel A');
+  });
+
+  it('un point d’intérêt devenu sous-étape est reposé à chaque calcul, les repères manuels sont gardés', async () => {
+    const waypoints = [{ id: 'a', name: 'Bienne', lngLat: pt(0) }, { id: 'p', name: 'Cascade', lngLat: pt(40), poi: 'view' as const }, { id: 'b', name: 'Zermatt', lngLat: pt(300) }];
+    const result = await computeAutoPlan(input(trip({ waypoints })), new AbortController().signal, noProgress);
+    const pois = dayPois(result.days[0], result);
+    expect(pois.find((p) => p.id === 'via-p')).toMatchObject({ kind: 'view', name: 'Cascade' });
+    expect(dayPois(result.days[1], result).some((p) => p.id === 'via-p')).toBe(false);
+    expect(result.days[0].vias).toEqual([1]);
+
+    const previous = await buildDayRoute(result, result.days[0], 'd0', undefined, 1000);
+    expect(previous.pois?.some((p) => p.id === 'via-p')).toBe(true);
+    expect(previous.stepNames).toEqual(['Cascade']);
+    const edited = { ...previous, pois: [{ id: 'mine', kind: 'view' as const, name: 'Mon coin', lngLat: pt(10) }, ...(previous.pois ?? [])] };
+    const again = await buildDayRoute(result, result.days[0], 'd0', edited, 2000);
+    expect(again.pois?.filter((p) => p.id === 'via-p')).toHaveLength(1);
+    expect(again.pois?.some((p) => p.id === 'mine')).toBe(true);
   });
 
   it('un nouveau calcul garde les repères posés à la main sur le parcours', async () => {

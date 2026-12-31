@@ -93,7 +93,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: "Échanger des parcours avec d'autres appareils et protéger vos données.",
     steps: [
       "Mes parcours › « Importer un fichier » lit les fichiers GPX, KML et Groad ; « Scanner un QR code » lit un lien de partage.",
-      "Dans la fiche d'un parcours, « Exporter et partager » donne un fichier GPX, FIT ou Groad, un lien et un QR code. Le fichier FIT (Garmin, Wahoo, Strava) devient une course à suivre pour un parcours, une activité pour une trace ; des liens ouvrent Strava et Garmin Connect pour l'y envoyer.",
+      "Dans la fiche d'un parcours ou d'une trace, le bouton « Partager ou exporter » range tout au même endroit : lien, WhatsApp, SMS, QR code, fichier GPX, FIT ou Groad, et Strava ou Garmin Connect. Le fichier FIT (Garmin, Wahoo, Strava) devient une course à suivre pour un parcours, une activité pour une trace. Un voyage a le même bouton dans son onglet Partager.",
       "Réglages › Sauvegarde exporte tous vos parcours, traces, repères et réglages dans un fichier, et les restaure.",
     ],
     tips: ["Un lien de partage simplifie le tracé : pour un parcours exact, envoyez le fichier."],
@@ -105,7 +105,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'Voyages de plusieurs jours',
     summary: "Regrouper des étapes jour par jour, avec préparation, statistiques et lancement.",
     steps: [
-      "Mes parcours › onglet Voyages : créez un voyage et ajoutez des étapes (des parcours existants) ou laissez l'itinéraire automatique en proposer.",
+      "Mes parcours › onglet Voyages : créez un voyage et ajoutez des étapes (des parcours existants), ou saisissez les lieux dans l'itinéraire automatique : les étapes se calculent seules et se recalculent quand les lieux changent. « Sans repasser » évite de repasser deux fois au même endroit.",
+      "Dans le détail d'une étape, les sous-étapes (lieux de passage) se montent, se descendent ou se retirent ; le trajet du jour s'adapte. Il ne reste que les notes à saisir.",
       "Chaque jour a sa couleur sur la carte ; ouvrez un voyage pour voir distances, durées, difficulté et points d'intérêt par jour.",
       "« Lancer le voyage » démarre la navigation de la première étape restante ; à l'arrivée, l'étape est cochée et la suivante est proposée.",
     ],

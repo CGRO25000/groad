@@ -1,26 +1,27 @@
-import { ArrowDown, ArrowUp, BedDouble, ChevronDown, Coffee, Crosshair, Fuel, LocateFixed, Moon, Plus, RefreshCw, Sparkles, TriangleAlert, Utensils, X } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDown, ArrowUp, ChevronDown, Crosshair, LocateFixed, Moon, RefreshCw, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
 import { useToastStore } from '@/components/toastStore';
 import { PlaceSearch } from '@/features/geocoding/PlaceSearch';
 import { startGps } from '@/features/gps/gpsService';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { useViewStore } from '@/features/map/viewStore';
+import { POI_INFO } from '@/features/poi/poi';
+import { PoiGlyph } from '@/features/poi/PoiFinder';
 import { ACTIVITY_INFO } from '@/features/routes/activities';
 import { defaultActivity, defaultAvoid } from '@/features/routes/defaults';
 import { newId } from '@/features/routes/routesStore';
 import { DEFAULT_TERRAIN, isMotorized, supportsTerrain } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ACTIVITY_ORDER } from '@/features/routes/types';
-import { formatDistance, formatDuration } from '@/lib/format';
-import { autoSignature, type DayPlan, type StopPlan } from './autoRoute';
+import { autoSignature } from './autoRoute';
 import { useAutoStore } from './autoStore';
 import { addWaypoint, moveWaypoint, removeWaypoint, setOvernight } from './tripEdit';
 import { useTripsStore } from './tripsStore';
 import { useTripsUiStore } from './tripsUiStore';
 import { BUTTON, ICON, ON, PRIMARY, Segmented } from './tripUi';
 import type { TripData } from './useTripData';
-import { DEFAULT_BREAK_MIN, DEFAULT_START_TIME, type Trip, type TripWaypoint } from './types';
+import { DEFAULT_BREAK_MIN, DEFAULT_START_TIME, LIMITS, noRepeatOf, type Trip, type TripWaypoint } from './types';
 
 const update = (id: string, change: (trip: Trip) => Trip) => void useTripsStore.getState().update(id, change);
 
@@ -33,8 +34,8 @@ const TERRAIN_CHOICES = [
 
 const nearestTerrain = (terrain: number): number => TERRAIN_CHOICES.reduce<number>((best, c) => (Math.abs(c.id - terrain) < Math.abs(best - terrain) ? c.id : best), TERRAIN_CHOICES[0].id);
 
-const STOP_ICON = { lunch: Utensils, rest: Coffee, fuel: Fuel } as const;
-const STOP_LABEL = { lunch: 'Déjeuner', rest: 'Pause', fuel: 'Plein' } as const;
+// Délai avant de recalculer après une modification : plusieurs changements de suite ne lancent qu'un calcul.
+const RECALC_DELAY_MS = 1200;
 
 function routerHost(url: string): string {
   try {
@@ -62,12 +63,13 @@ function Consent() {
 function WaypointRow({ trip, point, index, count }: { trip: Trip; point: TripWaypoint; index: number; count: number }) {
   const first = index === 0;
   const last = index === count - 1;
-  const role = first ? 'Départ' : last ? 'Arrivée' : `Étape ${index}`;
+  const role = first ? 'Départ' : last ? 'Arrivée' : point.poi ? POI_INFO[point.poi].label : `Étape ${index}`;
   return (
     <li className="space-y-1 rounded-2xl bg-surface p-2.5">
       <div className="flex items-baseline gap-2">
         <span className="shrink-0 text-xs font-semibold tracking-wide text-muted uppercase">{role}</span>
         <span className="min-w-0 flex-1 font-medium break-words">{point.name}</span>
+        {point.poi && <PoiGlyph kind={point.poi} />}
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <button type="button" aria-label={`Monter ${point.name}`} disabled={first} onClick={() => update(trip.id, (t) => moveWaypoint(t, index, -1))} className={`${ICON} bg-surface-2`}>
@@ -99,8 +101,8 @@ function WaypointRow({ trip, point, index, count }: { trip: Trip; point: TripWay
 function AddWaypoint({ trip }: { trip: Trip }) {
   const fix = useGpsStore((s) => s.fix);
   const add = (name: string, lngLat: TripWaypoint['lngLat']) => update(trip.id, (t) => addWaypoint(t, { id: newId(), name, lngLat }));
-  const full = (trip.waypoints?.length ?? 0) >= 30;
   const count = trip.waypoints?.length ?? 0;
+  const full = count >= LIMITS.waypoints;
 
   return (
     <div className="space-y-2 rounded-2xl bg-surface p-3 ring-2 ring-accent">
@@ -127,59 +129,8 @@ function AddWaypoint({ trip }: { trip: Trip }) {
           Centre de la carte
         </button>
       </div>
-      {full && <p className="text-xs text-muted">Nombre maximal de lieux atteint (30).</p>}
+      {full && <p className="text-xs text-muted">Nombre maximal de lieux atteint ({LIMITS.waypoints}).</p>}
     </div>
-  );
-}
-
-function Stop({ stop }: { stop: StopPlan }) {
-  const Icon = STOP_ICON[stop.kind];
-  return (
-    <li className="flex items-start gap-1.5 text-xs">
-      <Icon className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden="true" />
-      <span className="min-w-0 break-words">
-        <span className="tabular-nums">{stop.at}</span> · {STOP_LABEL[stop.kind]} ≈ {stop.minutes} min · {stop.place?.name ?? <span className="text-muted">lieu à choisir sur le trajet</span>}
-      </span>
-    </li>
-  );
-}
-
-function Day({ day, last }: { day: DayPlan; last: boolean }) {
-  return (
-    <li className="space-y-1.5 rounded-2xl bg-surface p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-semibold tracking-wide text-muted uppercase">Jour {day.index + 1}</span>
-        <span className="text-xs text-muted tabular-nums">
-          {formatDistance(day.distanceM)} · ≈ {formatDuration(day.driveS)}
-        </span>
-      </div>
-      <p className="font-medium break-words">
-        {day.from.name} → {day.to.name}
-      </p>
-      <p className="text-xs text-muted tabular-nums">
-        Départ {day.startTime}
-        {day.suggestedStart ? ' (avancé : coucher du soleil)' : ''} · arrivée ≈ {day.arrival}
-      </p>
-      {day.stops.length > 0 && (
-        <ul aria-label={`Pauses du jour ${day.index + 1}`} className="space-y-1">
-          {day.stops.map((stop) => (
-            <Stop key={`${stop.kind}-${stop.alongM}`} stop={stop} />
-          ))}
-        </ul>
-      )}
-      {!last && (
-        <p className="flex items-start gap-1.5 text-xs">
-          <BedDouble className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden="true" />
-          <span className="min-w-0 break-words">{day.stay ? `Nuit : ${day.stay.name}` : <span className="text-muted">Hébergement à trouver</span>}</span>
-        </p>
-      )}
-      {day.notes.map((note) => (
-        <p key={note} className="flex gap-1.5 rounded-xl bg-[#fde68a] px-2.5 py-1.5 text-xs text-[#111827]">
-          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          {note}
-        </p>
-      ))}
-    </li>
   );
 }
 
@@ -189,18 +140,18 @@ function progressText(phase: 'routing' | 'elevation' | 'places', done: number, t
   return `Recherche des pauses et hébergements… jour ${Math.min(done + 1, total)}/${total}`;
 }
 
-// Itinéraire automatique : on saisit les lieux dans l'ordre, l'application calcule le trajet, découpe les journées et propose pauses, hébergements et heures de départ.
+// Itinéraire automatique : on saisit les lieux dans l'ordre, l'application calcule le trajet, crée les étapes (journées) avec pauses et nuits, et recalcule dès que les lieux ou les réglages changent.
 export function TripAutoSection({ data }: { data: TripData }) {
   const { trip, vehicle } = data;
   const points = trip.waypoints ?? [];
-  const [open, setOpen] = useState(trip.stageIds.length === 0 || points.length > 0);
+  const hasStages = (trip.autoRouteIds?.length ?? 0) > 0;
+  const [open, setOpen] = useState(!hasStages);
   const online = useOnlineStatus();
   const consent = useSettingsStore((s) => s.routingConsent);
   const routerUrl = useSettingsStore((s) => s.routerUrl);
   const mine = useAutoStore((s) => s.tripId === trip.id);
   const status = useAutoStore((s) => (s.tripId === trip.id ? s.status : 'idle'));
   const progress = useAutoStore((s) => (s.tripId === trip.id ? s.progress : null));
-  const result = useAutoStore((s) => (s.tripId === trip.id ? s.result : null));
   const error = useAutoStore((s) => (s.tripId === trip.id ? s.error : null));
 
   const activity = trip.activity ?? vehicle?.activity ?? defaultActivity();
@@ -208,14 +159,31 @@ export function TripAutoSection({ data }: { data: TripData }) {
   const busy = status === 'computing' || status === 'applying';
   const chosenAvoid = trip.avoid ?? defaultAvoid();
   const avoid = isMotorized(activity) ? chosenAvoid : undefined;
-  const fresh = result !== null && result.signature === autoSignature(trip, activity, terrain, vehicle?.id ?? null, avoid);
+  const noRepeat = noRepeatOf(trip);
   const manualStages = trip.stageIds.filter((id) => !(trip.autoRouteIds ?? []).includes(id)).length;
+  const signature = autoSignature(trip, activity, terrain, vehicle?.id ?? null, avoid);
 
-  const compute = () => useAutoStore.getState().start({ trip, activity, terrain, avoid, vehicle, routerUrl });
-  const create = () => {
-    if (result && manualStages > 0 && !window.confirm(`Remplacer les ${trip.stageIds.length} étapes actuelles par ces ${result.days.length} journées ? Vos parcours restent dans « Mes parcours ».`)) return;
-    void useAutoStore.getState().apply();
+  const compute = (ask: boolean) => {
+    if (ask && manualStages > 0 && !window.confirm(`Remplacer les ${trip.stageIds.length} étapes actuelles par les journées calculées ? Vos parcours restent dans « Mes parcours ».`)) return;
+    useAutoStore.getState().start({ trip, activity, terrain, avoid, vehicle, routerUrl }, { apply: true });
   };
+
+  // Les étapes créées suivent les lieux et les réglages : tout changement lance un nouveau calcul (sauf si des étapes saisies à la main seraient perdues).
+  const baseline = useRef(signature);
+  const reference = trip.autoSig ?? baseline.current;
+  const stale = hasStages && reference !== signature;
+  const lastTried = useRef<string | null>(null);
+  const run = useRef(compute);
+  run.current = compute;
+  const canAuto = consent && online && points.length >= 2 && manualStages === 0;
+  useEffect(() => {
+    if (!stale || !canAuto || busy || signature === lastTried.current) return;
+    const timer = window.setTimeout(() => {
+      lastTried.current = signature;
+      run.current(false);
+    }, RECALC_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [stale, canAuto, busy, signature]);
 
   return (
     <section aria-label="Itinéraire automatique" className="space-y-3 rounded-3xl bg-accent/10 p-4 ring-2 ring-accent/50">
@@ -225,15 +193,42 @@ export function TripAutoSection({ data }: { data: TripData }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg leading-6 font-bold">Itinéraire automatique</span>
-          <span className="block text-sm text-muted">Saisissez les lieux : trajet, journées, pauses et nuits sont calculés.</span>
+          <span className="block text-sm text-muted">{hasStages ? `${points.length} lieux · étapes mises à jour à chaque changement.` : 'Saisissez les lieux : trajet, étapes, pauses et nuits sont calculés.'}</span>
         </span>
         <ChevronDown className={`size-5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
+      {status === 'computing' && (
+        <p role="status" className="text-sm text-muted">
+          {progress ? progressText(progress.phase, progress.done, progress.total) : 'Démarrage…'}
+        </p>
+      )}
+      {status === 'applying' && (
+        <p role="status" className="text-sm text-muted">
+          Création des étapes…
+        </p>
+      )}
+      {mine && status === 'error' && error && (
+        <p role="alert" className="rounded-xl bg-[#fde68a] px-3 py-2 text-sm text-[#111827]">
+          {error}
+        </p>
+      )}
+      {!open && stale && !busy && !canAuto && points.length >= 2 && (
+        <div className="space-y-2 text-sm">
+          <p>Les lieux ou les réglages ont changé : le trajet doit être recalculé.</p>
+          {!consent ? <Consent /> : !online ? <p className="text-muted">Hors connexion : l’itinéraire se calcule avec Internet.</p> : (
+            <button type="button" onClick={() => compute(true)} className={`${PRIMARY} w-full`}>
+              <RefreshCw className="size-4" aria-hidden="true" />
+              Recalculer
+            </button>
+          )}
+        </div>
+      )}
+
       {open && (
         <div className="space-y-3">
           {points.length === 0 ? (
-            <p className="text-sm text-muted">Ajoutez le départ, les lieux où vous voulez passer, puis l’arrivée, dans l’ordre. Vous pouvez imposer une nuit à un lieu ; sinon l’application coupe les journées d’elle-même.</p>
+            <p className="text-sm text-muted">Ajoutez le départ, les lieux où vous voulez passer, puis l’arrivée, dans l’ordre.</p>
           ) : (
             <ol aria-label="Lieux du voyage" className="space-y-1.5">
               {points.map((point, i) => (
@@ -252,19 +247,29 @@ export function TripAutoSection({ data }: { data: TripData }) {
                 <Segmented label="Terrain" value={terrain} options={TERRAIN_CHOICES.map((c) => ({ id: c.id, label: c.label }))} onChange={(next) => update(trip.id, (t) => ({ ...t, terrain: next }))} />
               </>
             )}
-            {isMotorized(activity) && (
-              <div role="group" aria-label="Voies à éviter" className="flex flex-wrap gap-2">
-                <button type="button" aria-pressed={chosenAvoid.tolls === true} onClick={() => update(trip.id, (t) => ({ ...t, avoid: { ...chosenAvoid, tolls: chosenAvoid.tolls !== true } }))} className={`${BUTTON} ${chosenAvoid.tolls ? ON : ''}`}>
-                  Sans péages
-                </button>
-                <button type="button" aria-pressed={chosenAvoid.motorways === true} onClick={() => update(trip.id, (t) => ({ ...t, avoid: { ...chosenAvoid, motorways: chosenAvoid.motorways !== true } }))} className={`${BUTTON} ${chosenAvoid.motorways ? ON : ''}`}>
-                  Sans autoroutes
-                </button>
-              </div>
-            )}
+            <div role="group" aria-label="Options du trajet" className="flex flex-wrap gap-2">
+              {isMotorized(activity) && (
+                <>
+                  <button type="button" aria-pressed={chosenAvoid.tolls === true} onClick={() => update(trip.id, (t) => ({ ...t, avoid: { ...chosenAvoid, tolls: chosenAvoid.tolls !== true } }))} className={`${BUTTON} ${chosenAvoid.tolls ? ON : ''}`}>
+                    Sans péages
+                  </button>
+                  <button type="button" aria-pressed={chosenAvoid.motorways === true} onClick={() => update(trip.id, (t) => ({ ...t, avoid: { ...chosenAvoid, motorways: chosenAvoid.motorways !== true } }))} className={`${BUTTON} ${chosenAvoid.motorways ? ON : ''}`}>
+                    Sans autoroutes
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                aria-pressed={noRepeat}
+                title="Évite de repasser deux fois par la même route"
+                onClick={() => update(trip.id, (t) => (noRepeatOf(t) ? { ...t, noRepeat: false } : { ...t, noRepeat: undefined }))}
+                className={`${BUTTON} ${noRepeat ? ON : ''}`}
+              >
+                Sans repasser
+              </button>
+            </div>
             <p className="text-xs text-muted">
-              Conduite max. {trip.maxHoursPerDay} h par jour · départ {trip.startTime ?? DEFAULT_START_TIME} · pauses {trip.breakMin ?? DEFAULT_BREAK_MIN} min par jour.{' '}
-              {!trip.startDate && 'Sans date de départ, les heures conseillées (coucher du soleil) ne sont pas calculées. '}
+              Conduite max. {trip.maxHoursPerDay} h par jour · départ {trip.startTime ?? DEFAULT_START_TIME} · pauses {trip.breakMin ?? DEFAULT_BREAK_MIN} min.{' '}
               <button type="button" onClick={() => useTripsUiStore.getState().setTab('settings')} className="min-h-11 font-medium underline focus-visible:outline-2 focus-visible:outline-accent">
                 Modifier dans Réglages
               </button>
@@ -275,9 +280,9 @@ export function TripAutoSection({ data }: { data: TripData }) {
           {!online && points.length >= 2 && <p className="text-sm text-muted">Hors connexion : l’itinéraire se calcule avec Internet.</p>}
 
           <div className="flex gap-2">
-            <button type="button" disabled={points.length < 2 || !consent || !online || busy} onClick={compute} className={`${PRIMARY} flex-1`}>
+            <button type="button" disabled={points.length < 2 || !consent || !online || busy} onClick={() => compute(true)} className={`${PRIMARY} flex-1`}>
               <RefreshCw className={`size-4 ${status === 'computing' ? 'animate-spin' : ''}`} aria-hidden="true" />
-              {result ? 'Recalculer' : "Calculer l'itinéraire et les journées"}
+              {hasStages ? 'Recalculer' : "Calculer l'itinéraire et les étapes"}
             </button>
             {status === 'computing' && (
               <button type="button" onClick={() => useAutoStore.getState().cancel()} className={BUTTON}>
@@ -285,43 +290,6 @@ export function TripAutoSection({ data }: { data: TripData }) {
               </button>
             )}
           </div>
-
-          {status === 'computing' && (
-            <p role="status" className="text-sm text-muted">
-              {progress ? progressText(progress.phase, progress.done, progress.total) : 'Démarrage…'}
-            </p>
-          )}
-          {mine && status === 'error' && error && (
-            <p role="alert" className="rounded-xl bg-[#fde68a] px-3 py-2 text-sm text-[#111827]">
-              {error}
-            </p>
-          )}
-
-          {result && (status === 'ready' || status === 'applying') && (
-            <div className="space-y-2 border-t border-line pt-3">
-              <h4 className="text-xs font-semibold tracking-wider text-muted uppercase">Proposition</h4>
-              <p role="status" className="text-sm font-medium">
-                {result.days.length} jour{result.days.length > 1 ? 's' : ''} · {formatDistance(result.totalM)} · ≈ {formatDuration(result.totalS)} de conduite
-              </p>
-              {!result.places && <p className="text-xs text-muted">Pauses et hébergements non chargés (hors connexion ou cartes injoignables) : ils sont posés sur le trajet, sans nom.</p>}
-              {!result.elevation && <p className="text-xs text-muted">Relief indisponible : les durées ne comptent pas les montées.</p>}
-              {!fresh && <p className="rounded-xl bg-[#fde68a] px-3 py-2 text-sm text-[#111827]">Les lieux ou les réglages ont changé depuis ce calcul : recalculez avant de créer les étapes.</p>}
-              <ol aria-label="Journées proposées" className="space-y-2">
-                {result.days.map((day, i) => (
-                  <Day key={day.index} day={day} last={i === result.days.length - 1} />
-                ))}
-              </ol>
-              <div className="flex gap-2">
-                <button type="button" disabled={!fresh || status === 'applying'} onClick={create} className={`${PRIMARY} flex-1`}>
-                  <Plus className="size-4" aria-hidden="true" />
-                  {status === 'applying' ? 'Création…' : `Créer les ${result.days.length} étape${result.days.length > 1 ? 's' : ''}`}
-                </button>
-                <button type="button" disabled={status === 'applying'} onClick={() => useAutoStore.getState().dismiss()} className={BUTTON}>
-                  Ignorer
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </section>

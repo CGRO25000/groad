@@ -144,11 +144,16 @@ for (const theme of THEMES) {
         await page.getByRole('tab', { name, exact: true }).click();
         expect(await violations(page), name).toEqual([]);
       }
+      await page.getByRole('button', { name: 'Partager ou exporter' }).click();
+      const share = page.getByRole('dialog', { name: /^Partager/ });
+      await expect(share).toBeVisible();
+      expect(await violations(page), 'fenêtre de partage').toEqual([]);
+      await share.getByRole('button', { name: 'Fermer' }).click();
       await page.getByRole('button', { name: 'Retour à la liste' }).click();
       expect(await violations(page)).toEqual([]);
     });
 
-    test('voyage : itinéraire automatique, lieux et proposition', async ({ page }) => {
+    test('voyage : itinéraire automatique, lieux et sous-étapes', async ({ page }) => {
       test.setTimeout(150_000);
       await allowRouting(page);
       await mockRouter(page);
@@ -163,10 +168,9 @@ for (const theme of THEMES) {
       for (const place of AUTO_PLACES) await addPlace(page, place);
       expect(await violations(page)).toEqual([]);
       await page.getByRole('button', { name: /^Calculer l'itinéraire/ }).click();
-      await expect(page.getByRole('heading', { name: 'Proposition' })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole('list', { name: 'Sous-étapes du jour 1' })).toBeVisible({ timeout: 60_000 });
       expect(await violations(page)).toEqual([]);
-      await page.getByRole('button', { name: /^Créer les \d+ étapes?$/ }).click();
-      await expect(page.getByRole('list', { name: 'Étapes du voyage' })).toBeVisible();
+      await page.getByRole('list', { name: 'Étapes du voyage' }).getByRole('button', { name: 'Ajouter un lieu' }).first().click();
       expect(await violations(page)).toEqual([]);
     });
 

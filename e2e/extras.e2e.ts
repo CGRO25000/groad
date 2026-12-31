@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { FIX, LIVE_ID, mockGps, mockLiveApi } from './liveApiMock';
-import { importSampleTrack } from './support';
+import { copied, importRoutes, importSampleTrack, openRoutes, shareAction, spyClipboard, TRIP_STAGES } from './support';
 
 const A = 'A'.repeat(22);
 const B = 'B'.repeat(22);
@@ -247,14 +247,39 @@ test.describe('export FIT', () => {
     await page.goto('/');
     await importSampleTrack(page);
     await page.getByText('Sortie E2E').first().click();
-    const title = page.getByText('Fichier FIT', { exact: true });
-    await title.scrollIntoViewIfNeeded();
-    await expect(page.getByRole('link', { name: 'Strava' })).toHaveAttribute('href', 'https://www.strava.com/upload/select');
-    const [download] = await Promise.all([page.waitForEvent('download'), title.locator('xpath=..').getByRole('button', { name: 'Enregistrer' }).click()]);
+    const share = page.getByRole('button', { name: 'Partager ou exporter' });
+    await share.scrollIntoViewIfNeeded();
+    await share.click();
+    await expect(page.getByRole('link', { name: /^Strava/ })).toHaveAttribute('href', 'https://www.strava.com/upload/select');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: /^Partager/ })).toHaveCount(0);
+    await expect(share).toBeVisible();
+    const [download] = await Promise.all([page.waitForEvent('download'), shareAction(page, /^Fichier FIT/)]);
     expect(download.suggestedFilename()).toMatch(/\.fit$/);
     const bytes = await (await import('node:fs/promises')).readFile((await download.path())!);
     expect(bytes[0]).toBe(14);
     expect(bytes.subarray(8, 12).toString('ascii')).toBe('.FIT');
     expect(bytes.readUInt32LE(4) + 16).toBe(bytes.length);
+  });
+
+  test('un parcours se partage par lien ou QR code depuis un seul bouton', async ({ page }) => {
+    await spyClipboard(page);
+    await page.goto('/');
+    await importRoutes(page, TRIP_STAGES.slice(0, 1));
+    await openRoutes(page);
+    await page.getByText('Jura nord').first().click();
+    await expect(page.getByRole('button', { name: 'Partager ou exporter' })).toHaveCount(1);
+
+    await shareAction(page, /^Copier le lien/);
+    await expect.poll(() => copied(page)).toContain('#r1=');
+
+    await page.getByRole('button', { name: 'Partager ou exporter' }).click();
+    const dialog = page.getByRole('dialog', { name: /^Partager/ });
+    await dialog.getByRole('button', { name: /^QR code/ }).click();
+    await expect(dialog.getByRole('img', { name: 'QR code du parcours' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Retour' }).click();
+    await expect(dialog.getByRole('button', { name: /^Fichier GPX/ })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fermer' }).click();
+    await expect(dialog).toHaveCount(0);
   });
 });

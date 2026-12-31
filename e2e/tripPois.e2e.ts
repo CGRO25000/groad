@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addStages, blankMapData, copied, createTrip, importRoutes, openTrips, spyClipboard, TRIP_STAGES } from './support';
+import { addStages, blankMapData, copied, createTrip, importRoutes, openTrips, shareAction, spyClipboard, TRIP_STAGES } from './support';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 const poiList = (page: Page) => page.getByRole('list', { name: "Points d'intérêt du jour 1" }).locator(':scope > li');
@@ -62,7 +62,7 @@ test.describe('points d’intérêt d’une journée', () => {
     await expect(overview).toContainText('Coucher de soleil');
 
     await tab(page, 'Partager').click();
-    await page.getByRole('button', { name: 'Copier le résumé' }).click();
+    await shareAction(page, 'Copier le résumé');
     await expect.poll(() => copied(page)).toContain('Points d’intérêt : Belvédère (Coucher de soleil)');
 
     await tab(page, 'Stats').click();
