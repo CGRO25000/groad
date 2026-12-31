@@ -99,19 +99,19 @@ Outils › « Suivi en direct » : l'application envoie la position au service d
 
 - Le lien est un secret : 16 octets aléatoires, placés dans le fragment de l'adresse (jamais envoyé aux journaux de l'hébergeur). La clé d'écriture reste sur l'appareil et n'est pas dans le lien.
 - Un site web ne peut envoyer la position que **application ouverte, écran allumé** (l'écran est maintenu allumé pendant le partage). Un suivi écran verrouillé demanderait une application native.
-- Aucune donnée n'est envoyée tant que l'utilisateur n'a pas touché « Démarrer le partage en direct ».
+- Aucune donnée n'est envoyée tant que l'utilisateur n'a pas touché « Démarrer le partage en direct » (ou « Partager mon trajet » en navigation).
 - **Avancement et arrivée** (quand le tracé est partagé) : la page de suivi projette la position sur le tracé et affiche le parcouru, le restant, la barre de progression et l'**heure d'arrivée estimée** (distance restante ÷ vitesse récente lissée ; « — » tant que la personne ne roule pas). L'arrivée est constatée à 120 m ou moins de la fin (après 60 % du parcours pour une boucle) et retenue même quand le partage s'arrête ensuite : la page dit alors « Arrivé à destination », sinon « Trajet terminé ». Tout est calculé sur la page : aucun champ de plus côté serveur. `src/features/live/tripProgress.ts`.
 - **Arrêter le partage à mon arrivée** (par défaut avec un tracé) : à l'arrivée de la navigation, la dernière position part tout de suite, puis le partage s'arrête 30 s plus tard (le temps que la page de suivi la voie).
 - **« Me prévenir à l'arrivée »** (page de suivi) : notification du navigateur (avec accord), bip, vibration et titre de l'onglet, **tant que la page reste ouverte** ou en arrière-plan : un site ne peut pas être réveillé une fois fermé (il faudrait un service de notifications push). À l'arrivée, « Prévenir un proche de mon arrivée » prépare aussi un message « Bien arrivé » dans la messagerie choisie.
-- **« Partager en direct »** (menu ⋯ du panneau de navigation) ouvre le même écran, nom et tracé déjà remplis ; le message qui accompagne le lien annonce l'heure d'arrivée prévue.
+- **« Partager mon trajet »** (bouton « Options » du panneau de navigation, ou bouton du panneau sur grand écran) est le bouton de partage unique de la navigation : un toucher démarre le partage avec le tracé et l'arrêt à l'arrivée, puis le panneau « Suivi en direct » propose « Envoyer le lien ». Si un partage sans tracé était déjà actif, le tracé s'y ajoute (même lien). La page de suivi affiche l'heure d'arrivée, le restant, la vitesse, le cap et la durée en route.
 
 ### Position envoyée une fois
 
-« Partager ma position » envoie un lien `live.html#pos=lat,lng,précision,heure&n=nom` : la position est dans le fragment (jamais envoyé à un serveur), et la page de suivi la montre sur une carte Groad, avec l'heure de la mesure, un bouton Itinéraire, la copie des coordonnées et un avertissement quand elle date de plus de 15 minutes. Aucun service en ligne n'est utilisé. `src/features/share/positionLink.ts`.
+« Partager ma position » (écran GPS et enregistrement) envoie un lien `live.html#pos=lat,lng,précision,heure&n=nom` : la position est dans le fragment (jamais envoyé à un serveur), et la page de suivi la montre sur une carte Groad, avec l'heure de la mesure, un bouton Itinéraire, la copie des coordonnées et un avertissement quand elle date de plus de 15 minutes. Aucun service en ligne n'est utilisé. `src/features/share/positionLink.ts`.
 
 ### Partager un trajet
 
-« Partager le trajet » (panneau de navigation, itinéraire rapide, icône de chaque parcours de « Mes parcours ») ouvre la feuille de partage de l'appareil avec le lien `#r1=…` du tracé simplifié ; le destinataire l'ouvre dans Groad et confirme l'import. `src/features/share/shareRoute.ts`.
+« Partager le trajet » (itinéraire rapide, icône de chaque parcours de « Mes parcours ») ouvre la feuille de partage de l'appareil avec le lien `#r1=…` du tracé simplifié ; le destinataire l'ouvre dans Groad et confirme l'import. `src/features/share/shareRoute.ts`.
 
 Service attendu (même site, `/api/live` ; `VITE_LIVE_API_URL` en désigne un autre qui autorise l'origine de l'application). Il est fourni dans `api/` (voir « Service d'API ») : sans lui, le panneau répond que le suivi n'est pas disponible.
 

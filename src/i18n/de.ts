@@ -43,7 +43,6 @@ const de: Record<string, string> = {
   "Code d'un autre appareil": "Code eines anderen Geräts",
   "Code invalide : 20 caractères (lettres et chiffres), par groupes de 5.": "Ungültiger Code: 20 Zeichen (Buchstaben und Ziffern) in Gruppen zu 5.",
   "Coller un lien de suivi": "Tracking-Link einfügen",
-  "Collez le lien de suivi de chaque membre pour le voir sur la carte. Chacun démarre son propre partage en direct.": "Fügen Sie den Tracking-Link jedes Mitglieds ein, um es auf der Karte zu sehen. Jeder startet sein eigenes Live-Teilen.",
   "Compte en ligne": "Online-Konto",
   "Compte en ligne supprimé.": "Online-Konto gelöscht.",
   "Conditions à accepter": "Zu akzeptierende Bedingungen",

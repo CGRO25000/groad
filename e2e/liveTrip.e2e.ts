@@ -291,24 +291,21 @@ test.describe('trajet partagé en direct jusqu’à l’arrivée', () => {
     const expand = page.getByRole('button', { name: 'Agrandir le panneau de navigation' });
     if (await expand.isVisible()) await expand.click();
 
+    // Un seul bouton : le partage démarre aussitôt avec le tracé, sans formulaire.
     if (isMobile) {
-      await page.getByRole('button', { name: 'Actions de navigation' }).click();
-      await page.getByRole('group', { name: 'Actions de navigation' }).getByRole('button', { name: 'Partager en direct' }).click();
+      await page.getByRole('button', { name: 'Options de navigation' }).click();
+      await page.getByRole('group', { name: 'Options de navigation' }).getByRole('button', { name: 'Partager mon trajet' }).click();
     } else {
-      await page.getByRole('button', { name: 'Partager en direct' }).click();
+      await page.getByRole('button', { name: 'Partager mon trajet' }).click();
     }
     const panel = page.getByRole('dialog', { name: 'Suivi en direct' });
-    await expect(panel.getByLabel(/Nom affiché/)).toHaveValue(STAGE.name);
-    await expect(panel.getByRole('switch', { name: /Partager aussi le tracé/ })).toBeChecked();
-    await expect(panel.getByRole('switch', { name: /Arrêter le partage à mon arrivée/ })).toBeChecked();
-    await panel.getByRole('button', { name: 'Démarrer le partage en direct' }).click();
     await expect(panel.getByRole('textbox', { name: 'Lien de suivi' })).toHaveValue(`http://127.0.0.1:4303/live.html#${LIVE_ID}`);
-    await expect(panel).toContainText('le partage s’arrête tout seul quand vous arrivez');
+    await expect(panel).toContainText('arrêt automatique à l’arrivée');
     expect(api.created[0].name).toBe(STAGE.name);
     expect(api.created[0].route!.length).toBeGreaterThan(1);
 
     // Le message qui accompagne le lien annonce le trajet et l'heure d'arrivée prévue.
-    await panel.getByRole('button', { name: /^Partager/ }).first().click();
+    await panel.getByRole('button', { name: 'Envoyer le lien' }).click();
     await expect.poll(() => read(page, 'shared')).toBeTruthy();
     expect((await read(page, 'shared'))!.text).toMatch(/^Boucle du test : suivez mon trajet en direct, arrivée prévue vers \d{2}:\d{2}$/);
 
@@ -331,5 +328,46 @@ test.describe('trajet partagé en direct jusqu’à l’arrivée', () => {
     await expect.poll(() => api.deletes.length, { timeout: 30_000 }).toBe(1);
     await expect(page.getByText('Vous êtes arrivé : le partage en direct s’est arrêté.')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Partage en direct' })).toHaveCount(0);
+  });
+
+  test('un partage déjà démarré reçoit le tracé quand on partage depuis la navigation, avec le même lien', async ({ page, isMobile }) => {
+    await spyOnSharing(page);
+    await page.addInitScript(([lng, lat]) => {
+      const position = () => ({ coords: { latitude: lat, longitude: lng, accuracy: 8, altitude: 430, altitudeAccuracy: 5, heading: 90, speed: 10 }, timestamp: Date.now() }) as unknown as GeolocationPosition;
+      navigator.geolocation.watchPosition = (ok) => {
+        setTimeout(() => ok(position()), 30);
+        window.setInterval(() => ok(position()), 1000);
+        return 1;
+      };
+      navigator.geolocation.getCurrentPosition = (ok) => setTimeout(() => ok(position()), 30);
+      navigator.geolocation.clearWatch = () => {};
+    }, STAGE.from);
+    const api = await mockLiveApi(page);
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Outils', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Outils' }).getByRole('button', { name: /^Suivi en direct/ }).click();
+    const panel = page.getByRole('dialog', { name: 'Suivi en direct' });
+    await panel.getByRole('button', { name: 'Démarrer le partage en direct' }).click();
+    await expect(panel.getByRole('textbox', { name: 'Lien de suivi' })).toBeVisible();
+    expect(api.created[0].route).toBeNull();
+    await panel.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+    await importRoutes(page, [STAGE]);
+    await openRoutes(page);
+    await page.getByText(STAGE.name).first().click();
+    await page.getByRole('button', { name: 'Démarrer la navigation' }).click();
+    await expect(page.getByRole('button', { name: 'Arrêter la navigation' })).toBeVisible();
+    const expand = page.getByRole('button', { name: 'Agrandir le panneau de navigation' });
+    if (await expand.isVisible()) await expand.click();
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Options de navigation' }).click();
+      await page.getByRole('group', { name: 'Options de navigation' }).getByRole('button', { name: 'Partager mon trajet' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Partager mon trajet' }).click();
+    }
+    await expect.poll(() => api.puts.some((p) => (p.body.route?.length ?? 0) > 1), { timeout: 30_000 }).toBe(true);
+    expect(api.created).toHaveLength(1);
+    await expect(page.getByRole('dialog', { name: 'Suivi en direct' })).toContainText('arrêt automatique à l’arrivée');
   });
 });

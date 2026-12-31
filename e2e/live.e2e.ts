@@ -69,7 +69,7 @@ test.describe('partage de la position en direct', () => {
 
     await panel.getByRole('button', { name: 'Copier le lien' }).click();
     expect(await copied(page)).toBe(`http://127.0.0.1:4303/live.html#${LIVE_ID}`);
-    await panel.getByRole('button', { name: 'Afficher le QR code' }).click();
+    await panel.getByRole('button', { name: 'QR code', exact: true }).click();
     await expect(panel.getByRole('img', { name: 'QR code du lien de suivi en direct' })).toBeVisible();
 
     // Un rappel reste sur la carte, panneau fermé.

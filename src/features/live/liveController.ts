@@ -180,6 +180,21 @@ export async function startLive({ name, withRoute, stopOnArrival = false }: Star
   }
 }
 
+// Bouton unique de la navigation : démarre le partage avec le tracé et l'arrêt à l'arrivée, ou ajoute le tracé à un partage déjà actif (même lien).
+export async function shareTripLive(): Promise<void> {
+  const { session } = useLiveStore.getState();
+  const nav = useNavStore.getState();
+  const hasPath = nav.status === 'running' && nav.path !== null;
+  if (!session) {
+    await startLive({ name: nav.name, withRoute: hasPath, stopOnArrival: true });
+    return;
+  }
+  if (!session.withRoute && hasPath) {
+    set({ session: { ...session, withRoute: true, stopOnArrival: true } });
+    void tick(true);
+  }
+}
+
 export async function stopLive(): Promise<void> {
   const { session, pendingEnd } = useLiveStore.getState();
   stopTimers();

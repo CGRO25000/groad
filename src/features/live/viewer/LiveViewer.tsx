@@ -170,7 +170,7 @@ function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter, progress
     : finish === 'arrived'
       ? 'Arrivé à destination.'
       : p && ageMs !== null
-        ? `Position mise à jour ${ageText(ageMs)}`
+        ? `Position mise à jour ${ageText(ageMs)}${p.accuracy > 0 ? ` · ±${Math.round(p.accuracy)} m` : ''}`
         : 'En attente de la première position…';
   return (
     <section ref={cardRef} aria-label="Suivi en direct" className="pointer-events-auto fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-10 max-h-[calc(100dvh-var(--safe-top)-1.5rem)] space-y-2 overflow-y-auto rounded-3xl bg-surface/95 p-4 text-fg shadow-xl ring-1 ring-line backdrop-blur md:inset-x-auto md:left-4 md:w-96">
@@ -199,8 +199,8 @@ function Card({ snapshot, ageMs, nowMs, problem, following, onRecenter, progress
             <dd className="font-semibold tabular-nums">{p.heading === null ? '—' : `${Math.round(p.heading)}° ${cardinal(p.heading)}`}</dd>
           </div>
           <div>
-            <dt className="text-[11px] tracking-wide text-muted uppercase">Précision</dt>
-            <dd className="font-semibold tabular-nums">±{Math.round(p.accuracy)} m</dd>
+            <dt className="text-[11px] tracking-wide text-muted uppercase">En route</dt>
+            <dd className="font-semibold tabular-nums">{formatDuration(Math.max(0, (nowMs - snapshot.startedAt) / 1000))}</dd>
           </div>
         </dl>
       )}

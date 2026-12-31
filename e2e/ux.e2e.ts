@@ -405,14 +405,14 @@ test.describe('carte épurée sur téléphone', () => {
     await page.getByText('Sortie E2E').first().click();
     await page.getByRole('button', { name: 'Démarrer la navigation' }).click();
     await page.getByRole('button', { name: 'Agrandir le panneau de navigation' }).click();
-    const actions = page.getByRole('button', { name: 'Actions de navigation' });
+    const actions = page.getByRole('button', { name: 'Options de navigation' });
     await expect(actions).toBeVisible();
     await expect(page.getByRole('button', { name: 'Tableau de bord' })).toHaveCount(0);
     await actions.click();
-    const menu = page.getByRole('group', { name: 'Actions de navigation' });
+    const menu = page.getByRole('group', { name: 'Options de navigation' });
     await expect(menu.getByRole('button', { name: 'Rechercher un lieu' })).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Prendre une photo' })).toBeVisible();
-    await expect(menu.getByRole('button', { name: 'Partager ma position' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Partager mon trajet' })).toBeVisible();
     for (const button of await menu.getByRole('button').all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await menu.getByRole('button', { name: 'Rechercher un lieu' }).click();
     await expect(page.getByRole('radiogroup', { name: 'Catégorie' })).toBeVisible();
@@ -442,7 +442,7 @@ test.describe('carte épurée sur téléphone', () => {
     const expand = page.getByRole('button', { name: 'Agrandir le panneau de navigation' });
     await expect(expand).toBeVisible();
     await expand.tap();
-    await expect(page.getByRole('button', { name: 'Actions de navigation' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Options de navigation' })).toBeVisible();
     await expect.poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-h')))).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'Réduire le panneau de navigation pour voir la carte' }).tap();
     await expect(expand).toBeVisible();
@@ -455,7 +455,7 @@ test.describe('carte épurée sur téléphone', () => {
     await page.getByText('Jura nord').first().click();
     await page.getByRole('button', { name: 'Démarrer la navigation' }).click();
     await page.getByRole('button', { name: 'Agrandir le panneau de navigation' }).click();
-    const actions = page.getByRole('button', { name: 'Actions de navigation' });
+    const actions = page.getByRole('button', { name: 'Options de navigation' });
     await actions.click();
     await page.getByRole('button', { name: 'Afficher le road book' }).click();
     await expect(page.getByTitle('Road book — Jura nord')).toBeVisible();
@@ -633,13 +633,13 @@ test.describe('tableau de bord de navigation', () => {
     // Sur téléphone, le panneau démarre réduit pour laisser voir la carte.
     const expand = page.getByRole('button', { name: 'Agrandir le panneau de navigation' });
     if (await expand.isVisible()) await expand.click();
-    if (isMobile) await page.getByRole('button', { name: 'Actions de navigation' }).click();
+    if (isMobile) await page.getByRole('button', { name: 'Options de navigation' }).click();
     await page.getByRole('button', { name: 'Tableau de bord' }).click();
     const board = page.getByRole('group', { name: 'Tableau de bord' });
     for (const label of ['Vitesse', 'Cap', 'Altitude', 'Restant', 'Arrivée ≈']) await expect(board.getByText(label, { exact: true })).toBeVisible();
     const stop = await page.getByRole('button', { name: 'Arrêter la navigation' }).boundingBox();
     expect(stop!.height).toBeGreaterThanOrEqual(55);
-    if (isMobile) await page.getByRole('button', { name: 'Actions de navigation' }).click();
+    if (isMobile) await page.getByRole('button', { name: 'Options de navigation' }).click();
     const toggle = await page.getByRole('button', { name: 'Tableau de bord' }).boundingBox();
     expect(toggle!.width).toBeGreaterThanOrEqual(55);
   });

@@ -1,4 +1,4 @@
-import { BookOpen, Camera, ChevronDown, ChevronUp, Ellipsis, Gauge, Locate, Radio, RefreshCw, Search, Send, Square, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Camera, ChevronDown, ChevronUp, Ellipsis, Gauge, Locate, Radio, RefreshCw, Search, Square, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNow } from '@/app/useNow';
 import { useSheetHeight } from '@/app/useSheetHeight';
@@ -18,9 +18,9 @@ import { useRoutesStore } from '@/features/routes/routesStore';
 import { PathProfile } from '@/features/routes/PathProfile';
 import { usableProfile } from '@/features/routes/profileSeries';
 import { SurfaceLegend } from '@/features/routes/SurfaceLegend';
-import { ShareButton } from '@/features/share/ShareButton';
-import { shareRoute } from '@/features/share/shareRoute';
 import { ArrivalNotify } from '@/features/live/ArrivalNotify';
+import { shareTripLive } from '@/features/live/liveController';
+import { useLiveStore } from '@/features/live/liveStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatClock, formatDistance, formatDuration, formatElevation, formatSpeedKmh } from '@/lib/format';
 import { cardinal } from '@/lib/geo';
@@ -215,6 +215,7 @@ export default function NavigationPanel() {
   const offRoute = useNavStore((s) => s.offRoute);
   const reroute = useNavStore((s) => s.reroute);
   const attention = useNavStore((s) => s.attention);
+  const liveActive = useLiveStore((s) => s.session !== null);
   const now = useNow();
   const hasRoute = useNavStore((s) => s.route !== null);
   const [searching, setSearching] = useState(false);
@@ -266,14 +267,30 @@ export default function NavigationPanel() {
   const elapsedS = startedAt === null ? 0 : (now - startedAt) / 1000;
   const dash = '—';
   const toggleVoice = () => setNavigationVoice(!voiceOn);
-  const openLive = () => {
+  // Un seul geste : le partage démarre (position, vitesse, avancement, heure d'arrivée) et le panneau affiche le lien à envoyer.
+  const shareTrip = () => {
+    void shareTripLive();
     if (useUiStore.getState().panel !== 'live') useUiStore.getState().togglePanel('live');
+    setActionsOpen(false);
   };
   const actionClass = compact
     ? `flex ${navDashboard ? 'min-h-14' : 'min-h-11'} w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent`
     : `${ICON_BUTTON} bg-surface-2`;
   const actions = (
     <>
+      {compact && !arrived && (
+        <button
+          type="button"
+          aria-label="Partager mon trajet"
+          title="Partager mon trajet en direct"
+          onClick={shareTrip}
+          className={`${actionClass} bg-accent! font-semibold text-accent-fg!`}
+        >
+          <Radio className="size-5" aria-hidden="true" />
+          <span>Partager mon trajet</span>
+          {liveActive && <span aria-hidden="true" className="ml-auto size-2.5 animate-pulse rounded-full bg-emerald-300" />}
+        </button>
+      )}
       {!arrived && (
         <button
           type="button"
@@ -324,31 +341,6 @@ export default function NavigationPanel() {
           {compact && <span>{showBook ? 'Masquer le road book' : 'Afficher le road book'}</span>}
         </button>
       )}
-      {compact && (
-        <button
-          type="button"
-          aria-label="Partager le trajet"
-          title="Partager le trajet"
-          onClick={() => { void shareRoute({ name, activity, coords: path.coords }); setActionsOpen(false); }}
-          className={actionClass}
-        >
-          <Send className="size-5" aria-hidden="true" />
-          <span>Partager le trajet</span>
-        </button>
-      )}
-      {compact && !arrived && (
-        <button
-          type="button"
-          aria-label="Partager en direct"
-          title="Partager en direct"
-          onClick={() => { openLive(); setActionsOpen(false); }}
-          className={actionClass}
-        >
-          <Radio className="size-5" aria-hidden="true" />
-          <span>Partager en direct</span>
-        </button>
-      )}
-      <ShareButton large={!compact} menu={compact} onAction={() => setActionsOpen(false)} />
       {!arrived && (
         <button
           type="button"
@@ -424,27 +416,28 @@ export default function NavigationPanel() {
               }}
             />
           )}
-          {compact ? (
+          {compact ? (arrived ? null : (
             <div ref={actionsRef} className="relative shrink-0">
               <button
                 ref={actionsButton}
                 type="button"
-                aria-label="Actions de navigation"
-                title="Actions de navigation"
+                aria-label="Options de navigation"
+                title="Options de navigation"
                 aria-expanded={actionsOpen}
                 aria-controls={actionsOpen ? actionsId : undefined}
                 onClick={() => setActionsOpen((value) => !value)}
-                className={`${ICON_BUTTON} ${actionsOpen ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
+                className={`flex shrink-0 items-center gap-2 rounded-full px-4 font-semibold shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${navDashboard ? 'min-h-14 text-base' : 'min-h-12 text-sm'} ${actionsOpen ? 'bg-surface-2 text-fg ring-2 ring-accent' : 'bg-accent text-accent-fg'}`}
               >
-                <Ellipsis className="size-5" aria-hidden="true" />
+                <Ellipsis className="size-6" aria-hidden="true" />
+                Options
               </button>
               {actionsOpen && (
-                <div id={actionsId} role="group" aria-label="Actions de navigation" className="absolute right-0 bottom-[calc(100%+0.5rem)] z-40 max-h-[45dvh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-surface p-1 shadow-xl ring-1 ring-line">
+                <div id={actionsId} role="group" aria-label="Options de navigation" className="absolute right-0 bottom-[calc(100%+0.5rem)] z-40 max-h-[45dvh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-surface p-1 shadow-xl ring-1 ring-line">
                   {actions}
                 </div>
               )}
             </div>
-          ) : <div className="flex items-center gap-2">{actions}</div>}
+          )) : <div className="flex items-center gap-2">{actions}</div>}
           {!arrived && !book && (
             <button
               type="button"
@@ -520,24 +513,15 @@ export default function NavigationPanel() {
                 </div>
 
                 {!compact && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void shareRoute({ name, activity, coords: path.coords })}
-                      className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent"
-                    >
-                      <Send className="size-4" aria-hidden="true" />
-                      Partager le trajet
-                    </button>
-                    <button
-                      type="button"
-                      onClick={openLive}
-                      className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent"
-                    >
-                      <Radio className="size-4" aria-hidden="true" />
-                      Partager en direct
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={shareTrip}
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-3 text-sm font-semibold text-accent-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    <Radio className="size-4" aria-hidden="true" />
+                    Partager mon trajet
+                    {liveActive && <span aria-hidden="true" className="size-2.5 animate-pulse rounded-full bg-emerald-300" />}
+                  </button>
                 )}
 
                 {gps === 'lost' && <p className="text-sm text-danger">Signal GPS perdu : le guidage reprendra au retour du signal.</p>}

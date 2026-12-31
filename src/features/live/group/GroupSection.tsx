@@ -55,7 +55,6 @@ export function GroupSection() {
         <Users className="size-4 text-accent" aria-hidden="true" />
         {t('Sortie de groupe')}
       </h3>
-      <p className="text-xs text-muted">{t('Collez le lien de suivi de chaque membre pour le voir sur la carte. Chacun démarre son propre partage en direct.')}</p>
       <div className="flex gap-2">
         <label className="min-w-0 flex-1">
           <span className="sr-only">{t('Membre à ajouter')}</span>
