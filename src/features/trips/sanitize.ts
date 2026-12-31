@@ -107,6 +107,14 @@ function waypoints(v: unknown): TripWaypoint[] | undefined {
     if (raw.overnight === true) point.overnight = true;
     const poi = POI_KINDS.find((k) => k === raw.poi);
     if (poi) point.poi = poi;
+    const note = clean(raw.note, LIMITS.waypointNote);
+    if (note) point.note = note;
+    const pause = integer(raw.pauseMin, 1, LIMITS.pauseMin);
+    if (pause) point.pauseMin = pause;
+    const auto = (['stop', 'stay', 'cut'] as const).find((a) => a === raw.auto);
+    if (auto) point.auto = auto;
+    if (auto && raw.kept === true) point.kept = true;
+    if (raw.endsDay === true) point.endsDay = true;
     out.push(point);
   }
   return out.length > 0 ? out : undefined;
@@ -149,11 +157,12 @@ export function sanitizeTrip(v: unknown): Trip | null {
   if (activity) trip.activity = activity;
   const terrain = integer(v.terrain, 0, 100);
   if (terrain !== undefined) trip.terrain = terrain;
-  if (isObject(v.avoid)) trip.avoid = { tolls: v.avoid.tolls === true, motorways: v.avoid.motorways === true } satisfies Avoid;
+  if (isObject(v.avoid)) trip.avoid = { tolls: v.avoid.tolls === true, motorways: v.avoid.motorways === true, ...(v.avoid.curvy === true ? { curvy: true } : {}) } satisfies Avoid;
   if (v.noRepeat === false) trip.noRepeat = false;
   const auto = [...new Set(list(v.autoRouteIds).filter(safeId))].filter((id) => stageIds.includes(id));
   if (auto.length > 0) trip.autoRouteIds = auto;
   if (auto.length > 0 && typeof v.autoSig === 'string' && v.autoSig.length <= 6000) trip.autoSig = v.autoSig;
+  if (auto.length > 0 && typeof v.routeSig === 'string' && v.routeSig.length <= 12_000) trip.routeSig = v.routeSig;
   if (isNum(v.startedAt)) trip.startedAt = v.startedAt;
   if (isNum(v.finishedAt) && trip.startedAt !== undefined) trip.finishedAt = v.finishedAt;
 
@@ -170,7 +179,7 @@ export function sanitizeTrip(v: unknown): Trip | null {
 
 // Ce qui reste d'un voyage une fois partagé : ni progression, ni traces, ni véhicule du garage, ni cases cochées.
 export function shareableTrip(trip: Trip): Trip {
-  const { vehicleId: _vehicle, startedAt: _started, finishedAt: _finished, autoRouteIds: _auto, autoSig: _sig, ...rest } = trip;
+  const { vehicleId: _vehicle, startedAt: _started, finishedAt: _finished, autoRouteIds: _auto, autoSig: _sig, routeSig: _route, ...rest } = trip;
   const stageInfo: Record<string, StageInfo> = {};
   for (const [id, info] of Object.entries(trip.stageInfo ?? {})) {
     const { done: _done, doneAt: _doneAt, trackIds: _tracks, ...kept } = info;

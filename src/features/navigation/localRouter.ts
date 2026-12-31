@@ -60,6 +60,8 @@ export interface Usage {
 }
 
 const MOTOR_FACTOR: Record<string, number> = { motorway: 3.5, trunk: 3, primary: 1.8, secondary: 1.4, tertiary: 1.25, minor: 1.15, service: 1.3, track: 1 };
+// Moto en quête de virages : les petites routes sont les moins chères, les grands axes rectilignes les plus chers.
+const CURVY_MOTOR_FACTOR: Record<string, number> = { motorway: 8, trunk: 5, primary: 2.6, secondary: 1.1, tertiary: 1, minor: 1.05, service: 2, track: 1.3 };
 const BIKE_FACTOR: Record<string, number> = { primary: 4, secondary: 2.2, tertiary: 1.5, minor: 1.2, service: 1.2, track: 1 };
 const FOOT_FACTOR: Record<string, number> = { primary: 4, secondary: 2.2, tertiary: 1.5, minor: 1.25, service: 1.3, track: 1, path: 1 };
 
@@ -76,7 +78,7 @@ export function wayUsage(w: RawWay, activity: Activity, avoid?: Avoid): Usage | 
   const sub = w.subclass ?? '';
 
   if (activity === '4x4' || activity === 'moto' || activity === 'quad') {
-    let factor = MOTOR_FACTOR[w.cls];
+    let factor = (activity === 'moto' && avoid?.curvy ? CURVY_MOTOR_FACTOR : MOTOR_FACTOR)[w.cls];
     if (factor === undefined) return null;
     // Évitées, ces voies restent possibles (à un coût élevé) : sans elles, certains trajets n'existeraient pas.
     if (avoid?.motorways && (w.cls === 'motorway' || w.expressway)) factor *= AVOID_FACTOR;

@@ -36,7 +36,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Touchez « Naviguer » dans la barre du bas.",
       "Tapez une adresse ou un lieu, ou touchez l'épingle pour le choisir sur la carte. Les destinations récentes sont proposées.",
-      "Choisissez le véhicule et le type de trajet : Route, Mixte ou Terrain. Pour un véhicule à moteur, « Sans péages » et « Sans autoroutes » contournent ces voies quand une autre route existe.",
+      "Choisissez le véhicule et le type de trajet : Route, Mixte ou Terrain. Pour un véhicule à moteur, « Sans péages » et « Sans autoroutes » contournent ces voies quand une autre route existe ; à moto, « Un maximum de virages » préfère les petites routes sinueuses aux grands axes.",
       "L'itinéraire se calcule : durée, distance, difficulté et profil d'altitude s'affichent. Changer de véhicule ou de réglage le recalcule.",
       "Touchez « Démarrer la navigation ». L'icône de disquette enregistre l'itinéraire dans Mes parcours.",
     ],
@@ -70,7 +70,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Hors du parcours, Groad propose de recalculer (réglable dans Réglages › Navigation).",
       "Arrêtez en deux touchers : le premier arme le bouton, le second confirme.",
     ],
-    tips: ["Gardez l'écran allumé : un site web ne peut pas guider écran verrouillé (Réglages › GPS › Garder l'écran allumé)."],
+    tips: ["Gardez l'écran allumé : un site web ne peut pas guider écran verrouillé (Réglages › GPS › Garder l'écran allumé).", "Avant de partir, la fiche du parcours (Météo et lumière du jour) anime la météo prévue le long du trajet : « Lancer la météo du trajet »."],
     keywords: ['navigation', 'guidage', 'voix', 'roadbook', 'road book', 'recalcul', 'recentrer', 'arret'],
     action: { label: 'Ouvrir Mes parcours', target: 'routes' },
   },
@@ -106,7 +106,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: "Regrouper des étapes jour par jour, avec préparation, statistiques et lancement.",
     steps: [
       "Mes parcours › onglet Voyages : créez un voyage et ajoutez des étapes (des parcours existants), ou saisissez les lieux dans l'itinéraire automatique : les étapes se calculent seules et se recalculent quand les lieux changent. « Sans repasser » évite de repasser deux fois au même endroit.",
-      "Dans le détail d'une étape, les sous-étapes (lieux de passage) se montent, se descendent ou se retirent ; le trajet du jour s'adapte. Il ne reste que les notes à saisir.",
+      "Dans le détail d'une étape, tout ce par quoi le trajet passe est une sous-étape : vos lieux, les pauses, repas et hébergements proposés. Le crayon en change le nom, la catégorie, la note, la durée de l'arrêt ou le lieu ; on les monte, descend ou retire, et le tracé du jour passe par chacune.",
       "Chaque jour a sa couleur sur la carte ; ouvrez un voyage pour voir distances, durées, difficulté et points d'intérêt par jour.",
       "« Lancer le voyage » démarre la navigation de la première étape restante ; à l'arrivée, l'étape est cochée et la suivante est proposée.",
       "Réglages du voyage : choisissez un symbole et une couleur pour le reconnaître dans la liste. La corbeille de la liste supprime un voyage (annulable pendant quelques secondes).",

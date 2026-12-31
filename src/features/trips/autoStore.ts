@@ -9,6 +9,7 @@ type Status = 'idle' | 'computing' | 'ready' | 'applying' | 'error';
 interface AutoState {
   tripId: string | null;
   status: Status;
+  mode: 'plan' | 'route';
   progress: AutoProgress | null;
   result: AutoPlanResult | null;
   error: string | null;
@@ -28,6 +29,7 @@ const messageOf = (error: unknown): string =>
 export const useAutoStore = create<AutoState>()((set, get) => ({
   tripId: null,
   status: 'idle',
+  mode: 'plan',
   progress: null,
   result: null,
   error: null,
@@ -36,7 +38,7 @@ export const useAutoStore = create<AutoState>()((set, get) => ({
     controller?.abort();
     const mine = new AbortController();
     controller = mine;
-    set({ tripId: input.trip.id, status: 'computing', progress: null, result: null, error: null });
+    set({ tripId: input.trip.id, status: 'computing', mode: input.mode ?? 'plan', progress: null, result: null, error: null });
     computeAutoPlan(input, mine.signal, (progress) => {
       if (controller === mine) set({ progress });
     })
@@ -72,7 +74,7 @@ export const useAutoStore = create<AutoState>()((set, get) => ({
       if (ok) {
         set({ status: 'idle', result: null });
         const days = result.days.length;
-        useToastStore.getState().push({ kind: 'success', message: `${days} étape${days > 1 ? 's' : ''} calculée${days > 1 ? 's' : ''} pour le voyage.` });
+        useToastStore.getState().push({ kind: 'success', message: get().mode === 'route' ? 'Trajet mis à jour.' : `${days} étape${days > 1 ? 's' : ''} calculée${days > 1 ? 's' : ''} pour le voyage.` });
         if (result.repeats.length > 0) useToastStore.getState().push({ kind: 'info', message: result.repeats.join(' ') });
       } else {
         set({ status: 'ready' });

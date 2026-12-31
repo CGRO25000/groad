@@ -186,6 +186,32 @@ export async function blankMapData(page: Page): Promise<void> {
   await page.route('https://s3.amazonaws.com/elevation-tiles-prod/**', (route) => route.abort());
 }
 
+// Fausse météo Open-Meteo : un point par coordonnée demandée, dégagée sur la première moitié du trajet puis pluvieuse ; heures de H-6 à H+42, toutes à l'heure pleine.
+export async function mockForecast(page: Page): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route('https://api.open-meteo.com/**', (route) => {
+    const url = new URL(route.request().url());
+    asked.push(route.request().url());
+    const count = (url.searchParams.get('latitude') ?? '').split(',').length;
+    const first = Math.floor(Date.now() / 3_600_000) * 3600 - 6 * 3600;
+    const time = Array.from({ length: 48 }, (_, i) => first + i * 3600);
+    const item = (rain: boolean) => ({
+      hourly: {
+        time,
+        temperature_2m: time.map(() => (rain ? 9 : 16)),
+        precipitation: time.map(() => (rain ? 2.4 : 0)),
+        precipitation_probability: time.map(() => (rain ? 90 : 0)),
+        wind_speed_10m: time.map(() => 12),
+        wind_gusts_10m: time.map(() => 20),
+        weather_code: time.map(() => (rain ? 63 : 0)),
+      },
+    });
+    const items = Array.from({ length: count }, (_, i) => item(i >= count / 2));
+    return route.fulfill({ json: count === 1 ? items[0] : items });
+  });
+  return asked;
+}
+
 function crc32(bytes: Buffer): number {
   let crc = 0xffffffff;
   for (const byte of bytes) {

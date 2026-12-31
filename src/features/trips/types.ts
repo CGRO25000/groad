@@ -39,8 +39,10 @@ export const LIMITS = {
   checklistItems: 100,
   checklistText: 100,
   stages: 100,
-  waypoints: 60,
+  waypoints: 150,
   waypointName: 80,
+  waypointNote: 300,
+  pauseMin: 480,
   riders: 50,
   breakMin: 480,
 } as const;
@@ -79,7 +81,7 @@ export interface ChecklistItem {
   done: boolean;
 }
 
-// Lieu saisi à la main : le départ, les passages voulus, l'arrivée.
+// Lieu du voyage : le départ, l'arrivée et les sous-étapes (passages, points d'intérêt, pauses, nuits) par lesquelles le trajet passe.
 export interface TripWaypoint {
   id: string;
   name: string;
@@ -88,6 +90,14 @@ export interface TripWaypoint {
   overnight?: boolean;
   // Point d'intérêt : sous-étape par laquelle le trajet passe, de cette catégorie.
   poi?: PoiKind;
+  note?: string;
+  // Durée de l'arrêt sur place, en minutes.
+  pauseMin?: number;
+  // Proposé par l'itinéraire automatique : pause, hébergement ou fin de journée sur le tracé. Un nouveau calcul complet le remplace, sauf s'il a été modifié (`kept`).
+  auto?: 'stop' | 'stay' | 'cut';
+  kept?: boolean;
+  // La journée se termine ici, d'après le calcul (à la différence de `overnight`, choisi par l'utilisateur).
+  endsDay?: boolean;
 }
 
 export interface Trip {
@@ -105,6 +115,7 @@ export interface Trip {
   // Couleur (TRIP_COLORS) et pictogramme (TRIP_ICONS) du voyage ; à défaut, ceux de l'application.
   color?: string;
   icon?: TripIcon;
+  // Véhicule du garage : sert à la consommation et à l'autonomie.
   vehicleId?: string;
   // Nombre de personnes qui se partagent les frais.
   riders?: number;
@@ -130,6 +141,8 @@ export interface Trip {
   autoRouteIds?: string[];
   // Empreinte des lieux et réglages du dernier calcul : elle diffère dès que l'un d'eux change.
   autoSig?: string;
+  // Empreinte du tracé du dernier calcul (positions des sous-étapes et fins de journée) : elle diffère quand une sous-étape est ajoutée, déplacée ou retirée.
+  routeSig?: string;
   // Voyage lancé, puis terminé quand toutes les étapes sont faites.
   startedAt?: number;
   finishedAt?: number;

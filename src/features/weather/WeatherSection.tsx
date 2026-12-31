@@ -8,6 +8,8 @@ import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatDistance, formatDuration } from '@/lib/format';
 import { cumulativeM, interpolateAlong, type LngLat } from '@/lib/geo';
 import { fetchForecast, WEATHER_HOST, WeatherError, type Hourly } from './openMeteo';
+import { type Along } from './animation';
+import { WeatherPlayer } from './WeatherPlayer';
 import { alertsOf, describeCode, readingAt, sampleDistances, THRESHOLDS, type Sample } from './plan';
 import { alertText, clock, km, num } from './format';
 import { lightAlong, sunTimes } from './sun';
@@ -78,6 +80,7 @@ export function WeatherSection({ route }: { route: Route }) {
     });
   }, [valid, forecast, depMs, durationMs, totalM]);
   const alerts = useMemo(() => (samples ? alertsOf(samples) : []), [samples]);
+  const along = useMemo((): Along | null => (forecast ? { hourly: forecast.hourly, distances: forecast.distances } : null), [forecast]);
 
   const load = async () => {
     controller.current?.abort();
@@ -228,9 +231,9 @@ export function WeatherSection({ route }: { route: Route }) {
                   Rien de notable : pas de pluie marquée, de vent fort, de gel ni de forte chaleur prévus aux points consultés.
                 </p>
               ) : (
-                <ul className="space-y-1.5">
+                <div className="space-y-1.5">
                   {alerts.map((a) => (
-                    <li key={a.kind} role="alert" className="flex gap-2 rounded-2xl bg-danger/15 p-3 text-sm ring-1 ring-danger">
+                    <div key={a.kind} role="alert" className="flex gap-2 rounded-2xl bg-danger/15 p-3 text-sm ring-1 ring-danger">
                       {a.kind === 'rain' || a.kind === 'storm' ? (
                         <CloudRain className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
                       ) : a.kind === 'wind' ? (
@@ -239,10 +242,11 @@ export function WeatherSection({ route }: { route: Route }) {
                         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
                       )}
                       <span>{alertText(a)}</span>
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
+              {along && <WeatherPlayer route={route} forecast={along} line={line} cum={cum} depMs={depMs} durationMs={durationMs} />}
               <ul className="space-y-1" aria-label="Météo aux points consultés">
                 {samples.map((s) => (
                   <li key={s.alongM} className="flex items-baseline gap-2 rounded-xl bg-surface-2 px-3 py-2 text-xs tabular-nums">

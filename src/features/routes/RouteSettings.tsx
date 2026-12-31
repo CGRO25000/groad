@@ -108,7 +108,7 @@ export function RouteSettings() {
     ACTIVITY_INFO[activity].label,
     supportsTerrain(activity) ? `${terrain} % terrain` : null,
     DIFFICULTY_LABEL[difficulty],
-    isMotorized(activity) ? avoidSummary(avoid) : null,
+    isMotorized(activity) ? avoidSummary(activity === 'moto' ? avoid : { ...avoid, curvy: undefined }) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -168,6 +168,7 @@ export function RouteSettings() {
           <div className="space-y-2">
             <Switch checked={avoid.tolls === true} onChange={(tolls) => store().setAvoid({ ...avoid, tolls })} label="Éviter les péages" />
             <Switch checked={avoid.motorways === true} onChange={(motorways) => store().setAvoid({ ...avoid, motorways })} label="Éviter les autoroutes" />
+            {activity === 'moto' && <Switch checked={avoid.curvy === true} onChange={(curvy) => store().setAvoid({ ...avoid, curvy })} label="Un maximum de virages" description="Petites routes sinueuses plutôt que grands axes." />}
           </div>
         )}
       </Disclosure>

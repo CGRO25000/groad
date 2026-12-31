@@ -251,6 +251,17 @@ export default function QuickNavSheet() {
             >
               Sans autoroutes
             </button>
+            {activity === 'moto' && (
+              <button
+                type="button"
+                aria-pressed={avoid.curvy === true}
+                onClick={() => store().setAvoid({ ...avoid, curvy: !avoid.curvy })}
+                title="Petites routes sinueuses plutôt que grands axes"
+                className={`${CHIP} col-span-2 ${avoid.curvy ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
+              >
+                Un maximum de virages
+              </button>
+            )}
           </div>
         )}
 

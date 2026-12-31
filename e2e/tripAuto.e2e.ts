@@ -46,7 +46,7 @@ test.describe('itinéraire automatique du voyage', () => {
     await expect(page.getByRole('heading', { name: 'Proposition' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Créer les \d+ étapes?$/ })).toHaveCount(0);
     await expect(stagesList(page).nth(0)).toContainText('Jour 1');
-    await expect(stagesList(page).nth(0)).toContainText(/Pause ≈ \d+ min/);
+    await expect(stagesList(page).nth(0)).toContainText(/arrêt \d+ min/);
     await expect(stagesList(page).nth(0)).toContainText(/\d\d:\d\d →/);
     await expect(stagesList(page).nth(0).getByRole('list', { name: 'Sous-étapes du jour 1' })).toBeVisible();
 
@@ -130,7 +130,11 @@ test.describe('itinéraire automatique du voyage', () => {
     const names = async () => (await steps.locator('li span.font-medium').allTextContents()).filter((n) => n === 'Cascade' || n === 'Fromagerie');
     await expect.poll(names).toEqual(['Cascade', 'Fromagerie']);
 
-    await steps.getByRole('button', { name: 'Monter Fromagerie (étape)' }).click();
+    // Entre les deux lieux se trouve la pause proposée, elle aussi une sous-étape : on monte donc deux fois.
+    const up = steps.getByRole('button', { name: 'Monter Fromagerie (étape)' });
+    await up.click();
+    await expect.poll(names).toEqual(['Cascade', 'Fromagerie']);
+    await up.click();
     await expect.poll(names).toEqual(['Fromagerie', 'Cascade']);
 
     const before = urls.length;
@@ -138,6 +142,67 @@ test.describe('itinéraire automatique du voyage', () => {
     await expect.poll(names).toEqual(['Cascade']);
     await expect.poll(() => urls.length, { timeout: 60_000 }).toBeGreaterThan(before);
     await expect(stagesList(page)).toHaveCount(2);
+  });
+
+  test('une pause proposée est une sous-étape que l’on modifie, et que le recalcul garde', async ({ page }) => {
+    await prepare(page);
+    await calculate(page).click();
+    await expect(stagesList(page)).toHaveCount(2, { timeout: 60_000 });
+
+    const steps = stagesList(page).nth(0).getByRole('list', { name: 'Sous-étapes du jour 1' });
+    await steps.getByRole('button', { name: /^Modifier Pause/ }).first().click();
+    await page.getByLabel('Nom de la sous-étape').fill('Chez Marcel');
+    await page.getByRole('combobox', { name: 'Catégorie' }).selectOption('food');
+    await page.getByLabel('Note', { exact: true }).fill('Fermé le lundi');
+    await page.getByLabel(/^Durée de l’arrêt/).fill('50');
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(steps).toContainText('Chez Marcel');
+    await expect(steps).toContainText('Restaurant');
+    await expect(steps).toContainText('Fermé le lundi');
+    await expect(steps).toContainText('arrêt 50 min');
+    await expect(stagesList(page)).toHaveCount(2);
+
+    // Une sous-étape modifiée est conservée quand on change les réglages et que tout est recalculé.
+    await tab(page, 'Réglages').click();
+    await page.getByRole('radio', { name: '6 h' }).click();
+    await tab(page, 'Étapes').click();
+    await expect(stagesList(page)).toHaveCount(1, { timeout: 60_000 });
+    await expect(stagesList(page).nth(0).getByRole('list', { name: 'Sous-étapes du jour 1' })).toContainText('Chez Marcel');
+
+    // Elle reste après rechargement.
+    await page.reload();
+    await openTrips(page);
+    await page.getByRole('list', { name: 'Voyages' }).getByRole('listitem').first().getByRole('button').first().click();
+    await expect(stagesList(page).nth(0).getByRole('list', { name: 'Sous-étapes du jour 1' })).toContainText('Fermé le lundi');
+  });
+
+  test('une sous-étape proposée se retire ; le trajet est recalculé sans elle', async ({ page }) => {
+    await prepare(page);
+    await calculate(page).click();
+    await expect(stagesList(page)).toHaveCount(2, { timeout: 60_000 });
+
+    const steps = stagesList(page).nth(0).getByRole('list', { name: 'Sous-étapes du jour 1' });
+    const pause = steps.getByRole('button', { name: /^Retirer Pause.* du jour 1$/ });
+    const before = await pause.count();
+    expect(before).toBeGreaterThan(0);
+    await pause.first().click();
+    await expect(pause).toHaveCount(before - 1);
+    await expect(stagesList(page)).toHaveCount(2);
+  });
+
+  test('« Un maximum de virages » est envoyé au calcul de l’itinéraire (moto)', async ({ page }) => {
+    const profiles: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().startsWith('https://brouter.de/') && request.method() === 'POST') profiles.push(request.postData() ?? '');
+    });
+    await prepare(page);
+    const curvy = section(page).getByRole('button', { name: 'Un maximum de virages' });
+    await expect(curvy).toHaveAttribute('aria-pressed', 'false');
+    await curvy.click();
+    await expect(curvy).toHaveAttribute('aria-pressed', 'true');
+    await calculate(page).click();
+    await expect(stagesList(page)).toHaveCount(2, { timeout: 60_000 });
+    expect(profiles.some((p) => p.includes('curvyfactor'))).toBe(true);
   });
 
   test('« Sans repasser » est activé par défaut et se désactive', async ({ page }) => {

@@ -298,6 +298,10 @@ export const VIA_ID = 'via';
 export const isAutoStop = (poiId: string): boolean => poiId.startsWith(`${BREAK_ID}-`) || poiId.startsWith(`${STAY_ID}-`);
 export const isViaPoi = (poiId: string): boolean => poiId.startsWith(`${VIA_ID}-`);
 
+// Identifiant du repère d'une sous-étape : une pause ou une nuit proposées gardent leur préfixe (hors des points d'intérêt) tant qu'on ne les a pas modifiées.
+export const waypointPoiId = (w: { id: string; auto?: 'stop' | 'stay' | 'cut'; kept?: boolean }): string =>
+  `${w.auto && !w.kept ? (w.auto === 'stay' ? STAY_ID : BREAK_ID) : VIA_ID}-${w.id}`;
+
 // Durée d'une pause relue dans la note d'un repère (« Déjeuner ≈ 60 min »).
 export function breakMinutesOf(note: string | undefined): number {
   const match = note ? /≈ (\d+) min/.exec(note) : null;

@@ -35,6 +35,7 @@ import { cumulativeM, type LngLat } from '@/lib/geo';
 import { formatDate, formatDistance, formatDuration, formatElevation, formatSpeedKmh } from '@/lib/format';
 import { ACTIVITY_INFO } from './activities';
 import { ElevationProfile } from './ElevationProfile';
+import { curviness } from './curves';
 import { densify } from './geometry';
 import { NotesField } from './NotesField';
 import { editRoute, showRoute } from './routeActions';
@@ -200,6 +201,8 @@ export function TraceDetail({ kind, id, onBack }: Props) {
   }, [events]);
 
   const item = route ?? track;
+  // Moto, 4x4 et quad : le nombre de virages dit si le tracé passe par de petites routes sinueuses ou par de grands axes.
+  const curves = useMemo(() => (item && isMotorized(item.activity) ? curviness(line) : null), [item, line]);
   const durationCal = useDurationFactor(item?.activity ?? '4x4');
   if (!item) {
     return (
@@ -304,6 +307,7 @@ export function TraceDetail({ kind, id, onBack }: Props) {
             <Stat label="Alt. min / max" value={route?.stats.minEleM == null ? dash : `${formatElevation(route.stats.minEleM)} / ${formatElevation(route.stats.maxEleM ?? route.stats.minEleM)}`} />
           )}
           {track && <Stat label="Vitesse max" value={`${formatSpeedKmh(track.stats.maxSpeedMs)} km/h`} />}
+          {curves && <Stat label="Virages" value={curves.label} />}
         </div>
         {route && durationCal.factor !== 1 && (
           <p className="text-xs text-muted">

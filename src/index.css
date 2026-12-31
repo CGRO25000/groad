@@ -303,6 +303,59 @@ section[data-snap='min']:not([data-dragging]) > :not([data-sheet-handle], :has([
 .route-flow {
   animation: route-flow 3s linear infinite;
 }
+/* Scène météo de l'aperçu du trajet (features/weather/WeatherScene) : l'économie de batterie et « réduire les animations » les figent. */
+@keyframes wx-fall {
+  from {
+    transform: translate3d(0, -40%, 0);
+  }
+  to {
+    transform: translate3d(var(--wx-dx, 0px), 170%, 0);
+  }
+}
+@keyframes wx-drift {
+  from {
+    transform: translateX(-60%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}
+@keyframes wx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes wx-flash {
+  0%,
+  84%,
+  100% {
+    opacity: 0;
+  }
+  86% {
+    opacity: 0.85;
+  }
+  89% {
+    opacity: 0.15;
+  }
+  91% {
+    opacity: 0.7;
+  }
+}
+.wx-drop {
+  animation: wx-fall var(--wx-speed, 0.7s) linear infinite;
+}
+.wx-flake {
+  animation: wx-fall var(--wx-speed, 3.2s) linear infinite;
+}
+.wx-cloud {
+  animation: wx-drift var(--wx-speed, 30s) linear infinite;
+}
+.wx-sun {
+  animation: wx-spin 40s linear infinite;
+}
+.wx-flash {
+  animation: wx-flash 4.5s linear infinite;
+}
 /* Économie de batterie : plus d'animations ni de transitions (marque posée par features/power). */
 :root[data-saver='on'] *,
 :root[data-saver='on'] *::before,

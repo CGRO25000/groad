@@ -70,3 +70,40 @@ describe('évitement des péages et autoroutes', () => {
     expect('custom' in plain && plain.custom.text).not.toContain('avoidfactor');
   });
 });
+
+describe('un maximum de virages (moto)', () => {
+  it('se garde, se résume et distingue les calculs', () => {
+    expect(normalizeAvoid({ curvy: true, tolls: false })).toEqual({ curvy: true });
+    expect(normalizeAvoid({ curvy: 'oui' })).toEqual({});
+    expect(hasAvoid({ curvy: true })).toBe(true);
+    expect(avoidKey({ curvy: true })).toBe(':cv');
+    expect(avoidKey({ tolls: true, curvy: true })).toBe(':nt:cv');
+    expect(avoidSummary({ curvy: true })).toBe('virages');
+    expect(avoidSummary({ tolls: true, curvy: true })).toBe('sans péages, virages');
+  });
+
+  it('ne concerne que la moto : même clé et même profil pour les autres véhicules', () => {
+    expect(profileKey('moto', 20, 'medium', { curvy: true })).toBe('m:moto:20:cv');
+    expect(profileKey('moto', 20, 'medium', { curvy: true })).not.toBe(profileKey('moto', 20));
+    expect(profileKey('4x4', 20, 'medium', { curvy: true })).toBe(profileKey('4x4', 20));
+    expect(profileKey('quad', 20, 'medium', { curvy: true })).toBe(profileKey('quad', 20));
+    expect(profileSpec('4x4', 20, 'medium', { curvy: true })).toEqual(profileSpec('4x4', 20));
+    expect(profileKey('vtt', 20, 'medium', { curvy: true })).toBe(profileKey('vtt', 20));
+  });
+
+  it('renchérit les grands axes et les virages sont presque gratuits dans le profil BRouter', () => {
+    const plain = motorProfile('moto', 20);
+    const curvy = motorProfile('moto', 20, 'medium', { curvy: true });
+    expect(plain).not.toContain('curvyfactor');
+    expect(plain).toContain('assign turncost = if junction=roundabout then 0 else 90');
+    expect(curvy).toMatch(/assign curvyfactor =\s+switch highway=motorway\|motorway_link 12/);
+    expect(curvy).toContain('multiply 1.8 curvyfactor');
+    expect(curvy).toContain('assign turncost = if junction=roundabout then 0 else 20');
+    expect([...curvy].filter((c) => c === '(').length).toBe([...curvy].filter((c) => c === ')').length);
+    // Aucun coût inférieur à 1 : BRouter ne le supporte pas.
+    const factors = [...curvy.slice(curvy.indexOf('assign curvyfactor'), curvy.indexOf('assign costfactor')).matchAll(/ (\d+(?:\.\d+)?)\n/g)].map((m) => Number(m[1]));
+    expect(Math.min(...factors)).toBeGreaterThanOrEqual(1);
+    // Sans effet pour une voiture ou un quad, même si l'option est restée active.
+    expect(motorProfile('car', 20, 'medium', { curvy: true })).toBe(motorProfile('car', 20));
+  });
+});

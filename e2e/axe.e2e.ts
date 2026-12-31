@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { addPlace, addStages, allowRouting, AUTO_PLACES, blankMapData, createTrip, gpxFile, importRoutes, mockPlaces, mockRouter, openRoutes, openTrips, terrariumTile } from './support';
+import { addPlace, addStages, allowRouting, AUTO_PLACES, blankMapData, createTrip, gpxFile, importRoutes, mockForecast, mockPlaces, mockRouter, openRoutes, openTrips, terrariumTile, TRIP_STAGES } from './support';
 
 const THEMES = ['light', 'dark', 'night'] as const;
 
@@ -172,6 +172,25 @@ for (const theme of THEMES) {
       expect(await violations(page)).toEqual([]);
       await page.getByRole('list', { name: 'Étapes du voyage' }).getByRole('button', { name: 'Ajouter un lieu' }).first().click();
       expect(await violations(page)).toEqual([]);
+    });
+
+    test('météo en direct le long du trajet', async ({ page }) => {
+      test.setTimeout(90_000);
+      await mockForecast(page);
+      await importRoutes(page, TRIP_STAGES.slice(0, 1));
+      await openRoutes(page);
+      await page.getByText('Jura nord').first().click();
+      await page.getByRole('button', { name: 'Autoriser la météo en ligne' }).click();
+      await page.getByRole('button', { name: 'Voir la météo sur le parcours' }).click();
+      const player = page.getByRole('group', { name: 'Animation de la météo sur le trajet' });
+      await expect(player).toBeVisible();
+      await player.scrollIntoViewIfNeeded();
+      const slider = player.getByRole('slider', { name: 'Position sur le trajet' });
+      await slider.focus();
+      await slider.press('Home');
+      expect(await violations(page), 'ciel dégagé').toEqual([]);
+      await slider.press('End');
+      expect(await violations(page), 'pluie').toEqual([]);
     });
 
     test('création de parcours : section des points d’intérêt', async ({ page }) => {

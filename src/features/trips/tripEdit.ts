@@ -133,6 +133,47 @@ export function moveWaypoint(trip: Trip, index: number, delta: number): Trip {
   return { ...trip, waypoints: next };
 }
 
+export type WaypointPatch = Partial<Pick<TripWaypoint, 'name' | 'poi' | 'note' | 'pauseMin' | 'lngLat'>>;
+
+// Déplace un lieu du voyage par rapport au lieu saisi voisin ; les pauses et nuits proposées entre les deux ne comptent pas (elles sont recalculées).
+export function moveUserWaypoint(trip: Trip, index: number, delta: number): Trip {
+  const list = trip.waypoints ?? [];
+  const users = list.flatMap((w, i) => (w.auto ? [] : [i]));
+  const target = users[users.indexOf(index) + delta];
+  if (!users.includes(index) || target === undefined) return trip;
+  const next = [...list];
+  [next[index], next[target]] = [next[target], next[index]];
+  return { ...trip, waypoints: next };
+}
+
+// Modifie une sous-étape ; une pause ou un hébergement proposés deviennent les nôtres (`kept`) et survivent aux nouveaux calculs. Un champ à undefined est retiré.
+export function patchWaypoint(trip: Trip, id: string, patch: WaypointPatch): Trip {
+  const list = trip.waypoints ?? [];
+  if (!list.some((w) => w.id === id)) return trip;
+  const next = list.map((w) => {
+    if (w.id !== id) return w;
+    const out: TripWaypoint = { ...w };
+    const fields = out as unknown as Record<string, unknown>;
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) delete fields[key];
+      else fields[key] = key === 'name' ? placeName(String(value)) : value;
+    }
+    if (out.auto) out.kept = true;
+    return out;
+  });
+  return { ...trip, waypoints: next };
+}
+
+// Lieux d'un nouveau calcul complet : ce qui a été saisi ou modifié à la main ; les propositions du calcul précédent sont laissées de côté.
+export function planWaypoints(trip: Trip): TripWaypoint[] {
+  return (trip.waypoints ?? [])
+    .filter((w) => !w.auto || w.kept)
+    .map((w) => {
+      const { endsDay, ...rest } = w;
+      return endsDay && w.auto && w.auto !== 'stop' ? { ...rest, overnight: true } : rest;
+    });
+}
+
 // Nuit imposée à un lieu intermédiaire ; le départ et l'arrivée n'en ont pas.
 export function setOvernight(trip: Trip, id: string, overnight: boolean): Trip {
   const list = trip.waypoints ?? [];
@@ -141,7 +182,8 @@ export function setOvernight(trip: Trip, id: string, overnight: boolean): Trip {
   const next = list.map((w) => {
     if (w.id !== id) return w;
     const { overnight: _old, ...rest } = w;
-    return overnight ? { ...rest, overnight: true } : rest;
+    const base = w.auto ? { ...rest, kept: true } : rest;
+    return overnight ? { ...base, overnight: true } : base;
   });
   return { ...trip, waypoints: next };
 }
@@ -153,11 +195,13 @@ export interface AutoDayInfo {
 }
 
 // Étapes issues d'un calcul automatique : ce qui a été saisi à la main est conservé, les propositions du calcul précédent sont remplacées.
-export function withAutoStages(trip: Trip, ids: string[], days: AutoDayInfo[], signature?: string): Trip {
+export function withAutoStages(trip: Trip, ids: string[], days: AutoDayInfo[], signature?: string, waypoints?: TripWaypoint[], routeSig?: string): Trip {
   const kept: Record<string, StageInfo> = {};
   for (const id of ids) if (trip.stageInfo?.[id]) kept[id] = trip.stageInfo[id];
   let out: Trip = { ...trip, stageIds: ids, autoRouteIds: ids, stageInfo: kept, finishedAt: undefined };
   if (signature !== undefined) out.autoSig = signature;
+  if (routeSig !== undefined) out.routeSig = routeSig;
+  if (waypoints) out.waypoints = waypoints;
   if (Object.keys(kept).length === 0) delete out.stageInfo;
   ids.forEach((id, i) => {
     const info = out.stageInfo?.[id] ?? {};

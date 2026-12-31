@@ -39,6 +39,20 @@ const PAVED = 'paved|asphalt|concrete|paving_stones|cobblestone|sett|wood|metal'
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
+// Facteur de classe d'une moto qui cherche les virages : 1 pour les routes de montagne et de campagne, plus cher pour les grands axes.
+const CURVY_FACTOR = `assign curvyfactor =
+  switch highway=motorway|motorway_link 12
+  switch highway=trunk|trunk_link 6
+  switch highway=primary|primary_link 3
+  switch highway=secondary|secondary_link 1.3
+  switch highway=tertiary|tertiary_link 1
+  switch highway=unclassified 1.1
+  switch highway=residential|living_street 2.2
+  switch highway=service 3
+  1.8
+
+`;
+
 // terrainPercent : 0 = routes goudronnées privilégiées, 100 = pistes et chemins privilégiés, 50 = indifférent.
 export function motorProfile(kind: MotorKind, terrainPercent: number, difficulty: Difficulty = 'medium', avoid?: Avoid): string {
   const t = Math.min(100, Math.max(0, terrainPercent)) / 100;
@@ -46,10 +60,12 @@ export function motorProfile(kind: MotorKind, terrainPercent: number, difficulty
   const terrainMul = round(1 + 4 * (1 - t));
   const tag = kind === 'moto' ? 'motorcycle' : kind === 'quad' ? 'atv' : 'motorcar';
   const r = ROUGHNESS[difficulty];
+  // Virages (moto) : les grands axes rectilignes coûtent cher, les petites routes (secondaires, communales) sont les moins chères, et un virage ne pèse presque plus.
+  const curvy = kind === 'moto' && avoid?.curvy === true;
   // Péages et autoroutes : un surcoût sur ces voies ; rien n'est ajouté au profil quand rien n'est évité.
   const avoidLines = [avoid?.tolls ? `  switch toll=yes ${AVOID_FACTOR}` : null, avoid?.motorways ? `  switch ismotorway ${AVOID_FACTOR}` : null].filter(Boolean);
   const avoidDecl = avoidLines.length === 0 ? '' : `${avoid?.motorways ? 'assign ismotorway = or highway=motorway|motorway_link motorroad=yes\n\n' : ''}assign avoidfactor =\n${avoidLines.join('\n')}\n  1\n\n`;
-  const terrainCost = `switch isterrain\n    ( multiply ${terrainMul} gradefactor )\n    ( multiply ${roadMul} classfactor )`;
+  const terrainCost = `switch isterrain\n    ( multiply ${terrainMul} gradefactor )\n    ( multiply ${roadMul} ${curvy ? 'curvyfactor' : 'classfactor'} )`;
   const cost = avoidLines.length === 0 ? `  ${terrainCost}` : `  multiply avoidfactor\n  ( ${terrainCost} )`;
 
   return `---context:global
@@ -66,7 +82,7 @@ assign turnInstructionMode = 2
 
 ---context:way
 
-assign turncost = if junction=roundabout then 0 else 90
+assign turncost = if junction=roundabout then 0 else ${curvy ? 20 : 90}
 
 assign initialclassifier = if route=ferry then 1 else 0
 assign initialcost = switch route=ferry 20000 0
@@ -138,7 +154,7 @@ assign gradefactor =
   switch surface=sand|mud ${r.soft}
   1
 
-${avoidDecl}assign costfactor =
+${curvy ? CURVY_FACTOR : ''}${avoidDecl}assign costfactor =
   add max onewaypenalty accesspenalty
   add switch islinktype 0.05 0
   switch and highway= not route=ferry 10000

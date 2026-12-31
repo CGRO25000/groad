@@ -14,9 +14,9 @@ import { newId } from '@/features/routes/routesStore';
 import { DEFAULT_TERRAIN, isMotorized, supportsTerrain } from '@/features/routing/profiles';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ACTIVITY_ORDER } from '@/features/routes/types';
-import { autoSignature } from './autoRoute';
+import { autoSignature, routeSignature } from './autoRoute';
 import { useAutoStore } from './autoStore';
-import { addWaypoint, moveWaypoint, removeWaypoint, setOvernight } from './tripEdit';
+import { addWaypoint, moveUserWaypoint, removeWaypoint, setOvernight } from './tripEdit';
 import { useTripsStore } from './tripsStore';
 import { useTripsUiStore } from './tripsUiStore';
 import { BUTTON, ICON, ON, PRIMARY, Segmented } from './tripUi';
@@ -60,10 +60,10 @@ function Consent() {
   );
 }
 
-function WaypointRow({ trip, point, index, count }: { trip: Trip; point: TripWaypoint; index: number; count: number }) {
+function WaypointRow({ trip, point, index, count, step, canUp, canDown }: { trip: Trip; point: TripWaypoint; index: number; count: number; step: number; canUp: boolean; canDown: boolean }) {
   const first = index === 0;
   const last = index === count - 1;
-  const role = first ? 'Départ' : last ? 'Arrivée' : point.poi ? POI_INFO[point.poi].label : `Étape ${index}`;
+  const role = first ? 'Départ' : last ? 'Arrivée' : point.poi ? POI_INFO[point.poi].label : `Étape ${step}`;
   return (
     <li className="space-y-1 rounded-2xl bg-surface p-2.5">
       <div className="flex items-baseline gap-2">
@@ -72,10 +72,10 @@ function WaypointRow({ trip, point, index, count }: { trip: Trip; point: TripWay
         {point.poi && <PoiGlyph kind={point.poi} />}
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <button type="button" aria-label={`Monter ${point.name}`} disabled={first} onClick={() => update(trip.id, (t) => moveWaypoint(t, index, -1))} className={`${ICON} bg-surface-2`}>
+        <button type="button" aria-label={`Monter ${point.name}`} disabled={!canUp} onClick={() => update(trip.id, (t) => moveUserWaypoint(t, index, -1))} className={`${ICON} bg-surface-2`}>
           <ArrowUp className="size-4" aria-hidden="true" />
         </button>
-        <button type="button" aria-label={`Descendre ${point.name}`} disabled={last} onClick={() => update(trip.id, (t) => moveWaypoint(t, index, 1))} className={`${ICON} bg-surface-2`}>
+        <button type="button" aria-label={`Descendre ${point.name}`} disabled={!canDown} onClick={() => update(trip.id, (t) => moveUserWaypoint(t, index, 1))} className={`${ICON} bg-surface-2`}>
           <ArrowDown className="size-4" aria-hidden="true" />
         </button>
         {!first && !last && (
@@ -144,6 +144,8 @@ function progressText(phase: 'routing' | 'elevation' | 'places', done: number, t
 export function TripAutoSection({ data }: { data: TripData }) {
   const { trip, vehicle } = data;
   const points = trip.waypoints ?? [];
+  // Les pauses et nuits proposées se gèrent dans les sous-étapes de chaque jour : ici, seulement les lieux du voyage.
+  const places = points.flatMap((w, i) => (w.auto ? [] : [{ w, i }]));
   const hasStages = (trip.autoRouteIds?.length ?? 0) > 0;
   const [open, setOpen] = useState(!hasStages);
   const online = useOnlineStatus();
@@ -163,27 +165,32 @@ export function TripAutoSection({ data }: { data: TripData }) {
   const manualStages = trip.stageIds.filter((id) => !(trip.autoRouteIds ?? []).includes(id)).length;
   const signature = autoSignature(trip, activity, terrain, vehicle?.id ?? null, avoid);
 
-  const compute = (ask: boolean) => {
+  const compute = (ask: boolean, mode: 'plan' | 'route' = 'plan') => {
     if (ask && manualStages > 0 && !window.confirm(`Remplacer les ${trip.stageIds.length} étapes actuelles par les journées calculées ? Vos parcours restent dans « Mes parcours ».`)) return;
-    useAutoStore.getState().start({ trip, activity, terrain, avoid, vehicle, routerUrl }, { apply: true });
+    useAutoStore.getState().start({ trip, activity, terrain, avoid, vehicle, routerUrl, mode }, { apply: true });
   };
 
-  // Les étapes créées suivent les lieux et les réglages : tout changement lance un nouveau calcul (sauf si des étapes saisies à la main seraient perdues).
+  // Les étapes créées suivent les lieux et les réglages : un changement de lieu ou de réglage relance le calcul complet, une sous-étape ajoutée, déplacée ou retirée seulement le tracé (sauf si des étapes saisies à la main seraient perdues).
+  const routeSig = routeSignature(points);
   const baseline = useRef(signature);
-  const reference = trip.autoSig ?? baseline.current;
-  const stale = hasStages && reference !== signature;
+  const routeBaseline = useRef(routeSig);
+  const planStale = hasStages && (trip.autoSig ?? baseline.current) !== signature;
+  const routeStale = hasStages && !planStale && (trip.routeSig ?? routeBaseline.current) !== routeSig;
+  const stale = planStale || routeStale;
+  const key = `${signature}|${routeSig}`;
   const lastTried = useRef<string | null>(null);
   const run = useRef(compute);
   run.current = compute;
-  const canAuto = consent && online && points.length >= 2 && manualStages === 0;
+  const canAuto = consent && online && places.length >= 2 && manualStages === 0;
   useEffect(() => {
-    if (!stale || !canAuto || busy || signature === lastTried.current) return;
+    if (!stale || !canAuto || busy || key === lastTried.current) return;
+    const mode = planStale ? 'plan' : 'route';
     const timer = window.setTimeout(() => {
-      lastTried.current = signature;
-      run.current(false);
+      lastTried.current = key;
+      run.current(false, mode);
     }, RECALC_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [stale, canAuto, busy, signature]);
+  }, [stale, planStale, canAuto, busy, key]);
 
   return (
     <section aria-label="Itinéraire automatique" className="space-y-3 rounded-3xl bg-accent/10 p-4 ring-2 ring-accent/50">
@@ -193,7 +200,7 @@ export function TripAutoSection({ data }: { data: TripData }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg leading-6 font-bold">Itinéraire automatique</span>
-          <span className="block text-sm text-muted">{hasStages ? `${points.length} lieux · étapes mises à jour à chaque changement.` : 'Saisissez les lieux : trajet, étapes, pauses et nuits sont calculés.'}</span>
+          <span className="block text-sm text-muted">{hasStages ? `${places.length} lieux · étapes mises à jour à chaque changement.` : 'Saisissez les lieux : trajet, étapes, pauses et nuits sont calculés.'}</span>
         </span>
         <ChevronDown className={`size-5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
@@ -213,9 +220,9 @@ export function TripAutoSection({ data }: { data: TripData }) {
           {error}
         </p>
       )}
-      {!open && stale && !busy && !canAuto && points.length >= 2 && (
+      {!open && stale && !busy && !canAuto && places.length >= 2 && (
         <div className="space-y-2 text-sm">
-          <p>Les lieux ou les réglages ont changé : le trajet doit être recalculé.</p>
+          <p>{planStale ? 'Les lieux ou les réglages ont changé : le trajet doit être recalculé.' : 'Les sous-étapes ont changé : le trajet doit être recalculé.'}</p>
           {!consent ? <Consent /> : !online ? <p className="text-muted">Hors connexion : l’itinéraire se calcule avec Internet.</p> : (
             <button type="button" onClick={() => compute(true)} className={`${PRIMARY} w-full`}>
               <RefreshCw className="size-4" aria-hidden="true" />
@@ -227,12 +234,12 @@ export function TripAutoSection({ data }: { data: TripData }) {
 
       {open && (
         <div className="space-y-3">
-          {points.length === 0 ? (
+          {places.length === 0 ? (
             <p className="text-sm text-muted">Ajoutez le départ, les lieux où vous voulez passer, puis l’arrivée, dans l’ordre.</p>
           ) : (
             <ol aria-label="Lieux du voyage" className="space-y-1.5">
-              {points.map((point, i) => (
-                <WaypointRow key={point.id} trip={trip} point={point} index={i} count={points.length} />
+              {places.map(({ w, i }, k) => (
+                <WaypointRow key={w.id} trip={trip} point={w} index={i} count={points.length} step={k} canUp={k > 0} canDown={k < places.length - 1} />
               ))}
             </ol>
           )}
@@ -256,6 +263,11 @@ export function TripAutoSection({ data }: { data: TripData }) {
                   <button type="button" aria-pressed={chosenAvoid.motorways === true} onClick={() => update(trip.id, (t) => ({ ...t, avoid: { ...chosenAvoid, motorways: chosenAvoid.motorways !== true } }))} className={`${BUTTON} ${chosenAvoid.motorways ? ON : ''}`}>
                     Sans autoroutes
                   </button>
+                  {activity === 'moto' && (
+                    <button type="button" aria-pressed={chosenAvoid.curvy === true} title="Petites routes sinueuses plutôt que grands axes" onClick={() => update(trip.id, (t) => ({ ...t, avoid: { ...chosenAvoid, curvy: chosenAvoid.curvy !== true } }))} className={`${BUTTON} ${chosenAvoid.curvy ? ON : ''}`}>
+                      Un maximum de virages
+                    </button>
+                  )}
                 </>
               )}
               <button
@@ -276,11 +288,11 @@ export function TripAutoSection({ data }: { data: TripData }) {
             </p>
           </div>
 
-          {!consent && points.length >= 2 && <Consent />}
-          {!online && points.length >= 2 && <p className="text-sm text-muted">Hors connexion : l’itinéraire se calcule avec Internet.</p>}
+          {!consent && places.length >= 2 && <Consent />}
+          {!online && places.length >= 2 && <p className="text-sm text-muted">Hors connexion : l’itinéraire se calcule avec Internet.</p>}
 
           <div className="flex gap-2">
-            <button type="button" disabled={points.length < 2 || !consent || !online || busy} onClick={() => compute(true)} className={`${PRIMARY} flex-1`}>
+            <button type="button" disabled={places.length < 2 || !consent || !online || busy} onClick={() => compute(true)} className={`${PRIMARY} flex-1`}>
               <RefreshCw className={`size-4 ${status === 'computing' ? 'animate-spin' : ''}`} aria-hidden="true" />
               {hasStages ? 'Recalculer' : "Calculer l'itinéraire et les étapes"}
             </button>

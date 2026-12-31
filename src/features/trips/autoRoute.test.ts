@@ -14,8 +14,9 @@ vi.mock('@/features/elevation/terrarium', () => ({ fetchElevations: mocks.fetchE
 vi.mock('@/features/poi/poiTiles', () => ({ searchInTiles: mocks.searchInTiles, searchTilesFor: () => [] }));
 
 const { RoutingError } = await import('@/features/routing/brouter');
-const { AutoPlanError, autoSignature, computeAutoPlan } = await import('./autoRoute');
-const { buildDayRoute, dayPois, dayRouteName } = await import('./autoApply');
+const { AutoPlanError, autoSignature, computeAutoPlan, routeSignature } = await import('./autoRoute');
+const { buildDayRoute, dayPois, dayRouteName, waypointNote } = await import('./autoApply');
+const { waypointPoiId } = await import('./autoPlan');
 
 const KM = 1 / 111.195;
 const east = (km: number): number => 7 + (km * KM) / Math.cos((47 * Math.PI) / 180);
@@ -81,12 +82,56 @@ describe('itinéraire automatique', () => {
     expect(second.driveS / 3600).toBeLessThanOrEqual(6.001);
     expect(first.driveS / 3600).toBeLessThanOrEqual(6.001);
 
-    expect(first.stops.map((s) => s.kind)).toEqual(['rest', 'lunch']);
-    expect(first.stops[0].place?.name).toBe('Belvédère');
-    expect(first.stops[1].place?.name).toBe('Café du Col');
-    expect(first.stops[1].at).toMatch(/^\d\d:\d\d$/);
+    expect(first.stops).toEqual([]);
     expect(first.startTime).toBe('08:30');
     expect(first.suggestedStart).toBeNull();
+  });
+
+  it('transforme pauses et nuits proposées en sous-étapes par lesquelles le trajet passe', async () => {
+    const result = await computeAutoPlan(input(trip()), new AbortController().signal, noProgress);
+    const proposed = result.waypoints.filter((w) => w.auto);
+    expect(result.waypoints[0].id).toBe('a');
+    expect(result.waypoints.at(-1)!.id).toBe('b');
+    // Première journée : une pause, le repas, puis l'hôtel où elle se termine.
+    expect(proposed.slice(0, 3).map((w) => [w.name, w.auto, w.poi])).toEqual([
+      ['Belvédère', 'stop', 'view'],
+      ['Café du Col', 'stop', 'food'],
+      ['Hôtel A', 'stay', 'lodging'],
+    ]);
+    expect(proposed[2]).toMatchObject({ endsDay: true, note: 'Nuit proposée' });
+    expect(proposed[1].pauseMin).toBeGreaterThanOrEqual(10);
+    // Le tracé passe vraiment par ces lieux : chacun est une étape de la demande d'itinéraire.
+    const requested = mocks.fetchLeg.mock.calls.flatMap((call) => [call[0] as LngLat, call[1] as LngLat]);
+    for (const w of proposed.slice(0, 3)) expect(requested.some((p) => haversineM(p, w.lngLat) < 1)).toBe(true);
+    expect(result.signature).toBe(autoSignature(trip(), 'moto', 70, null));
+    expect(result.routeSignature).toBe(routeSignature(result.waypoints));
+  });
+
+  it('sans propositions : un nouveau tracé suit les sous-étapes actuelles sans chercher d’autres lieux', async () => {
+    const planned = await computeAutoPlan(input(trip()), new AbortController().signal, noProgress);
+    const searches = mocks.searchInTiles.mock.calls.length;
+    const stay = planned.waypoints.find((w) => w.auto === 'stay')!;
+    // L'utilisateur déplace l'hôtel de 30 km : la journée se termine là où il est maintenant.
+    const moved = planned.waypoints.map((w) => (w.id === stay.id ? { ...w, lngLat: pt(170, 550) } : w));
+    const route = await computeAutoPlan({ ...input(trip({ waypoints: moved })), mode: 'route' }, new AbortController().signal, noProgress);
+    expect(mocks.searchInTiles.mock.calls.length).toBe(searches);
+    expect(route.days).toHaveLength(2);
+    expect(route.days[0].toM).toBeCloseTo(170_000, -3);
+    expect(route.days[0].stay?.name).toBe('Hôtel A');
+    expect(route.routeSignature).toBe(routeSignature(moved));
+    expect(route.signature).toBe(planned.signature);
+  });
+
+  it('un nouveau calcul complet remplace les propositions, sauf celles que l’utilisateur a modifiées', async () => {
+    const planned = await computeAutoPlan(input(trip()), new AbortController().signal, noProgress);
+    const cafe = planned.waypoints.find((w) => w.name === 'Café du Col')!;
+    const waypoints = planned.waypoints.map((w) => (w.id === cafe.id ? { ...w, name: 'Chez Marcel', kept: true } : w));
+    const again = await computeAutoPlan(input(trip({ waypoints })), new AbortController().signal, noProgress);
+    expect(again.waypoints.filter((w) => w.auto && w.kept).map((w) => w.name)).toEqual(['Chez Marcel']);
+    // Un lieu où manger est déjà prévu : pas de deuxième repas proposé ce jour-là.
+    const dayOne = again.waypoints.slice(0, again.waypoints.findIndex((w) => w.endsDay) + 1);
+    expect(dayOne.filter((w) => w.poi === 'food')).toHaveLength(1);
+    expect(again.waypoints.filter((w) => w.auto && !w.kept).every((w) => !planned.waypoints.some((p) => p.id === w.id))).toBe(true);
   });
 
   it('suit un lieu saisi proche de la coupure et une nuit imposée', async () => {
@@ -111,7 +156,7 @@ describe('itinéraire automatique', () => {
     expect(result.days).toHaveLength(2);
     expect(result.places).toBe(false);
     expect(result.days[0].stay).toBeNull();
-    expect(result.days[0].stops.every((s) => s.place === null)).toBe(true);
+    expect(result.waypoints.filter((w) => w.auto === 'stop').every((w) => /^Pause/.test(w.name))).toBe(true);
     expect(result.days[0].notes).toEqual([]);
   });
 
@@ -207,7 +252,7 @@ describe('sans repasser deux fois au même endroit', () => {
 
   it('laisse une route droite tranquille : pas de recalcul', async () => {
     const result = await computeAutoPlan(input(trip()), new AbortController().signal, noProgress);
-    expect(mocks.fetchLeg).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchLeg.mock.calls.every((call) => !(call[6] as { nogos?: unknown[] } | undefined)?.nogos)).toBe(true);
     expect(result.repeats).toEqual([]);
   });
 
@@ -233,20 +278,26 @@ describe('parcours d’une journée', () => {
     expect(haversineM(second.points.at(-1)!, pt(300))).toBeLessThan(5);
     expect(first.stats.distanceM).toBeCloseTo(140_000, -3);
     expect(first.stats.distanceM + second.stats.distanceM).toBeCloseTo(300_000, -3);
-    expect(first.legs).toHaveLength(1);
-    const split = first.legs![0].split!;
-    expect(split.road + split.track + split.path).toBeCloseTo(first.stats.distanceM, -3);
+    // Un tronçon par sous-étape : le tracé passe par chaque pause et par l'hôtel.
+    expect(first.legs).toHaveLength(result.days[0].vias.length + 1);
+    expect(first.stepNames).toEqual(['Belvédère', 'Café du Col']);
+    const split = first.legs!.reduce((sum, leg) => sum + leg.split!.road + leg.split!.track + leg.split!.path, 0);
+    expect(split).toBeCloseTo(first.stats.distanceM, -3);
     expect(first.profile).not.toBeNull();
     expect(first.activity).toBe('moto');
   });
 
   it('pose les pauses et la nuit comme repères reconnaissables', async () => {
     const result = await computeAutoPlan(input(trip()), new AbortController().signal, noProgress);
-    const pois = dayPois(result.days[0]);
-    expect(pois.map((p) => p.id)).toEqual(['brk-0-0', 'brk-0-1', 'stay-0']);
+    const pois = dayPois(result.days[0], result);
+    const proposed = result.waypoints.filter((w) => w.auto && w.poi).slice(0, 3);
+    expect(pois.map((p) => p.id)).toEqual(proposed.map(waypointPoiId));
+    expect(pois.map((p) => p.id.split('-')[0])).toEqual(['brk', 'brk', 'stay']);
     expect(pois[1]).toMatchObject({ kind: 'food', name: 'Café du Col' });
-    expect(pois[1].note).toMatch(/^Déjeuner ≈ \d+ min · vers \d\d:\d\d$/);
+    expect(pois[1].note).toMatch(/^Arrêt ≈ \d+ min$/);
     expect(pois[2]).toMatchObject({ kind: 'lodging', name: 'Hôtel A', note: 'Nuit proposée' });
+    expect(waypointNote({ note: 'Fermé le lundi', pauseMin: 20 })).toBe('Fermé le lundi · Arrêt ≈ 20 min');
+    expect(waypointNote({})).toBeUndefined();
     expect(dayRouteName({ ...result.days[0], index: 2 })).toBe('Jour 3 · Bienne → Hôtel A');
   });
 
@@ -256,11 +307,11 @@ describe('parcours d’une journée', () => {
     const pois = dayPois(result.days[0], result);
     expect(pois.find((p) => p.id === 'via-p')).toMatchObject({ kind: 'view', name: 'Cascade' });
     expect(dayPois(result.days[1], result).some((p) => p.id === 'via-p')).toBe(false);
-    expect(result.days[0].vias).toEqual([1]);
+    expect(result.days[0].vias[0]).toBe(1);
 
     const previous = await buildDayRoute(result, result.days[0], 'd0', undefined, 1000);
     expect(previous.pois?.some((p) => p.id === 'via-p')).toBe(true);
-    expect(previous.stepNames).toEqual(['Cascade']);
+    expect(previous.stepNames?.[0]).toBe('Cascade');
     const edited = { ...previous, pois: [{ id: 'mine', kind: 'view' as const, name: 'Mon coin', lngLat: pt(10) }, ...(previous.pois ?? [])] };
     const again = await buildDayRoute(result, result.days[0], 'd0', edited, 2000);
     expect(again.pois?.filter((p) => p.id === 'via-p')).toHaveLength(1);
@@ -274,6 +325,6 @@ describe('parcours d’une journée', () => {
     const again = await buildDayRoute(result, result.days[0], 'd0', edited, 2000);
     expect(again.notes).toBe('Col fermé');
     expect(again.createdAt).toBe(1000);
-    expect(again.pois?.map((p) => p.id)).toEqual(['mine', 'brk-0-0', 'brk-0-1', 'stay-0']);
+    expect(again.pois?.map((p) => p.id)).toEqual(['mine', ...dayPois(result.days[0], result).map((p) => p.id)]);
   });
 });

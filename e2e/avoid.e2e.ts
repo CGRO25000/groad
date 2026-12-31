@@ -54,6 +54,27 @@ test.describe('éviter les péages et les autoroutes', () => {
     await expect(sheet.getByRole('group', { name: 'Voies à éviter' })).toHaveCount(0);
   });
 
+  test('« Un maximum de virages » (moto) recalcule avec un profil de petites routes sinueuses', async ({ page }) => {
+    await allowRouting(page);
+    await mockRouter(page);
+    const profiles = captureProfiles(page);
+    await chooseDestination(page);
+
+    const sheet = page.getByRole('region', { name: 'Naviguer' });
+    const curvy = sheet.getByRole('button', { name: 'Un maximum de virages' });
+    await expect(curvy).toHaveAttribute('aria-pressed', 'false');
+    await expect(sheet.getByRole('button', { name: 'Démarrer la navigation' })).toBeVisible({ timeout: 30_000 });
+    expect(profiles.some((p) => p.includes('curvyfactor'))).toBe(false);
+
+    await curvy.click();
+    await expect(curvy).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => profiles.some((p) => p.includes('curvyfactor')), { timeout: 30_000 }).toBe(true);
+
+    // Réservé à la moto : une voiture n'a pas ce réglage.
+    await sheet.getByRole('radio', { name: 'Voiture' }).click();
+    await expect(sheet.getByRole('button', { name: 'Un maximum de virages' })).toHaveCount(0);
+  });
+
   test('le réglage par défaut des Paramètres est repris par « Naviguer »', async ({ page }) => {
     await page.addInitScript(() =>
       localStorage.setItem('offroad:settings', JSON.stringify({ state: { routingConsent: true, defaultActivity: 'moto', avoidTolls: true }, version: 4 })),
@@ -83,6 +104,15 @@ test.describe('éviter les péages et les autoroutes', () => {
     await tolls.click();
     await expect(tolls).toHaveAttribute('aria-checked', 'true');
     await expect(motorways).toHaveAttribute('aria-checked', 'false');
+
+    const curvy = editor.getByRole('switch', { name: 'Un maximum de virages' });
+    await expect(curvy).toHaveAttribute('aria-checked', 'false');
+    await curvy.click();
+    await expect(curvy).toHaveAttribute('aria-checked', 'true');
+    await editor.getByRole('radio', { name: 'Voiture' }).click();
+    await expect(editor.getByRole('switch', { name: 'Un maximum de virages' })).toHaveCount(0);
+    await editor.getByRole('radio', { name: 'Moto' }).click();
+    await expect(editor.getByRole('switch', { name: 'Un maximum de virages' })).toHaveAttribute('aria-checked', 'true');
 
     await editor.getByRole('radio', { name: 'Vélo' }).click();
     await expect(editor.getByRole('switch', { name: 'Éviter les péages' })).toHaveCount(0);

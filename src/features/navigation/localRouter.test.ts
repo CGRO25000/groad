@@ -103,6 +103,16 @@ describe('routeur local', () => {
     expect(wayUsage({ pts: [], cls: 'motorway' }, 'moto', { motorways: true })!.factor).toBeGreaterThan(wayUsage({ pts: [], cls: 'motorway' }, 'moto')!.factor);
   });
 
+  it('la moto en quête de virages préfère les petites routes aux grands axes, les autres véhicules non', () => {
+    const primary = way([[0, 0], [1000, 0]], { cls: 'primary' });
+    const winding = way([[0, 0], [500, 600], [1000, 0]], { cls: 'tertiary' });
+    const cost = (activity: 'moto' | '4x4', avoid?: Parameters<typeof buildGraph>[2]) => route([primary, winding], activity, [0, 0], [1000, 0], avoid)!;
+    expect(cost('moto').distanceM).toBeLessThan(cost('moto', { curvy: true }).distanceM);
+    expect(cost('4x4').distanceM).toBe(cost('4x4', { curvy: true }).distanceM);
+    expect(wayUsage({ pts: [], cls: 'tertiary' }, 'moto', { curvy: true })!.factor).toBeLessThan(wayUsage({ pts: [], cls: 'primary' }, 'moto', { curvy: true })!.factor);
+    expect(wayUsage({ pts: [], cls: 'primary' }, '4x4', { curvy: true })!.factor).toBe(wayUsage({ pts: [], cls: 'primary' }, '4x4')!.factor);
+  });
+
   it("enchaîne des voies de part et d'autre d'une limite de tuile", () => {
     const a = way([[0, 0], [4096, 0]], { cls: 'minor' });
     const b = way([[4096, 0], [8000, 300]], { cls: 'minor' });
