@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addStages, copied, createTrip, importRoutes, importSampleTrack, openTrips, shareAction, spyClipboard, TRIP_STAGES } from './support';
+import { addStages, copied, createTrip, importRoutes, importSampleTrack, openTrips, shareAction, spyClipboard, terrariumTile, TRIP_STAGES } from './support';
 
 const stagesList = (page: Page) => page.getByRole('list', { name: 'Étapes du voyage' }).locator(':scope > li');
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
@@ -253,5 +253,64 @@ test.describe('voyages', () => {
     await expect(review.getByRole('heading', { name: 'Lien direct' })).toBeVisible();
     await review.getByRole('button', { name: 'Annuler l\'import' }).click();
     await expect(review).toHaveCount(0);
+  });
+
+  test('un voyage se supprime depuis la liste, sans confirmation, et la suppression s’annule', async ({ page }) => {
+    await page.goto('/');
+    await openTrips(page);
+    await createTrip(page, 'Voyage à jeter');
+    await page.getByRole('button', { name: 'Retour à la liste' }).click();
+    const list = page.getByRole('list', { name: 'Voyages' });
+    await expect(list.getByRole('listitem')).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Supprimer Voyage à jeter' }).click();
+    await expect(page.getByText('« Voyage à jeter » supprimé.')).toBeVisible();
+    await expect(page.getByText(/Aucun voyage/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect(list.getByRole('listitem')).toHaveCount(1);
+  });
+
+  test('un voyage porte un symbole et une couleur, visibles dans la liste', async ({ page }) => {
+    await page.goto('/');
+    await openTrips(page);
+    await createTrip(page, 'Cap sur le Nord');
+    await tab(page, 'Réglages').click();
+    await page.getByRole('radio', { name: 'Montagne' }).click();
+    await page.getByRole('radio', { name: 'Bleu' }).click();
+    await expect(page.getByRole('radio', { name: 'Montagne' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: 'Bleu' })).toHaveAttribute('aria-checked', 'true');
+
+    await page.getByRole('button', { name: 'Retour à la liste' }).click();
+    const badge = page.getByRole('list', { name: 'Voyages' }).getByRole('listitem').first().locator('span[style*="background"]').first();
+    await expect(badge).toHaveCSS('background-color', 'rgb(29, 78, 216)');
+
+    // Le choix survit au rechargement.
+    await page.reload();
+    await openTrips(page);
+    await expect(page.getByRole('list', { name: 'Voyages' }).getByRole('listitem').first().locator('span[style*="background"]').first()).toHaveCSS('background-color', 'rgb(29, 78, 216)');
+  });
+
+  test('les photos des étapes sont réunies dans l’onglet Partager et s’exportent en archive', async ({ page }) => {
+    await page.goto('/');
+    await importRoutes(page);
+    await page.getByRole('button', { name: 'Mes parcours' }).click();
+    await page.getByText('Jura nord').first().click();
+    await page.locator('input[type=file][multiple][accept="image/*"]').setInputFiles({ name: 'vue.png', mimeType: 'image/png', buffer: terrariumTile() });
+    await expect(page.getByRole('button', { name: /^Photo du/ })).toHaveCount(1);
+    await page.reload();
+
+    await openTrips(page);
+    await createTrip(page, 'Tour du Jura');
+    await addStages(page);
+    await tab(page, 'Partager').click();
+    await expect(page.getByRole('heading', { name: 'Photos du voyage (1)' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Photos du jour 1' }).getByRole('button', { name: /^Photo du/ })).toHaveCount(1);
+
+    const [zip] = await Promise.all([page.waitForEvent('download'), shareAction(page, /^Photos du voyage \(\.zip\)/)]);
+    expect(zip.suggestedFilename()).toBe('tour-du-jura-photos.zip');
+    const bytes = readFileSync(await zip.path());
+    expect(bytes.subarray(0, 2).toString('ascii')).toBe('PK');
+    expect(bytes.toString('latin1')).toContain('jour-1-jura-nord-01.jpg');
   });
 });

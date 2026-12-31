@@ -5,15 +5,17 @@ export interface SlopeBand {
   from: number;
   color: string;
   label: string;
+  // Graduation courte sous l'échelle des pentes.
+  short: string;
 }
 
 export const SLOPE_BANDS: SlopeBand[] = [
-  { from: -Infinity, color: '#94a3b8', label: 'plat ou descente' },
-  { from: 3, color: '#22c55e', label: '3–6 %' },
-  { from: 6, color: '#eab308', label: '6–10 %' },
-  { from: 10, color: '#f97316', label: '10–15 %' },
-  { from: 15, color: '#ef4444', label: '15–20 %' },
-  { from: 20, color: '#a21caf', label: '> 20 %' },
+  { from: -Infinity, color: '#94a3b8', label: 'plat ou descente', short: 'plat' },
+  { from: 3, color: '#22c55e', label: '3–6 %', short: '3' },
+  { from: 6, color: '#eab308', label: '6–10 %', short: '6' },
+  { from: 10, color: '#f97316', label: '10–15 %', short: '10' },
+  { from: 15, color: '#ef4444', label: '15–20 %', short: '15' },
+  { from: 20, color: '#a21caf', label: '> 20 %', short: '20+' },
 ];
 
 export function slopeBandIndex(percent: number): number {

@@ -16,6 +16,21 @@ export const DEFAULT_BREAK_MIN = 60;
 export const BREAK_CHOICES = [0, 30, 60, 90, 120] as const;
 export const MAX_REST_DAYS = 7;
 
+// Couleurs (assez foncées pour un pictogramme blanc) et pictogrammes proposés pour reconnaître un voyage.
+export const TRIP_COLORS = [
+  { id: '#be123c', label: 'Rouge' },
+  { id: '#c2410c', label: 'Orange' },
+  { id: '#a16207', label: 'Ocre' },
+  { id: '#15803d', label: 'Vert' },
+  { id: '#0f766e', label: 'Turquoise' },
+  { id: '#1d4ed8', label: 'Bleu' },
+  { id: '#6d28d9', label: 'Violet' },
+  { id: '#be185d', label: 'Rose' },
+  { id: '#475569', label: 'Ardoise' },
+] as const;
+export const TRIP_ICONS = ['route', 'mountain', 'tent', 'compass', 'sun', 'camera', 'heart', 'flag', 'tree', 'anchor', 'bike', 'car'] as const;
+export type TripIcon = (typeof TRIP_ICONS)[number];
+
 export const LIMITS = {
   name: 80,
   description: 1000,
@@ -87,7 +102,9 @@ export interface Trip {
   createdAt: number;
   updatedAt: number;
   description?: string;
-  // Véhicule du garage : sert à la consommation et à l'autonomie.
+  // Couleur (TRIP_COLORS) et pictogramme (TRIP_ICONS) du voyage ; à défaut, ceux de l'application.
+  color?: string;
+  icon?: TripIcon;
   vehicleId?: string;
   // Nombre de personnes qui se partagent les frais.
   riders?: number;

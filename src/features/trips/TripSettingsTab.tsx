@@ -1,16 +1,17 @@
-import { Copy, RotateCcw, Trash2, Wrench } from 'lucide-react';
+import { Check, Copy, RotateCcw, Trash2, Wrench } from 'lucide-react';
 import { useUiStore } from '@/app/uiStore';
 import { useToastStore } from '@/components/toastStore';
-import { deleteWithUndo } from '@/components/undoDelete';
 import { tripCurrency } from './money';
 import { validDay } from './sanitize';
+import { deleteTrip } from './tripDelete';
 import { resetProgress } from './tripEdit';
+import { TRIP_ICON_COMPONENTS, TRIP_ICON_LABEL } from './tripSymbols';
 import { useTripRunStore } from './tripRunStore';
 import { useTripsStore } from './tripsStore';
 import { useTripsUiStore } from './tripsUiStore';
 import { BUTTON, Block, CommitField, parseNumber, Segmented } from './tripUi';
 import type { TripData } from './useTripData';
-import { BREAK_CHOICES, CURRENCIES, DEFAULT_BREAK_MIN, DEFAULT_START_TIME, LIMITS, MAX_HOURS_CHOICES, MAX_HOURS_RANGE, type Currency, type Trip } from './types';
+import { BREAK_CHOICES, CURRENCIES, DEFAULT_BREAK_MIN, DEFAULT_START_TIME, LIMITS, MAX_HOURS_CHOICES, MAX_HOURS_RANGE, TRIP_COLORS, TRIP_ICONS, type Currency, type Trip } from './types';
 
 const update = (id: string, change: (trip: Trip) => Trip) => void useTripsStore.getState().update(id, change);
 
@@ -27,6 +28,49 @@ export function TripSettingsTab({ data, onDeleted }: { data: TripData; onDeleted
       <Block>
         <CommitField label="Nom du voyage" maxLength={LIMITS.name} value={trip.name} onCommit={(v) => v.trim() && patch({ name: v.trim() })} />
         <CommitField label="Description" multiline maxLength={LIMITS.description} value={trip.description ?? ''} placeholder="Région, but du voyage, participants…" onCommit={(v) => patch({ description: v.trim() || undefined })} />
+      </Block>
+
+      <Block title="Symbole et couleur">
+        <div role="radiogroup" aria-label="Symbole du voyage" className="flex flex-wrap gap-2">
+          {TRIP_ICONS.map((id) => {
+            const Icon = TRIP_ICON_COMPONENTS[id];
+            const on = (trip.icon ?? 'route') === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={TRIP_ICON_LABEL[id]}
+                title={TRIP_ICON_LABEL[id]}
+                onClick={() => patch({ icon: id === 'route' ? undefined : id })}
+                className={`grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-accent ${on ? 'bg-accent text-accent-fg' : 'bg-surface-2'}`}
+              >
+                <Icon className="size-5" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+        <div role="radiogroup" aria-label="Couleur du voyage" className="flex flex-wrap gap-2">
+          {[{ id: undefined, label: 'Couleur par défaut' }, ...TRIP_COLORS].map((color) => {
+            const on = trip.color === color.id;
+            return (
+              <button
+                key={color.label}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={color.label}
+                title={color.label}
+                onClick={() => patch({ color: color.id })}
+                className={`grid size-11 place-items-center rounded-full text-white focus-visible:outline-2 focus-visible:outline-accent ${color.id ? '' : 'bg-accent text-accent-fg'} ${on ? 'ring-2 ring-fg ring-offset-2 ring-offset-surface' : ''}`}
+                style={color.id ? { background: color.id } : undefined}
+              >
+                {on && <Check className="size-5" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
       </Block>
 
       <Block title="Calendrier">
@@ -146,17 +190,7 @@ export function TripSettingsTab({ data, onDeleted }: { data: TripData; onDeleted
         </div>
         <button
           type="button"
-          onClick={() => {
-            if (useTripRunStore.getState().tripId === trip.id) useTripRunStore.getState().end();
-            void deleteWithUndo({
-              label: trip.name,
-              remove: async () => {
-                await useTripsStore.getState().remove(trip.id);
-                return !useTripsStore.getState().trips.some((t) => t.id === trip.id);
-              },
-              restore: () => useTripsStore.getState().save(trip),
-            }).then(onDeleted);
-          }}
+          onClick={() => void deleteTrip(trip).then(onDeleted)}
           className={`${BUTTON} w-full text-danger`}
         >
           <Trash2 className="size-4" aria-hidden="true" />

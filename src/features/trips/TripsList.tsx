@@ -1,4 +1,4 @@
-import { Copy, FileUp, Link2, Play, Plus } from 'lucide-react';
+import { Copy, FileUp, Link2, Play, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useToastStore } from '@/components/toastStore';
 import { openFile } from '@/features/exchange/importFlow';
@@ -6,6 +6,8 @@ import { useRoutesStore } from '@/features/routes/routesStore';
 import { formatDistance } from '@/lib/format';
 import { planTrip } from './plan';
 import { openPastedLink } from './tripImport';
+import { deleteTrip } from './tripDelete';
+import { TripBadge } from './tripSymbols';
 import { currentStageIndex, launchTrip } from './tripRun';
 import { useTripRunStore } from './tripRunStore';
 import { dayLabel } from './tripExport';
@@ -120,6 +122,7 @@ export function TripsList({ onOpen }: { onOpen: (id: string) => void }) {
               <li key={trip.id} className={`space-y-2 rounded-2xl bg-surface-2 p-3 ${runId === trip.id ? 'ring-2 ring-accent' : ''}`}>
                 <button type="button" onClick={() => onOpen(trip.id)} className="block w-full rounded-xl text-left focus-visible:outline-2 focus-visible:outline-accent">
                   <span className="flex items-start gap-2">
+                    <TripBadge trip={trip} />
                     <span className="min-w-0 flex-1 font-medium break-words">{trip.name}</span>
                     <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${BADGE[status]}`}>{STATUS_LABEL[status]}</span>
                   </span>
@@ -153,6 +156,9 @@ export function TripsList({ onOpen }: { onOpen: (id: string) => void }) {
                     className={`${ICON} bg-surface`}
                   >
                     <Copy className="size-4" aria-hidden="true" />
+                  </button>
+                  <button type="button" aria-label={`Supprimer ${trip.name}`} title="Supprimer le voyage" onClick={() => void deleteTrip(trip)} className={`${ICON} bg-surface text-danger`}>
+                    <Trash2 className="size-4" aria-hidden="true" />
                   </button>
                 </div>
               </li>

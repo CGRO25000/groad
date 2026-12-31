@@ -9,6 +9,7 @@ import { launchTrip, currentStageIndex } from './tripRun';
 import { useTripMapStore } from './tripMapStore';
 import { TripPrepTab } from './TripPrepTab';
 import { TripSettingsTab } from './TripSettingsTab';
+import { TripBadge } from './tripSymbols';
 import { TripShareTab } from './TripShareTab';
 import { TripStagesTab } from './TripStagesTab';
 import { TripStatsTab } from './TripStatsTab';
@@ -88,6 +89,7 @@ export function TripDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <button type="button" aria-label="Retour à la liste" onClick={onBack} className={`${ICON} bg-surface-2`}>
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
+        <TripBadge trip={trip} />
         <div className="min-w-0 flex-1">
           <h3 className="text-lg leading-6 font-semibold break-words">{trip.name}</h3>
           <p className="text-xs text-muted">

@@ -310,6 +310,14 @@ test.describe('trajet partagé en direct jusqu’à l’arrivée', () => {
     expect((await read(page, 'shared'))!.text).toMatch(/^Boucle du test : suivez mon trajet en direct, arrivée prévue vers \d{2}:\d{2}$/);
 
     await panel.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+    // L'arrêt du partage est une bulle à part, à côté de celle de la navigation.
+    const nav = page.getByRole('region', { name: 'Navigation' });
+    const stopShare = (await nav.getByRole('button', { name: 'Arrêter le partage de position' }).boundingBox())!;
+    const stopNav = (await nav.getByRole('button', { name: 'Arrêter la navigation' }).boundingBox())!;
+    expect(Math.abs(stopShare.y + stopShare.height / 2 - (stopNav.y + stopNav.height / 2))).toBeLessThan(8);
+    expect(stopShare.x + stopShare.width).toBeLessThanOrEqual(stopNav.x);
+
     await page.evaluate((to) => {
       (window as unknown as Win).gps.lng = to;
     }, STAGE.to[0]);

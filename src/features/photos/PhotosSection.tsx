@@ -27,7 +27,7 @@ function useObjectUrl(blob: Blob | null): string | null {
   return url;
 }
 
-function Thumb({ photo, onOpen }: { photo: Photo; onOpen: () => void }) {
+export function Thumb({ photo, onOpen }: { photo: Photo; onOpen: () => void }) {
   const url = useObjectUrl(photo.thumb);
   return (
     <button
@@ -46,7 +46,7 @@ function Thumb({ photo, onOpen }: { photo: Photo; onOpen: () => void }) {
   );
 }
 
-function Viewer({ photo, onClose }: { photo: Photo; onClose: () => void }) {
+export function Viewer({ photo, onClose }: { photo: Photo; onClose: () => void }) {
   const url = useObjectUrl(photo.blob);
   const [caption, setCaption] = useState(photo.caption ?? '');
   const save = () => {

@@ -34,7 +34,7 @@ test.describe('outils de terrain', () => {
     await page.goto('/');
     await openTools(page);
     const tools = page.getByRole('dialog', { name: 'Outils' });
-    const names = ['Suivi en direct', 'Sécurité', 'Retour au départ', 'Cartes hors ligne', 'Coordonnées', 'Mesurer', 'Inclinomètre', 'Statistiques', 'Garage'];
+    const names = ['Suivi en direct', 'Sécurité', 'Retour au départ', 'Garage', 'Cartes hors ligne', 'Coordonnées', 'Mesurer', 'Inclinomètre', 'Statistiques', 'Suggestions', 'Aide'];
     for (const name of names) {
       await expect(tools.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
     }

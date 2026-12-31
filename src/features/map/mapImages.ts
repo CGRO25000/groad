@@ -174,7 +174,10 @@ export function ensureBadge(map: MapLibreMap, color: string, key: string, conten
 
 // Repère en goutte pour les lieux : la couleur de la catégorie autour d'un disque blanc qui porte le symbole, la pointe sur le lieu.
 // Sa forme le distingue des pastilles rondes des parcours, des photos et des repères.
-function pin(color: string, content: BadgeContent): ImageData {
+// Le damier est le disque de l'arrivée.
+export type PinContent = BadgeContent | { checker: true };
+
+function pin(color: string, content: PinContent): ImageData {
   return draw(
     72,
     (ctx) => {
@@ -202,7 +205,25 @@ function pin(color: string, content: BadgeContent): ImageData {
       ctx.arc(36, 34, 21, 0, Math.PI * 2);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
-      if ('path' in content) {
+      if ('checker' in content) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(36, 34, 18, 0, Math.PI * 2);
+        ctx.clip();
+        const cell = 9;
+        for (let row = 0; row < 4; row++) {
+          for (let col = 0; col < 4; col++) {
+            ctx.fillStyle = (row + col) % 2 === 0 ? '#111827' : '#ffffff';
+            ctx.fillRect(18 + col * cell, 16 + row * cell, cell, cell);
+          }
+        }
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(36, 34, 18, 0, Math.PI * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#111827';
+        ctx.stroke();
+      } else if ('path' in content) {
         ctx.save();
         ctx.translate(36 - 14, 34 - 14);
         ctx.scale(28 / 24, 28 / 24);
@@ -229,7 +250,7 @@ function pin(color: string, content: BadgeContent): ImageData {
 }
 
 // Image d'un repère en goutte (voir pin), ajoutée à la demande ; la carte l'ancre par sa pointe (icon-anchor: bottom).
-export function ensurePin(map: MapLibreMap, color: string, key: string, content: BadgeContent): string {
+export function ensurePin(map: MapLibreMap, color: string, key: string, content: PinContent): string {
   const id = `pin:${color}:${key}`;
   if (!map.hasImage(id)) map.addImage(id, pin(color, content), { pixelRatio: 2 });
   return id;

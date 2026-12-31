@@ -1,6 +1,7 @@
 import { ArrowLeft, Map as MapIcon, Pencil, Play, RefreshCw, Rotate3d, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useOnlineStatus } from '@/app/useOnlineStatus';
+import { SECTION_CARD, SectionTitle } from '@/components/SectionCard';
 import { OVERPASS_HOST } from '@/features/analysis/endpoint';
 import { EventList, RatingBadge } from '@/features/analysis/EventList';
 import { useEventsStore } from '@/features/analysis/eventsStore';
@@ -53,9 +54,9 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="space-y-2">
+    <section className={`space-y-2 ${SECTION_CARD}`}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold tracking-wider text-muted uppercase">{title}</h3>
+        <SectionTitle>{title}</SectionTitle>
         {aside}
       </div>
       {children}

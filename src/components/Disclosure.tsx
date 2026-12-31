@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { SectionTitle } from './SectionCard';
 
 interface Props {
   title: string;
@@ -15,7 +16,8 @@ export function Disclosure({ title, summary, defaultOpen = false, children }: Pr
   const id = useId();
 
   return (
-    <div>
+    <div className="rounded-3xl p-1.5 ring-1 ring-line md:p-4">
+      <SectionTitle className="mb-3 max-md:hidden">{title}</SectionTitle>
       <button
         type="button"
         aria-expanded={open}

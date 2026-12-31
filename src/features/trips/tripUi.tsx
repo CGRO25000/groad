@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { SECTION_CARD, SectionTitle } from '@/components/SectionCard';
 
 export const FIELD =
   'min-h-11 w-full rounded-2xl bg-surface-2 px-4 text-base outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent';
@@ -24,8 +25,8 @@ export function Metric({ label, value }: { label: string; value: string }) {
 
 export function Block({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="space-y-2">
-      {title && <h3 className="text-xs font-semibold tracking-wider text-muted uppercase">{title}</h3>}
+    <section className={`space-y-3 ${SECTION_CARD}`}>
+      {title && <SectionTitle>{title}</SectionTitle>}
       {children}
     </section>
   );

@@ -1,6 +1,5 @@
-import { Square } from 'lucide-react';
 import { useUiStore } from '@/app/uiStore';
-import { stopLive } from './liveController';
+import { StopShareButton } from './StopShareButton';
 import { useLiveStore } from './liveStore';
 
 // Rappel permanent tant que la position est partagée : on ne doit pas pouvoir l'oublier.
@@ -19,15 +18,7 @@ export function LiveBanner() {
       >
         {failing ? 'Position non envoyée' : 'Position partagée'}
       </button>
-      <button
-        type="button"
-        aria-label="Arrêter"
-        title="Arrêter le partage"
-        onClick={() => void stopLive()}
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-[#dc2626] text-white focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        <Square className="size-4 fill-current" aria-hidden="true" />
-      </button>
+      <StopShareButton size="size-11" />
     </section>
   );
 }

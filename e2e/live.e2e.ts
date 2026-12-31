@@ -89,7 +89,7 @@ test.describe('partage de la position en direct', () => {
     await page.goto('/');
     const panel = await startSharing(page);
     await panel.getByRole('button', { name: 'Fermer', exact: true }).click();
-    await page.getByRole('region', { name: 'Partage en direct' }).getByRole('button', { name: 'Arrêter', exact: true }).click();
+    await page.getByRole('region', { name: 'Partage en direct' }).getByRole('button', { name: 'Arrêter le partage de position' }).click();
     await expect.poll(() => api.deletes.length).toBe(1);
     await expect(page.getByRole('region', { name: 'Partage en direct' })).toHaveCount(0);
   });

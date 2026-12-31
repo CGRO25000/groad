@@ -1,5 +1,6 @@
 import { Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { SECTION_CARD, SectionTitle } from '@/components/SectionCard';
 import { useGpsStore } from '@/features/gps/gpsStore';
 import { fitPoints } from '@/features/map/camera';
 import { useViewStore } from '@/features/map/viewStore';
@@ -17,8 +18,8 @@ export function EditorPois() {
   const around = useMemo<LngLat>(() => (fix ? [fix.lng, fix.lat] : center), [fix, center]);
 
   return (
-    <section aria-label="Points d'intérêt" className="space-y-2">
-      <h3 className="text-xs font-semibold tracking-wider text-muted uppercase">Points d’intérêt{pois.length > 0 ? ` (${pois.length})` : ''}</h3>
+    <section aria-label="Points d'intérêt" className={`space-y-2 ${SECTION_CARD} max-md:p-2`}>
+      <SectionTitle>Points d’intérêt{pois.length > 0 ? ` (${pois.length})` : ''}</SectionTitle>
       {pois.length === 0 ? (
         <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">Aucun point d’intérêt. Cherchez des stations, points d’eau, belvédères… le long du tracé ou autour de vous.</p>
       ) : (

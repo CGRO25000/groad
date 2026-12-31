@@ -94,16 +94,20 @@ export function ElevationProfile({ dist, ele, coords, position = null }: Props) 
         )}
       </div>
       <p className="mt-1 text-center text-xs text-muted tabular-nums">{readout}</p>
-      <ul aria-label="Légende des pentes" className="mt-1.5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-muted">
-        {SLOPE_BANDS.map((band, i) =>
-          present.has(i) ? (
-            <li key={band.label} className="flex items-center gap-1">
-              <span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: band.color }} />
-              {band.label}
+      <div className="mt-2">
+        <p className="mb-1 text-[11px] font-semibold tracking-wider text-muted uppercase">Pente du profil (%)</p>
+        <ul aria-label="Légende des pentes" className="flex">
+          {SLOPE_BANDS.map((band, i) => (
+            <li key={band.label} className="min-w-0 flex-1">
+              <span aria-hidden="true" className={`block h-2 ${i === 0 ? 'rounded-l-full' : ''} ${i === SLOPE_BANDS.length - 1 ? 'rounded-r-full' : ''} ${present.has(i) ? '' : 'opacity-35'}`} style={{ background: band.color }} />
+              <span aria-hidden="true" className="block text-center text-[11px] text-muted tabular-nums">
+                {band.short}
+              </span>
+              <span className="sr-only">{band.label}</span>
             </li>
-          ) : null,
-        )}
-      </ul>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

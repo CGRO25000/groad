@@ -109,6 +109,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Dans le détail d'une étape, les sous-étapes (lieux de passage) se montent, se descendent ou se retirent ; le trajet du jour s'adapte. Il ne reste que les notes à saisir.",
       "Chaque jour a sa couleur sur la carte ; ouvrez un voyage pour voir distances, durées, difficulté et points d'intérêt par jour.",
       "« Lancer le voyage » démarre la navigation de la première étape restante ; à l'arrivée, l'étape est cochée et la suivante est proposée.",
+      "Réglages du voyage : choisissez un symbole et une couleur pour le reconnaître dans la liste. La corbeille de la liste supprime un voyage (annulable pendant quelques secondes).",
+      "Onglet Partager : les photos de toutes les étapes sont réunies, jour par jour ; envoyez-les d'un coup par messagerie ou en archive .zip.",
     ],
     keywords: ['voyage', 'etapes', 'jours', 'multi', 'itineraire automatique', 'preparer'],
     action: { label: 'Ouvrir les voyages', target: 'trips' },
@@ -171,7 +173,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Outils › Suivi en direct › « Démarrer le partage en direct ».",
       "Envoyez le lien par message, WhatsApp, SMS ou QR code. Quiconque possède le lien voit votre position.",
-      "Gardez Groad ouvert, écran allumé. Arrêtez le partage quand vous voulez : la position est effacée du serveur.",
+      "Gardez Groad ouvert, écran allumé. Arrêtez le partage quand vous voulez avec la bulle violette « Arrêter le partage de position » (en haut de la carte, et à côté de la bulle rouge d'arrêt de la navigation) : la position est effacée du serveur.",
       "Pendant une navigation, ouvrez « Options » puis « Partager mon trajet » : le partage démarre aussitôt avec le tracé, et vos proches voient votre position, votre vitesse, votre avancement et l'heure d'arrivée estimée. À votre arrivée, le partage s'arrête tout seul et leur page affiche « Arrivé à destination ».",
       "Sur leur page, « Me prévenir à l'arrivée » déclenche une notification et un signal sonore à la fin du trajet, tant que la page reste ouverte. À l'arrivée, « Prévenir un proche de mon arrivée » prépare aussi un message « Bien arrivé » dans la messagerie de votre choix.",
       "« Partager ma position » (écran GPS) envoie une position ponctuelle : le lien ouvre une carte Groad dans le navigateur du destinataire, avec un bouton Itinéraire. Rien n'est stocké sur un serveur.",

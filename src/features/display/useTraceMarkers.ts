@@ -1,10 +1,10 @@
 import type { Feature, Point } from 'geojson';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
-import { FINISH_SYMBOL, identityOf, symbolKey, symbolPath, type Identity } from '@/features/identity/identity';
+import { identityOf, symbolKey, symbolPath, type Identity } from '@/features/identity/identity';
 import { loadLogo } from '@/features/identity/logo';
 import { EMPTY, pointFeature, setData } from '@/features/map/geojson';
-import { ensureBadge, type BadgeContent } from '@/features/map/mapImages';
+import { ensurePin, type BadgeContent } from '@/features/map/mapImages';
 import { SRC } from '@/features/map/style/sources';
 import { useNavStore } from '@/features/navigation/navStore';
 import { trackLines } from '@/features/recording/stats';
@@ -21,7 +21,7 @@ interface Target {
   coords: LngLat[];
 }
 
-// Départ (pastille de la couleur et du symbole du parcours) et arrivée (drapeau) du parcours affiché.
+// Départ (repère de la couleur et du symbole du parcours) et arrivée (damier) du parcours affiché, pointes sur les extrémités.
 export function useTraceMarkers(map: MapLibreMap | null, ready: boolean) {
   const shown = useDisplayStore((s) => s.shown);
   const routes = useRoutesStore((s) => s.routes);
@@ -62,10 +62,10 @@ export function useTraceMarkers(map: MapLibreMap | null, ready: boolean) {
       }
       if (cancelled) return;
       const key = 'path' in content ? identity.symbol : symbolKey(identity);
-      const features: Feature<Point>[] = [pointFeature(first, { icon: ensureBadge(map, color, key, content) })];
+      const features: Feature<Point>[] = [pointFeature(first, { icon: ensurePin(map, color, key, content) })];
       // Sur une boucle, le départ et l'arrivée sont au même endroit.
       if (last[0] !== first[0] || last[1] !== first[1]) {
-        features.push(pointFeature(last, { icon: ensureBadge(map, color, FINISH_SYMBOL.id, { path: FINISH_SYMBOL.path }) }));
+        features.push(pointFeature(last, { icon: ensurePin(map, color, 'finish', { checker: true }) }));
       }
       setData(map, SRC.traceMarks, { type: 'FeatureCollection', features });
     })();

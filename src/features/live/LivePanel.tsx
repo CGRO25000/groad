@@ -1,4 +1,4 @@
-import { Link2, MessageCircle, MessageSquareText, QrCode, Radio, Share2, Square } from 'lucide-react';
+import { Link2, MessageCircle, MessageSquareText, QrCode, Radio, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNow } from '@/app/useNow';
 import { Panel } from '@/components/Panel';
@@ -9,8 +9,9 @@ import { useGpsStore } from '@/features/gps/gpsStore';
 import { useNavStore } from '@/features/navigation/navStore';
 import { isLocalHost, QrCodeImage } from '@/features/share/ShareLinkSection';
 import { ageText, NAME_MAX, viewerUrl } from './liveCore';
-import { startLive, stopLive } from './liveController';
+import { startLive } from './liveController';
 import { liveShareText, navArrivalMs } from './liveShare';
+import { StopShareButton } from './StopShareButton';
 import { GroupSection } from './group/GroupSection';
 import { useLiveStore } from './liveStore';
 
@@ -114,15 +115,7 @@ function Active() {
       <LinkBlock id={session.id} name={session.name} withRoute={session.withRoute} />
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 text-xs text-muted">Gardez Groad ouvert : l’écran reste allumé pendant le partage.</p>
-        <button
-          type="button"
-          aria-label="Arrêter le partage"
-          title="Arrêter le partage"
-          onClick={() => void stopLive()}
-          className="grid size-12 shrink-0 place-items-center rounded-full bg-[#dc2626] text-white shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <Square className="size-5 fill-current" aria-hidden="true" />
-        </button>
+        <StopShareButton />
       </div>
     </div>
   );

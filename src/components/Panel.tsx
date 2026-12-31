@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUiStore } from '@/app/uiStore';
 import { useSheetHeight } from '@/app/useSheetHeight';
 import { SheetHandle } from './SheetHandle';
+import { SECTION_CARD, SectionTitle } from './SectionCard';
 
 interface Props {
   title: string;
@@ -83,8 +84,8 @@ export function Panel({ title, children, peek = false }: Props) {
 
 export function PanelSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div>
-      <h3 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">{title}</h3>
+    <div className={SECTION_CARD}>
+      <SectionTitle className="mb-3">{title}</SectionTitle>
       {children}
     </div>
   );

@@ -870,7 +870,7 @@ function trackLayers(p: Palette): LayerSpecification[] {
       id: 'trace-marks',
       type: 'symbol',
       source: SRC.traceMarks,
-      layout: { 'icon-image': expr(['get', 'icon']), 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+      layout: { 'icon-image': expr(['get', 'icon']), 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
     },
     {
       id: 'route-pois',
@@ -910,7 +910,7 @@ function trackLayers(p: Palette): LayerSpecification[] {
       id: 'quick-dest',
       type: 'symbol',
       source: SRC.quickDest,
-      layout: { 'icon-image': expr(['get', 'icon']), 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+      layout: { 'icon-image': expr(['get', 'icon']), 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
     },
   ];
 }

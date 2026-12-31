@@ -75,6 +75,7 @@ export default function ToolsPanel() {
             void startReturnToStart();
           }}
         />
+        <Tile icon={Car} title={t('Garage')} description={t('Mes véhicules : vue 3D, manuel d\'entretien, rappels.')} onClick={() => open('garage')} />
         <Tile icon={CloudDownload} title={t('Cartes hors ligne')} description={t('Télécharger une zone : navigation et itinéraires sans Internet.')} onClick={() => open('offline')} />
         <Tile icon={Crosshair} title={t('Coordonnées')} description={t('WGS84, LV95, Lambert-93, plus code. Copie et recherche.')} onClick={() => open('coords')} />
         <Tile icon={Ruler} title={t('Mesurer')} description={t('Distance, cap et dénivelé entre des points de la carte.')} onClick={startMeasure} />
@@ -88,9 +89,8 @@ export default function ToolsPanel() {
           }}
         />
         <Tile icon={BarChart3} title={t('Statistiques')} description={t('Kilomètres, heures, dénivelé et rappels d\'entretien.')} onClick={() => open('stats')} />
-        <Tile icon={Car} title={t('Garage')} description={t('Mes véhicules : vue 3D, manuel d\'entretien, rappels.')} onClick={() => open('garage')} />
-        <Tile icon={CircleHelp} title={t('Aide')} description={t('Guide d\'utilisation : parcours, navigation, hors ligne, dépannage.')} onClick={() => open('help')} />
         <Tile icon={MessageSquarePlus} title={t('Suggestions')} description={t('Proposez une amélioration ou signalez un problème.')} onClick={() => open('feedback')} />
+        <Tile icon={CircleHelp} title={t('Aide')} description={t('Guide d\'utilisation : parcours, navigation, hors ligne, dépannage.')} onClick={() => open('help')} />
       </div>
     </Panel>
   );

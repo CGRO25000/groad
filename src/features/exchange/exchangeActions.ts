@@ -32,14 +32,16 @@ export function exportFile(item: Shared, format: ExportFormat): ExportFile<strin
 
 const toFile = (f: ExportFile<string | Blob>) => new File([f.content], f.name, { type: f.mime });
 
-// Le menu de partage du système accepte-t-il ce fichier ? Faux sur bien des ordinateurs et pour certains types de fichier.
-export function canShare(f: ExportFile<string | Blob>): boolean {
+// Le menu de partage du système accepte-t-il ces fichiers ? Faux sur bien des ordinateurs et pour certains types de fichier.
+export function canShareAll(files: ExportFile<string | Blob>[]): boolean {
   try {
-    return typeof navigator.share === 'function' && navigator.canShare?.({ files: [toFile(f)] }) === true;
+    return typeof navigator.share === 'function' && navigator.canShare?.({ files: files.map(toFile) }) === true;
   } catch {
     return false;
   }
 }
+
+export const canShare = (f: ExportFile<string | Blob>): boolean => canShareAll([f]);
 
 export function downloadFile(f: ExportFile<string | Blob>): void {
   const url = URL.createObjectURL(new Blob([f.content], { type: f.mime }));
@@ -52,9 +54,9 @@ export function downloadFile(f: ExportFile<string | Blob>): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export async function shareFile(f: ExportFile<string | Blob>, title: string): Promise<boolean> {
+export async function shareAll(files: ExportFile<string | Blob>[], title: string): Promise<boolean> {
   try {
-    await navigator.share({ files: [toFile(f)], title });
+    await navigator.share({ files: files.map(toFile), title });
     return true;
   } catch (error) {
     // Fermer le menu de partage n'est pas une erreur.
@@ -63,6 +65,8 @@ export async function shareFile(f: ExportFile<string | Blob>, title: string): Pr
     return false;
   }
 }
+
+export const shareFile = (f: ExportFile<string | Blob>, title: string): Promise<boolean> => shareAll([f], title);
 
 // Ajoute à l'appareil un parcours ou une trace reçu d'un autre utilisateur.
 export async function importFile(file: File): Promise<void> {

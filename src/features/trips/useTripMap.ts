@@ -28,7 +28,7 @@ export function useTripMap(map: MapLibreMap | null, ready: boolean) {
         features.push(lineFeature(coords, { k: 'line', color }));
         features.push(pointFeature(coords[0], { k: 'label', icon: ensureBadge(map, color, `day-${i + 1}`, { glyph: String(i + 1) }), label: `Jour ${i + 1}` }));
         if (route && id === trip.stageIds.at(-1)) {
-          features.push(pointFeature(coords[coords.length - 1], { k: 'label', icon: ensureBadge(map, '#111827', 'finish', { glyph: '🏁' }), label: 'Arrivée' }));
+          features.push(pointFeature(coords[coords.length - 1], { k: 'poi', icon: ensurePin(map, '#111827', 'finish', { checker: true }), name: 'Arrivée', sub: '' }));
         }
         for (const poi of route?.pois ?? []) {
           const info = POI_INFO[poi.kind];

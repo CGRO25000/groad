@@ -1,12 +1,11 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
-import { FINISH_SYMBOL } from '@/features/identity/identity';
 import { EMPTY, pointFeature, setData } from '@/features/map/geojson';
-import { ensureBadge } from '@/features/map/mapImages';
+import { ensurePin } from '@/features/map/mapImages';
 import { SRC } from '@/features/map/style/sources';
 import { useQuickNavStore } from './quickNavStore';
 
-// Drapeau de la destination choisie, et choix de la destination en touchant la carte.
+// Damier de la destination choisie, et choix de la destination en touchant la carte.
 export function useQuickNavMap(map: MapLibreMap | null, ready: boolean) {
   const destination = useQuickNavStore((s) => (s.active ? s.destination : null));
   const picking = useQuickNavStore((s) => s.active && s.picking);
@@ -19,7 +18,7 @@ export function useQuickNavMap(map: MapLibreMap | null, ready: boolean) {
       destination
         ? {
             type: 'FeatureCollection',
-            features: [pointFeature(destination.lngLat, { icon: ensureBadge(map, '#dc2626', FINISH_SYMBOL.id, { path: FINISH_SYMBOL.path }) })],
+            features: [pointFeature(destination.lngLat, { icon: ensurePin(map, '#dc2626', 'finish', { checker: true }) })],
           }
         : EMPTY,
     );

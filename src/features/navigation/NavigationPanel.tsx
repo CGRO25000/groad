@@ -20,6 +20,7 @@ import { usableProfile } from '@/features/routes/profileSeries';
 import { SurfaceLegend } from '@/features/routes/SurfaceLegend';
 import { ArrivalNotify } from '@/features/live/ArrivalNotify';
 import { shareTripLive } from '@/features/live/liveController';
+import { StopShareButton } from '@/features/live/StopShareButton';
 import { useLiveStore } from '@/features/live/liveStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatClock, formatDistance, formatDuration, formatElevation, formatSpeedKmh } from '@/lib/format';
@@ -436,6 +437,7 @@ export default function NavigationPanel() {
               </button>
             )}
             {optionsMenu(true)}
+            {liveActive && <StopShareButton />}
             <StopButton arrived={false} />
           </div>
         )}
@@ -589,6 +591,7 @@ export default function NavigationPanel() {
               >
                 <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${doneRatio * 100}%` }} />
               </div>
+              {liveActive && <StopShareButton size={navDashboard ? 'size-14' : 'size-12'} />}
               <StopButton arrived={false} large={navDashboard} />
             </div>
           )}

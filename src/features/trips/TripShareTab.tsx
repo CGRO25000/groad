@@ -1,20 +1,23 @@
-import { CalendarPlus, FileDown, FileJson, Link2, Mail, MessageCircle, Share2, TextQuote } from 'lucide-react';
+import { CalendarPlus, FileArchive, FileDown, FileJson, Images, Link2, Mail, MessageCircle, Share2, TextQuote } from 'lucide-react';
 import { useMemo } from 'react';
 import { ShareMenu, type ShareGroup, type ShareItem } from '@/components/ShareMenu';
 import { useToastStore } from '@/components/toastStore';
 import { publicHost } from '@/features/cloud/config';
-import { canShare, downloadFile, shareFile, type ExportFile } from '@/features/exchange/exchangeActions';
+import { canShare, canShareAll, downloadFile, shareAll, shareFile, type ExportFile } from '@/features/exchange/exchangeActions';
 import { fileSlug } from '@/features/exchange/gpx';
 import { useMarksStore } from '@/features/marks/marksStore';
 import { DocumentPreview } from '@/features/roadbook/RoadbookSection';
 import { appUrl, isLocalHost } from '@/features/share/ShareLinkSection';
-import { formatDistance } from '@/lib/format';
+import { formatBytes, formatDistance } from '@/lib/format';
 import { tripToFile } from './tripFile';
 import { tripGpx, tripRoadbook } from './tripExport';
 import { fitTripLink, sharedTripOf, TRIP_LINK_MAX_CHARS, tripLinkUrl } from './tripLink';
+import { photoFiles, photosZip } from './tripPhotos';
+import { TripPhotoGrid } from './TripPhotoGrid';
 import { tripIcs, tripSummaryText } from './tripShare';
 import { Block } from './tripUi';
 import type { TripData } from './useTripData';
+import { useTripPhotos } from './useTripPhotos';
 
 const toast = (kind: 'info' | 'success' | 'error', message: string) => useToastStore.getState().push({ kind, message });
 
@@ -34,6 +37,7 @@ export function TripShareTab({ data }: { data: TripData }) {
   const text = useMemo(() => tripSummaryText(trip, plan, summary), [trip, plan, summary]);
   const link = useMemo(() => fitTripLink(sharedTripOf(trip, plan), TRIP_LINK_MAX_CHARS), [trip, plan]);
   const ics = useMemo(() => tripIcs(trip, plan), [trip, plan]);
+  const photos = useTripPhotos(trip, routes);
 
   if (stages.length === 0) return <p className="rounded-2xl bg-surface-2 p-4 text-sm text-muted">Ajoutez des étapes avant de partager le voyage.</p>;
 
@@ -59,6 +63,15 @@ export function TripShareTab({ data }: { data: TripData }) {
       ]
     : [];
 
+  const photoItems: ShareItem[] = [];
+  if (photos.length > 0) {
+    const files = photoFiles(photos);
+    const total = photos.reduce((sum, p) => sum + p.photo.blob.size, 0);
+    const count = `${photos.length} photo${photos.length > 1 ? 's' : ''}`;
+    if (canShareAll(files)) photoItems.push({ id: 'share-photos', label: `Envoyer les ${count}…`, hint: 'Directement par la messagerie de votre choix', icon: Images, onSelect: () => void shareAll(files, trip.name) });
+    photoItems.push({ id: 'photos-zip', label: 'Photos du voyage (.zip)', hint: `${count} · ${formatBytes(total)}, jour par jour`, icon: FileArchive, onSelect: async () => downloadFile(await photosZip(photos, trip.name)) });
+  }
+
   const groups: ShareGroup[] = [
     { title: 'Envoyer', items: summary_ },
     { title: 'Lien du voyage', items: linkItems },
@@ -71,6 +84,7 @@ export function TripShareTab({ data }: { data: TripData }) {
         { id: 'ics', label: 'Agenda (.ics)', hint: ics ? 'Une entrée par jour' : 'Indiquez d\u2019abord le premier jour (Réglages)', icon: CalendarPlus, disabled: !ics, onSelect: () => { if (ics) downloadFile(ics); } },
       ],
     },
+    { title: 'Photos', items: photoItems },
   ];
 
   const note = (
@@ -96,6 +110,11 @@ export function TripShareTab({ data }: { data: TripData }) {
   return (
     <div className="space-y-5">
       <ShareMenu title={trip.name} groups={groups} note={note} />
+      {photos.length > 0 && (
+        <Block title={`Photos du voyage (${photos.length})`}>
+          <TripPhotoGrid photos={photos} />
+        </Block>
+      )}
       <Block title="Road book">
         <DocumentPreview title={`Road book — ${trip.name}`} openLabel="Road book du voyage" version={plan} build={() => tripRoadbook(trip, plan, useMarksStore.getState().marks)} />
       </Block>

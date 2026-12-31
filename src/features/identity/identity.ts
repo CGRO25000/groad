@@ -35,9 +35,6 @@ export const IDENTITY_SYMBOLS: SymbolInfo[] = [
   { id: 'drop', label: 'Goutte', path: 'M12 2.5s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 9.5 12 2.5 12 2.5z' },
 ];
 
-// Réservé à l'arrivée sur la carte.
-export const FINISH_SYMBOL = { id: 'flag', path: 'M6 3h2v18H6zM8 4h11l-2.5 4.5L19 13H8z' } as const;
-
 export interface Identity {
   color: string;
   symbol: SymbolId;

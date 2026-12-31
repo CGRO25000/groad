@@ -9,6 +9,8 @@ import {
   MAX_HOURS_RANGE,
   MAX_REST_DAYS,
   TIME_PATTERN,
+  TRIP_COLORS,
+  TRIP_ICONS,
   type ChecklistItem,
   type Lodging,
   type StageInfo,
@@ -125,6 +127,10 @@ export function sanitizeTrip(v: unknown): Trip | null {
   if (validDay(v.startDate)) trip.startDate = v.startDate;
   const description = clean(v.description, LIMITS.description);
   if (description) trip.description = description;
+  const color = TRIP_COLORS.find((c) => c.id === v.color);
+  if (color) trip.color = color.id;
+  const icon = TRIP_ICONS.find((i) => i === v.icon);
+  if (icon) trip.icon = icon;
   if (safeId(v.vehicleId)) trip.vehicleId = v.vehicleId;
   const riders = integer(v.riders, 1, LIMITS.riders);
   if (riders) trip.riders = riders;
